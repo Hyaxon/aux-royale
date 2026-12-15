@@ -17,7 +17,8 @@ const lobbyStub = (env: Env, code: string) => env.LOBBY.get(env.LOBBY.idFromName
 async function createLobby(env: Env): Promise<Response> {
   for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) {
     const code = generateLobbyCode();
-    if (await lobbyStub(env, code).initialize(code)) return json({ code }, { status: 201 });
+    const hostClaim = await lobbyStub(env, code).initialize(code);
+    if (hostClaim) return json({ code, hostClaim }, { status: 201 });
   }
   return json({ error: 'no_code_available' }, { status: 503 });
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   backoffDelay,
+  hostClaimKey,
   LobbyConnection,
   sessionKey,
   type ConnectionStatus,
@@ -125,5 +126,15 @@ describe('LobbyConnection', () => {
     sockets[0]!.serverClose(1000);
     expect(timers).toHaveLength(0);
     expect(statuses.at(-1)).toEqual({ kind: 'closed', reason: 'left' });
+  });
+
+  it('sends a stored host claim once and then forgets it', () => {
+    const { conn, sockets, store } = setup();
+    store.set(hostClaimKey('ABCDE'), 'claim-1');
+    conn.connect();
+    sockets[0]!.serverOpen();
+    expect(sockets[0]!.sent[0]).toMatchObject({ t: 'hello', hostClaim: 'claim-1' });
+    sockets[0]!.serverSend(welcome);
+    expect(store.has(hostClaimKey('ABCDE'))).toBe(false);
   });
 });

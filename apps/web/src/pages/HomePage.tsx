@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { LOBBY_CODE_LENGTH, NAME_MAX_LENGTH, normalizeLobbyCode } from '@aux-royale/shared';
+import { hostClaimKey } from '../net/lobbyConnection';
 import { loadName, saveName } from '../profile';
 import { navigate } from '../router';
 
@@ -22,7 +23,8 @@ export function HomePage() {
     try {
       const res = await fetch('/api/lobby', { method: 'POST' });
       if (!res.ok) throw new Error(String(res.status));
-      const { code } = (await res.json()) as { code: string };
+      const { code, hostClaim } = (await res.json()) as { code: string; hostClaim: string };
+      localStorage.setItem(hostClaimKey(code), hostClaim);
       navigate(`/${code}`);
     } catch {
       setError("Couldn't create a lobby. Give it another try.");

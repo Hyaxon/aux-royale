@@ -14,12 +14,12 @@ afterEach(() => {
   for (const c of open.splice(0)) c.close();
 });
 
-async function createLobby(): Promise<string> {
+async function createLobbyWithClaim(): Promise<{ code: string; hostClaim: string }> {
   const res = await SELF.fetch(`${BASE}/api/lobby`, { method: 'POST' });
   expect(res.status).toBe(201);
-  const { code } = (await res.json()) as { code: string };
-  return code;
+  return (await res.json()) as { code: string; hostClaim: string };
 }
+const createLobby = async () => (await createLobbyWithClaim()).code;
 
 /** Connect a test client that queues incoming server messages. */
 async function connect(code: string) {
@@ -55,9 +55,20 @@ async function connect(code: string) {
   return client;
 }
 
-async function join(code: string, name: string, session?: { playerId: string; token: string }) {
+async function join(
+  code: string,
+  name: string,
+  session?: { playerId: string; token: string },
+  hostClaim?: string,
+) {
   const c = await connect(code);
-  c.send({ t: 'hello', protocol: 1, name, ...(session && { session }) });
+  c.send({
+    t: 'hello',
+    protocol: 1,
+    name,
+    ...(session && { session }),
+    ...(hostClaim && { hostClaim }),
+  });
   const welcome = await c.next();
   if (welcome.t !== 'welcome') throw new Error(`expected welcome, got ${JSON.stringify(welcome)}`);
   return { ...c, welcome };
@@ -178,5 +189,26 @@ describe('host migration', () => {
     const handedOver = await b.next();
     if (handedOver.t !== 'lobby') throw new Error('expected lobby update');
     expect(handedOver.lobby.hostId).toBe(b.welcome.playerId);
+  });
+});
+
+describe('host claim', () => {
+  it('makes the creator host even if someone else joined first, and only once', async () => {
+    const { code, hostClaim } = await createLobbyWithClaim();
+    const early = await join(code, 'Riley');
+    expect(early.welcome.lobby.hostId).toBe(early.welcome.playerId);
+
+    const creator = await join(code, 'Sam', undefined, hostClaim);
+    expect(creator.welcome.lobby.hostId).toBe(creator.welcome.playerId);
+
+    const replay = await join(code, 'Jordan', undefined, hostClaim);
+    expect(replay.welcome.lobby.hostId).toBe(creator.welcome.playerId);
+  });
+
+  it('ignores a wrong claim', async () => {
+    const { code } = await createLobbyWithClaim();
+    const a = await join(code, 'Alice');
+    const b = await join(code, 'Bob', undefined, 'not-the-claim');
+    expect(b.welcome.lobby.hostId).toBe(a.welcome.playerId);
   });
 });

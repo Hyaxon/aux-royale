@@ -50,6 +50,8 @@ const BASE_DELAY_MS = 500;
 const MAX_DELAY_MS = 15_000;
 
 export const sessionKey = (code: string) => `aux:session:${code}`;
+/** One-time host claim saved by whoever created the lobby on this device. */
+export const hostClaimKey = (code: string) => `aux:hostClaim:${code}`;
 
 /** Exponential backoff with "full jitter". */
 export function backoffDelay(attempt: number, random: () => number): number {
@@ -128,11 +130,13 @@ export class LobbyConnection {
 
     socket.onopen = () => {
       const session = this.loadSession();
+      const hostClaim = this.opts.storage.getItem(hostClaimKey(this.opts.code));
       this.send({
         t: 'hello',
         protocol: PROTOCOL_VERSION,
         name: this.opts.name,
         ...(session && { session: { playerId: session.playerId, token: session.token } }),
+        ...(hostClaim && { hostClaim }),
       });
     };
 
@@ -144,6 +148,7 @@ export class LobbyConnection {
       if (msg.t === 'welcome') {
         this.attempt = 0;
         this.saveSession({ playerId: msg.playerId, token: msg.sessionToken });
+        this.opts.storage.removeItem(hostClaimKey(this.opts.code)); // single use
         onStatus({ kind: 'open' });
       }
       this.opts.onMessage(msg);

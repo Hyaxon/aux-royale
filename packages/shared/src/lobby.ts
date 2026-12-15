@@ -35,6 +35,8 @@ export type LobbyAction =
   | { type: 'rename'; playerId: string; name: string }
   | { type: 'kick'; by: string; target: string }
   | { type: 'transferHost'; by: string; target: string }
+  /** Server-only: the lobby's creator proved it with their host claim. */
+  | { type: 'claimHost'; playerId: string }
   /** Time passed: apply host hand-off and seat expiry deadlines. */
   | { type: 'tick' };
 
@@ -174,6 +176,11 @@ export function reduceLobby(
           ? removePlayer(state, action.target)
           : { ...state, hostId: action.target },
       );
+    }
+
+    case 'claimHost': {
+      if (!findPlayer(state, action.playerId)) return fail('no_such_player', 'Unknown player.');
+      return ok({ ...state, hostId: action.playerId });
     }
 
     case 'tick':

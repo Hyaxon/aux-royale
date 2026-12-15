@@ -168,3 +168,12 @@ describe('tick: host grace and seat expiry', () => {
     expect(nextDeadline(threePlayers())).toBeNull();
   });
 });
+
+describe('claimHost', () => {
+  it('makes the claiming player host', () => {
+    expect(apply(threePlayers(), { type: 'claimHost', playerId: 'c' }).hostId).toBe('c');
+  });
+  it('rejects unknown players', () => {
+    expect(applyErr(threePlayers(), { type: 'claimHost', playerId: 'zzz' })).toBe('no_such_player');
+  });
+});
