@@ -1,26 +1,89 @@
 import { DurableObject } from 'cloudflare:workers';
-import { PROTOCOL_VERSION } from '@song-showdowns/shared';
+import {
+  createLobby,
+  parseClientMessage,
+  projectLobby,
+  PROTOCOL_VERSION,
+  reduceLobby,
+  type ClientMessage,
+  type LobbyAction,
+  type LobbyState,
+  type ProtocolErrorCode,
+  type ServerMessage,
+} from '@song-showdowns/shared';
+
+/** Survives hibernation via serializeAttachment. */
+interface Attachment {
+  playerId?: string;
+}
+
+const CLOSE = { NO_LOBBY: 4404, PROTOCOL: 4400, KICKED: 4001, REPLACED: 4002 } as const;
+const STORAGE_KEY = 'lobby';
 
 /**
- * One Durable Object instance per lobby code. Holds authoritative game state and the
- * players' WebSockets. Uses the WebSocket Hibernation API so idle lobbies cost nothing.
- *
- * Skeleton for #3: echoes messages back. Real protocol arrives with #5/#6.
+ * One Durable Object per lobby code: the single authority for that lobby's state.
+ * Uses the WebSocket Hibernation API so idle lobbies are evicted from memory and cost nothing;
+ * state is persisted to SQLite-backed storage and each socket's player id to its attachment.
  */
 export class Lobby extends DurableObject<Env> {
+  private state: LobbyState | undefined;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    void ctx.blockConcurrencyWhile(async () => {
+      this.state = await ctx.storage.get<LobbyState>(STORAGE_KEY);
+    });
+  }
+
+  /** RPC: claim this lobby for `code`. Returns false if it already exists. */
+  async initialize(code: string): Promise<boolean> {
+    if (this.state) return false;
+    await this.commit(createLobby(code, { now: Date.now() }));
+    return true;
+  }
+
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected WebSocket upgrade', { status: 426 });
     }
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
-    server.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL_VERSION }));
+    server.serializeAttachment({} satisfies Attachment);
+    if (!this.state) {
+      // Browsers can't read HTTP errors on a failed upgrade, so explain over the socket.
+      this.sendError(server, 'no_such_lobby', 'That lobby does not exist or has expired.');
+      server.close(CLOSE.NO_LOBBY, 'no_such_lobby');
+    }
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    if (typeof message !== 'string') return;
-    ws.send(JSON.stringify({ type: 'echo', data: message }));
+  override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
+    if (typeof raw !== 'string') return this.sendError(ws, 'bad_message', 'Text frames only.');
+    const parsed = parseClientMessage(raw);
+    if (!parsed.ok) return this.sendError(ws, 'bad_message', parsed.error);
+    const msg = parsed.message;
+
+    if (msg.t === 'ping') {
+      return this.send(ws, { t: 'pong', clientTime: msg.clientTime, serverTime: Date.now() });
+    }
+    if (!this.state) return this.sendError(ws, 'no_such_lobby', 'That lobby no longer exists.');
+    if (msg.t === 'hello') return this.handleHello(ws, msg);
+
+    const playerId = this.playerOf(ws);
+    if (!playerId) return this.sendError(ws, 'not_joined', 'Say hello first.');
+    const action = toAction(msg, playerId);
+    const result = reduceLobby(this.state, action, { now: Date.now() });
+    if (!result.ok) return this.sendError(ws, result.error.code, result.error.message);
+    await this.commit(result.state);
+
+    if (action.type === 'kick') {
+      for (const s of this.socketsOf(action.target)) {
+        this.send(s, { t: 'kicked' });
+        s.close(CLOSE.KICKED, 'kicked');
+      }
+    }
+    if (action.type === 'leave') ws.close(1000, 'left');
+    this.broadcast();
   }
 
   override async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
@@ -29,7 +92,118 @@ export class Lobby extends DurableObject<Env> {
     try {
       ws.close(sendable ? code : 1000, sendable ? reason : undefined);
     } catch {
-      // Socket already closed by the runtime: nothing to do.
+      // Already closed.
     }
+    await this.handleGone(ws);
+  }
+
+  override async webSocketError(ws: WebSocket): Promise<void> {
+    await this.handleGone(ws);
+  }
+
+  private async handleHello(ws: WebSocket, msg: Extract<ClientMessage, { t: 'hello' }>) {
+    const state = this.state!;
+    if (msg.protocol !== PROTOCOL_VERSION) {
+      this.sendError(ws, 'protocol_mismatch', 'Please refresh to get the latest version.');
+      ws.close(CLOSE.PROTOCOL, 'protocol_mismatch');
+      return;
+    }
+
+    const existing = msg.session
+      ? state.players.find(
+          (p) => p.id === msg.session!.playerId && p.sessionToken === msg.session!.token,
+        )
+      : undefined;
+
+    let playerId: string;
+    let sessionToken: string;
+    let action: LobbyAction;
+    if (existing) {
+      ({ id: playerId, sessionToken } = existing);
+      action = { type: 'reconnect', playerId };
+      // A newer tab/connection replaces older ones for the same seat.
+      for (const s of this.socketsOf(playerId)) {
+        if (s !== ws) s.close(CLOSE.REPLACED, 'replaced');
+      }
+    } else {
+      playerId = crypto.randomUUID();
+      sessionToken = crypto.randomUUID();
+      action = { type: 'join', playerId, sessionToken, name: msg.name };
+    }
+
+    const result = reduceLobby(state, action, { now: Date.now() });
+    if (!result.ok) return this.sendError(ws, result.error.code, result.error.message);
+    await this.commit(result.state);
+    ws.serializeAttachment({ playerId } satisfies Attachment);
+    this.send(ws, {
+      t: 'welcome',
+      protocol: PROTOCOL_VERSION,
+      playerId,
+      sessionToken,
+      lobby: projectLobby(result.state, playerId),
+    });
+    this.broadcast(ws);
+  }
+
+  private async handleGone(ws: WebSocket) {
+    const playerId = this.playerOf(ws);
+    if (!playerId || !this.state) return;
+    ws.serializeAttachment({} satisfies Attachment);
+    if (this.socketsOf(playerId).some((s) => s !== ws)) return; // still connected elsewhere
+    const result = reduceLobby(this.state, { type: 'disconnect', playerId }, { now: Date.now() });
+    if (!result.ok) return; // e.g. the player already left or was kicked
+    await this.commit(result.state);
+    this.broadcast(ws);
+  }
+
+  private async commit(state: LobbyState) {
+    this.state = state;
+    await this.ctx.storage.put(STORAGE_KEY, state);
+  }
+
+  private playerOf(ws: WebSocket): string | undefined {
+    return (ws.deserializeAttachment() as Attachment | null)?.playerId;
+  }
+
+  private socketsOf(playerId: string): WebSocket[] {
+    return this.ctx.getWebSockets().filter((s) => this.playerOf(s) === playerId);
+  }
+
+  /** Send every joined socket its own projected view. */
+  private broadcast(except?: WebSocket) {
+    if (!this.state) return;
+    for (const s of this.ctx.getWebSockets()) {
+      const id = this.playerOf(s);
+      if (s === except || !id) continue;
+      this.send(s, { t: 'lobby', lobby: projectLobby(this.state, id) });
+    }
+  }
+
+  private send(ws: WebSocket, msg: ServerMessage) {
+    try {
+      ws.send(JSON.stringify(msg));
+    } catch {
+      // Socket closing; the close handler will clean up.
+    }
+  }
+
+  private sendError(ws: WebSocket, code: ProtocolErrorCode, message: string) {
+    this.send(ws, { t: 'error', code, message });
+  }
+}
+
+function toAction(
+  msg: Exclude<ClientMessage, { t: 'hello' | 'ping' }>,
+  playerId: string,
+): LobbyAction {
+  switch (msg.t) {
+    case 'rename':
+      return { type: 'rename', playerId, name: msg.name };
+    case 'kick':
+      return { type: 'kick', by: playerId, target: msg.playerId };
+    case 'transferHost':
+      return { type: 'transferHost', by: playerId, target: msg.playerId };
+    case 'leave':
+      return { type: 'leave', playerId };
   }
 }
