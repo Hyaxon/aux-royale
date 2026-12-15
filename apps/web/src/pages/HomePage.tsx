@@ -22,6 +22,11 @@ export function HomePage() {
     setError(null);
     try {
       const res = await fetch('/api/lobby', { method: 'POST' });
+      if (res.status === 429) {
+        setError('That’s a lot of new lobbies. Give it a minute and try again.');
+        setBusy(false);
+        return;
+      }
       if (!res.ok) throw new Error(String(res.status));
       const { code, hostClaim } = (await res.json()) as { code: string; hostClaim: string };
       localStorage.setItem(hostClaimKey(code), hostClaim);

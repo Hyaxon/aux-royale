@@ -2,6 +2,7 @@ import { normalizeLobbyCode, PROTOCOL_VERSION } from '@aux-royale/shared';
 import { generateLobbyCode } from './codes';
 import { handlePlaylist } from './music/playlistRoute';
 import { handleSearch, handleTrack } from './music/trackRoutes';
+import { allowIp, tooManyRequests } from './rateLimit';
 
 export { Lobby } from './lobby';
 
@@ -45,11 +46,13 @@ export default {
     const getRoute = GET_ROUTES[url.pathname];
     if (getRoute) {
       if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, { status: 405 });
+      if (!(await allowIp(env.MUSIC_LIMITER, request))) return tooManyRequests();
       return getRoute(request, env, ctx);
     }
 
     if (url.pathname === '/api/lobby') {
       if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, { status: 405 });
+      if (!(await allowIp(env.CREATE_LIMITER, request))) return tooManyRequests();
       return createLobby(env);
     }
 

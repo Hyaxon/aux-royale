@@ -16,6 +16,7 @@ import {
 } from '@aux-royale/shared';
 import { loadPlaylist } from './music/playlistRoute';
 import { loadTrack } from './music/trackRoutes';
+import { TokenBucket } from './rateLimit';
 
 /** Survives hibernation via serializeAttachment. */
 interface Attachment {
@@ -24,6 +25,12 @@ interface Attachment {
 
 const CLOSE = { NO_LOBBY: 4404, PROTOCOL: 4400, KICKED: 4001, REPLACED: 4002 } as const;
 const STORAGE_KEY = 'lobby';
+/** Per-socket message limits: plenty for tapping ratings, not enough to flood a lobby. */
+const MESSAGE_BURST = 20;
+const MESSAGES_PER_SECOND = 10;
+/** Messages that make the server call Spotify get a tighter budget. */
+const LOOKUP_BURST = 4;
+const LOOKUPS_PER_SECOND = 0.5;
 const CLAIM_KEY = 'hostClaim';
 /** The creator must connect within this window for their host claim to count. */
 const HOST_CLAIM_TTL_MS = 10 * 60_000;
@@ -82,6 +89,9 @@ export class Lobby extends DurableObject<Env> {
     const parsed = parseClientMessage(raw);
     if (!parsed.ok) return this.sendError(ws, 'bad_message', parsed.error);
     const msg = parsed.message;
+    if (!this.withinLimits(ws, msg.t)) {
+      return this.sendError(ws, 'rate_limited', 'Slow down a little.');
+    }
 
     if (msg.t === 'ping') {
       return this.send(ws, { t: 'pong', clientTime: msg.clientTime, serverTime: Date.now() });
@@ -250,6 +260,24 @@ export class Lobby extends DurableObject<Env> {
     if (!result.ok) return;
     await this.commit(result.state);
     this.broadcast();
+  }
+
+  private readonly buckets = new WeakMap<WebSocket, { all: TokenBucket; lookups: TokenBucket }>();
+
+  /** Best effort: buckets live in memory and reset if the object hibernates, which is fine. */
+  private withinLimits(ws: WebSocket, type: ClientMessage['t']): boolean {
+    const now = Date.now();
+    let b = this.buckets.get(ws);
+    if (!b) {
+      b = {
+        all: new TokenBucket(MESSAGE_BURST, MESSAGES_PER_SECOND, now),
+        lookups: new TokenBucket(LOOKUP_BURST, LOOKUPS_PER_SECOND, now),
+      };
+      this.buckets.set(ws, b);
+    }
+    if (!b.all.take(now)) return false;
+    if (type === 'addPick' || type === 'submitPlaylist') return b.lookups.take(now);
+    return true;
   }
 
   /** Delete everything so the code can be used again. */

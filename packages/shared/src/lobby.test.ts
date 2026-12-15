@@ -45,6 +45,13 @@ describe('join', () => {
   it('normalizes names and rejects bad or duplicate ones', () => {
     const s = threePlayers();
     expect(normalizeName('  Jordan   Lee  ')).toBe('Jordan Lee');
+    expect(normalizeName('Ri\u200bley\u202e')).toBe('Riley'); // zero-width space, RTL override
+    expect(normalizeName('Bob\u0000\n')).toBe('Bob');
+    expect(normalizeName('Ze\u0301\u0301\u0301\u0301\u0301')).toBe('Zé\u0301\u0301'); // no accent towers
+    expect(normalizeName('Cafe\u0301')).toBe('Café'); // composed
+    expect(normalizeName('🎧'.repeat(20))).toBe('🎧'.repeat(20)); // emoji count once
+    expect(normalizeName('👩\u200d🎤')).toBe('👩\u200d🎤'); // joined emoji stay joined
+    expect(normalizeName('\u200b\u200b')).toBeNull();
     expect(applyErr(s, { type: 'join', playerId: 'd', sessionToken: 't', name: '   ' })).toBe(
       'invalid_name',
     );

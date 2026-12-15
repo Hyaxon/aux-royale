@@ -99,7 +99,7 @@ const SEARCH_DEBOUNCE_MS = 350;
 /** Debounced Spotify search through the Worker. */
 function useTrackSearch(query: string) {
   const [results, setResults] = useState<Track[]>([]);
-  const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [state, setState] = useState<'idle' | 'loading' | 'error' | 'limited'>('idle');
   const q = query.trim();
   // Short queries and pasted links don't search.
   const active = q.length >= 2 && !parseMusicLink(q).ok;
@@ -109,10 +109,10 @@ function useTrackSearch(query: string) {
     const timer = setTimeout(() => {
       setState('loading');
       fetch(`/api/spotify/search?q=${encodeURIComponent(q)}`, { signal: controller.signal })
-        .then((r) => r.json() as Promise<{ tracks?: Track[] }>)
-        .then((body) => {
+        .then(async (r) => ({ status: r.status, body: (await r.json()) as { tracks?: Track[] } }))
+        .then(({ status, body }) => {
           setResults(body.tracks ?? []);
-          setState(body.tracks ? 'idle' : 'error');
+          setState(body.tracks ? 'idle' : status === 429 ? 'limited' : 'error');
         })
         .catch((e: unknown) => {
           if ((e as Error).name !== 'AbortError') setState('error');
@@ -240,6 +240,9 @@ function Submitting({
               )}
               {state === 'loading' && <p className="muted small">Searching…</p>}
               {state === 'error' && <p className="error">Search isn’t working right now.</p>}
+              {state === 'limited' && (
+                <p className="error">Lots of searching going on. Give it a few seconds.</p>
+              )}
               {results.length > 0 && (
                 <ul className="track-list results">
                   {results.map((t) => {
