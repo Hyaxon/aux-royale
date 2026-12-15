@@ -47,4 +47,25 @@ Spotify keys come from a free app at [developer.spotify.com/dashboard](https://d
 
 YouTube playlists are optional: add a `YOUTUBE_API_KEY` from a Google Cloud project with the YouTube Data API v3 enabled. Without one, YouTube links get a friendly "not set up" message.
 
+## Deploying
+
+Every push to `main` deploys to Cloudflare's free `workers.dev` subdomain (`.github/workflows/deploy.yml`). Until the Cloudflare secrets exist, the job skips itself with a note. One-time setup:
+
+1. Create a free Cloudflare account and pick a `workers.dev` subdomain (Workers & Pages → Overview).
+2. Create an API token from the **Edit Cloudflare Workers** template (My Profile → API Tokens).
+3. Add two repository secrets on GitHub (Settings → Secrets and variables → Actions): `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (shown on the Workers overview page).
+4. Give the Worker its own secrets, once, from your machine:
+
+   ```
+   cd apps/worker
+   npx wrangler login
+   npx wrangler secret put SPOTIFY_CLIENT_ID
+   npx wrangler secret put SPOTIFY_CLIENT_SECRET
+   npx wrangler secret put YOUTUBE_API_KEY   # optional
+   ```
+
+   The first `wrangler secret put` creates the Worker if it doesn't exist yet. You can also run the Deploy workflow by hand from the Actions tab.
+
+The app is then live at `https://aux-royale.<your-subdomain>.workers.dev`.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, branching strategy and review policy.
