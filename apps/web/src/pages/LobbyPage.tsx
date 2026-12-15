@@ -100,7 +100,11 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
   const settings = lobby?.rateSettings;
   const canStart =
     !!lobby &&
-    !(settings?.pickerMode === 'player' && !settings.pickerId) &&
+    !(
+      settings?.playlistMode === 'single' &&
+      settings.pickerMode === 'player' &&
+      !settings.pickerId
+    ) &&
     lobby.gameType === 'rate-playlist';
 
   return (

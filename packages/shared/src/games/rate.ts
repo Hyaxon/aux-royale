@@ -11,6 +11,8 @@ import { createRng, normalizeSeed } from '../rng';
 export const CLIP_SECONDS_OPTIONS = [15, 30, 45, 60, 0] as const;
 export const SONG_COUNT_MIN = 1;
 export const SONG_COUNT_MAX = 50;
+export const TURNS_MIN = 1;
+export const TURNS_MAX = 10;
 /** Time between the server scheduling a song and it starting, so every client can load it. */
 export const START_LEAD_MS = 2_500;
 /** Even if everyone has voted, give the song at least this long before revealing. */
@@ -20,19 +22,29 @@ export const REVEAL_MS = 8_000;
 export const FULL_TRACK_CAP_MS = 8 * 60_000;
 export const SCORE_MIN = 1;
 export const SCORE_MAX = 10;
+/**
+ * Spare songs drawn per player in Turn-based mode, so a song two players share can be swapped
+ * for another. Only the draw is stored, never the whole playlist, which keeps lobby state small.
+ */
+const SPARE_CANDIDATES = 5;
 
+export type PlaylistMode = 'single' | 'turns';
 export type PickerMode = 'host' | 'player' | 'random';
 export type RateScoring = 'consensus' | 'top-ratings';
 
 export interface RateSettings {
-  /** 'turns' (each player brings a playlist) arrives with #30. */
-  playlistMode: 'single';
+  /** 'single': one player's playlist. 'turns': everyone brings one and songs take turns. */
+  playlistMode: PlaylistMode;
   /** Whose playlist is used in single mode. */
   pickerMode: PickerMode;
   /** For pickerMode 'player'. */
   pickerId: string | null;
+  /** Songs to draw in single mode. */
   songCount: number;
+  /** Songs per player in turns mode. */
+  turnsPerPlayer: number;
   clipSeconds: number;
+  /** Top Ratings only works in turns mode, where every song has an owner. */
   scoring: RateScoring;
   /** Empty: the server picks a random seed when the game starts. */
   seed: string;
@@ -43,6 +55,7 @@ export const DEFAULT_RATE_SETTINGS: RateSettings = {
   pickerMode: 'host',
   pickerId: null,
   songCount: 10,
+  turnsPerPlayer: 3,
   clipSeconds: 30,
   scoring: 'consensus',
   seed: '',
@@ -56,6 +69,13 @@ const clampInt = (n: unknown, min: number, max: number, fallback: number) =>
 /** Merge a partial update from the host into the current settings, clamping every field. */
 export function mergeRateSettings(prev: RateSettings, patch: Partial<RateSettings>): RateSettings {
   const next = { ...prev };
+  if (patch.playlistMode === 'single' || patch.playlistMode === 'turns') {
+    if (patch.playlistMode !== prev.playlistMode) {
+      next.playlistMode = patch.playlistMode;
+      // Each mode has its natural scoring; the host can still change it in turns mode.
+      next.scoring = patch.playlistMode === 'turns' ? 'top-ratings' : 'consensus';
+    }
+  }
   if (patch.pickerMode && ['host', 'player', 'random'].includes(patch.pickerMode)) {
     next.pickerMode = patch.pickerMode;
   }
@@ -63,14 +83,19 @@ export function mergeRateSettings(prev: RateSettings, patch: Partial<RateSetting
   if (patch.songCount !== undefined) {
     next.songCount = clampInt(patch.songCount, SONG_COUNT_MIN, SONG_COUNT_MAX, prev.songCount);
   }
+  if (patch.turnsPerPlayer !== undefined) {
+    next.turnsPerPlayer = clampInt(patch.turnsPerPlayer, TURNS_MIN, TURNS_MAX, prev.turnsPerPlayer);
+  }
   if (
     patch.clipSeconds !== undefined &&
     (CLIP_SECONDS_OPTIONS as readonly number[]).includes(patch.clipSeconds)
   ) {
     next.clipSeconds = patch.clipSeconds;
   }
-  if (patch.scoring === 'consensus' || patch.scoring === 'top-ratings')
+  if (patch.scoring === 'consensus' || patch.scoring === 'top-ratings') {
     next.scoring = patch.scoring;
+  }
+  if (next.playlistMode === 'single') next.scoring = 'consensus';
   if (patch.seed !== undefined)
     next.seed = patch.seed.trim() ? (normalizeSeed(patch.seed) ?? prev.seed) : '';
   return next;
@@ -87,12 +112,15 @@ export interface Rating {
 
 export interface RateRound {
   track: Track;
+  /** Whose playlist the song came from. */
+  ownerId: string;
   ratings: Record<string, Rating>;
+  /** Turn skipped because the owner left before it came up. */
+  skipped?: boolean;
 }
 
 export type RatePhase =
-  | { kind: 'choosing'; error?: string }
-  | { kind: 'loading'; url: string }
+  | { kind: 'choosing' }
   | { kind: 'playing'; index: number; startsAt: number; endsAt: number }
   | { kind: 'reveal'; index: number; until: number }
   | { kind: 'results' };
@@ -106,27 +134,37 @@ export interface PlaylistSummary {
   trackCount: number;
 }
 
+/** A player's submitted playlist while the game is being set up. */
+export type PlaylistEntry =
+  | { status: 'loading'; url: string }
+  | { status: 'error'; url: string; error: string }
+  | { status: 'ready'; url: string; playlist: PlaylistSummary; candidates: Track[] };
+
 export interface RateGame {
   type: 'rate-playlist';
   settings: RateSettings;
   seed: string;
-  /** Whose playlist is used (single mode). */
-  pickerId: string;
+  /** Single mode: whose playlist is used. Null in turns mode, where everyone brings one. */
+  pickerId: string | null;
   /** Everyone present when the game started; scores are reported for them. */
   participants: string[];
-  playlist: PlaylistSummary | null;
+  /** Submitted playlists, by player. */
+  entries: Record<string, PlaylistEntry>;
+  /** Turns mode: the seeded play order (players whose playlists made it in). */
+  order: string[];
   rounds: RateRound[];
   phase: RatePhase;
 }
 
 export type RateAction =
   | { type: 'submitPlaylist'; by: string; url: string }
-  /** Server-only: the playlist finished loading. */
-  | { type: 'playlistLoaded'; playlist: Playlist }
-  /** Server-only: the playlist could not be loaded. */
-  | { type: 'playlistFailed'; message: string }
+  /** Server-only: a submitted playlist finished loading. */
+  | { type: 'playlistLoaded'; playerId: string; url: string; playlist: Playlist }
+  /** Server-only: a submitted playlist could not be loaded. */
+  | { type: 'playlistFailed'; playerId: string; url: string; message: string }
   | { type: 'rate'; by: string; index: number; score: number }
   | { type: 'heart'; by: string; index: number; on: boolean }
+  /** Host: skip the song / the reveal, or (turns mode) start without players who aren't ready. */
   | { type: 'skip'; by: string };
 
 export interface RateContext {
@@ -141,6 +179,7 @@ export interface RateContext {
 export type RateResult = { ok: true; game: RateGame } | { ok: false; message: string };
 
 const fail = (message: string): RateResult => ({ ok: false, message });
+const ok = (game: RateGame): RateResult => ({ ok: true, game });
 
 /* ------------------------------------------------------------------------------------------------
  * Starting a game
@@ -154,43 +193,119 @@ export function startRateGame(
   settings: RateSettings,
   ctx: { hostId: string; presentIds: string[]; generatedSeed: string },
 ): RateResult {
-  if (settings.scoring === 'top-ratings') {
-    return fail('Top Ratings needs Turn-based mode, which is coming soon. Use Consensus for now.');
+  if (settings.scoring === 'top-ratings' && settings.playlistMode !== 'turns') {
+    return fail('Top Ratings needs Turn-based mode.');
   }
   const seed = settings.seed || ctx.generatedSeed;
-  let pickerId: string | undefined;
-  switch (settings.pickerMode) {
-    case 'host':
-      pickerId = ctx.hostId;
-      break;
-    case 'player':
-      pickerId = settings.pickerId ?? undefined;
-      if (!pickerId || !ctx.presentIds.includes(pickerId)) {
-        return fail('Choose which player’s playlist to use.');
-      }
-      break;
-    case 'random':
-      pickerId = createRng(seed, 'picker').pick(ctx.presentIds);
-      break;
+  let pickerId: string | null = null;
+  if (settings.playlistMode === 'single') {
+    switch (settings.pickerMode) {
+      case 'host':
+        pickerId = ctx.hostId;
+        break;
+      case 'player':
+        pickerId = settings.pickerId;
+        if (!pickerId || !ctx.presentIds.includes(pickerId)) {
+          return fail('Choose which player’s playlist to use.');
+        }
+        break;
+      case 'random':
+        pickerId = createRng(seed, 'picker').pick(ctx.presentIds) ?? null;
+        break;
+    }
+    if (!pickerId) return fail('Nobody is here to pick a playlist.');
   }
-  if (!pickerId) return fail('Nobody is here to pick a playlist.');
-  return {
-    ok: true,
-    game: {
-      type: 'rate-playlist',
-      settings,
-      seed,
-      pickerId,
-      participants: [...ctx.presentIds],
-      playlist: null,
-      rounds: [],
-      phase: { kind: 'choosing' },
-    },
-  };
+  return ok({
+    type: 'rate-playlist',
+    settings,
+    seed,
+    pickerId,
+    participants: [...ctx.presentIds],
+    entries: {},
+    order: [],
+    rounds: [],
+    phase: { kind: 'choosing' },
+  });
 }
 
 /* ------------------------------------------------------------------------------------------------
- * Reducer
+ * Setting up: playlists
+ * --------------------------------------------------------------------------------------------- */
+
+function summarize(p: Playlist): PlaylistSummary {
+  const { source, id, name, owner, artworkUrl } = p;
+  return {
+    source,
+    id,
+    name,
+    ...(owner && { owner }),
+    ...(artworkUrl && { artworkUrl }),
+    trackCount: p.tracks.length,
+  };
+}
+
+/** Players who must have a ready playlist before the game can begin. */
+function expectedPickers(game: RateGame, presentIds: string[]): string[] {
+  if (game.pickerId) return [game.pickerId];
+  return game.participants.filter((id) => presentIds.includes(id));
+}
+
+/**
+ * Build the rounds and start the first song.
+ * Single mode: the drawn songs in order. Turns mode: players in a seeded order, one song per turn,
+ * never repeating a song even if two playlists share it.
+ */
+function begin(game: RateGame, ctx: RateContext): RateGame {
+  const ready = Object.entries(game.entries).filter(
+    (e): e is [string, Extract<PlaylistEntry, { status: 'ready' }>] => e[1].status === 'ready',
+  );
+  if (game.pickerId) {
+    const entry = ready.find(([id]) => id === game.pickerId)?.[1];
+    if (!entry) return game;
+    const rounds = entry.candidates.map((track) => ({
+      track,
+      ownerId: game.pickerId!,
+      ratings: {},
+    }));
+    return playFrom({ ...game, order: [game.pickerId], rounds }, 0, ctx);
+  }
+
+  // Shuffle in participant order (not entry order) so the result doesn't depend on load timing.
+  const readyIds = game.participants.filter((id) => ready.some(([rid]) => rid === id));
+  const order = createRng(game.seed, 'order').shuffle(readyIds);
+  const pools = new Map(ready.map(([id, e]) => [id, [...e.candidates]]));
+  const used = new Set<string>();
+  const rounds: RateRound[] = [];
+  for (let turn = 0; turn < game.settings.turnsPerPlayer; turn++) {
+    for (const ownerId of order) {
+      const pool = pools.get(ownerId)!;
+      let track: Track | undefined;
+      while ((track = pool.shift()) && used.has(track.id));
+      if (!track) continue; // this player has run out of songs
+      used.add(track.id);
+      rounds.push({ track, ownerId, ratings: {} });
+    }
+  }
+  // Candidates are no longer needed once the rounds exist; drop them to keep state small.
+  const entries = Object.fromEntries(
+    Object.entries(game.entries).map(([id, e]) => [
+      id,
+      e.status === 'ready' ? { ...e, candidates: [] } : e,
+    ]),
+  );
+  return playFrom({ ...game, entries, order, rounds }, 0, ctx);
+}
+
+function maybeBegin(game: RateGame, ctx: RateContext): RateGame {
+  if (game.phase.kind !== 'choosing') return game;
+  const expected = expectedPickers(game, ctx.presentIds);
+  const allReady =
+    expected.length > 0 && expected.every((id) => game.entries[id]?.status === 'ready');
+  return allReady ? begin(game, ctx) : game;
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Playing
  * --------------------------------------------------------------------------------------------- */
 
 function roundDurationMs(settings: RateSettings, track: Track): number {
@@ -198,34 +313,51 @@ function roundDurationMs(settings: RateSettings, track: Track): number {
   return Math.min(track.durationMs || FULL_TRACK_CAP_MS, FULL_TRACK_CAP_MS);
 }
 
-function playRound(game: RateGame, index: number, now: number): RateGame {
-  const startsAt = now + START_LEAD_MS;
-  const track = game.rounds[index]!.track;
+/**
+ * Play the first round at or after `index` whose owner is still here (single mode always plays:
+ * the songs belong to the group once drawn). Turns of players who left are marked skipped.
+ */
+function playFrom(game: RateGame, index: number, ctx: RateContext): RateGame {
+  const rounds = [...game.rounds];
+  let i = index;
+  const turns = game.settings.playlistMode === 'turns';
+  while (i < rounds.length && turns && !ctx.presentIds.includes(rounds[i]!.ownerId)) {
+    rounds[i] = { ...rounds[i]!, skipped: true };
+    i++;
+  }
+  if (i >= rounds.length) return { ...game, rounds, phase: { kind: 'results' } };
+  const startsAt = ctx.now + START_LEAD_MS;
   return {
     ...game,
+    rounds,
     phase: {
       kind: 'playing',
-      index,
+      index: i,
       startsAt,
-      endsAt: startsAt + roundDurationMs(game.settings, track),
+      endsAt: startsAt + roundDurationMs(game.settings, rounds[i]!.track),
     },
   };
 }
 
-function afterReveal(game: RateGame, now: number): RateGame {
+function afterReveal(game: RateGame, ctx: RateContext): RateGame {
   if (game.phase.kind !== 'reveal') return game;
-  const next = game.phase.index + 1;
-  return next < game.rounds.length
-    ? playRound(game, next, now)
-    : { ...game, phase: { kind: 'results' } };
+  return playFrom(game, game.phase.index + 1, ctx);
+}
+
+/** Whether `playerId` may rate round `index` (in Top Ratings you don't rate your own song). */
+function canRate(game: RateGame, index: number, playerId: string): boolean {
+  if (!game.participants.includes(playerId)) return false;
+  return !(game.settings.scoring === 'top-ratings' && game.rounds[index]?.ownerId === playerId);
 }
 
 /** Connected participants who still need to rate the current song. */
 export function pendingVoters(game: RateGame, connectedIds: string[]): string[] {
   if (game.phase.kind !== 'playing') return [];
-  const round = game.rounds[game.phase.index]!;
+  const index = game.phase.index;
+  const round = game.rounds[index]!;
   return game.participants.filter(
-    (id) => connectedIds.includes(id) && round.ratings[id]?.score == null,
+    (id) =>
+      connectedIds.includes(id) && canRate(game, index, id) && round.ratings[id]?.score == null,
   );
 }
 
@@ -255,49 +387,61 @@ function withRating(
   return { ...game, rounds };
 }
 
+/* ------------------------------------------------------------------------------------------------
+ * Reducer
+ * --------------------------------------------------------------------------------------------- */
+
 export function reduceRate(game: RateGame, action: RateAction, ctx: RateContext): RateResult {
   switch (action.type) {
     case 'submitPlaylist': {
-      if (game.phase.kind !== 'choosing') return fail('The playlist has already been chosen.');
-      if (action.by !== game.pickerId) return fail('It’s not your turn to pick the playlist.');
+      if (game.phase.kind !== 'choosing') return fail('The game has already started.');
+      const allowed = game.pickerId
+        ? action.by === game.pickerId
+        : game.participants.includes(action.by);
+      if (!allowed) {
+        return fail(
+          game.pickerId
+            ? 'It’s not your turn to pick the playlist.'
+            : 'You joined after this game started.',
+        );
+      }
       const parsed = parseMusicLink(action.url);
       if (!parsed.ok) return fail(parsed.error);
       if (parsed.link.kind !== 'playlist') return fail('That’s a track link. Paste a playlist.');
-      return { ok: true, game: { ...game, phase: { kind: 'loading', url: action.url } } };
+      const entries: Record<string, PlaylistEntry> = {
+        ...game.entries,
+        [action.by]: { status: 'loading', url: action.url },
+      };
+      return ok({ ...game, entries });
     }
 
-    case 'playlistFailed': {
-      if (game.phase.kind !== 'loading') return { ok: true, game };
-      return { ok: true, game: { ...game, phase: { kind: 'choosing', error: action.message } } };
-    }
-
+    case 'playlistFailed':
     case 'playlistLoaded': {
-      if (game.phase.kind !== 'loading') return { ok: true, game };
-      const { tracks } = action.playlist;
-      if (tracks.length === 0) {
-        return {
-          ok: true,
-          game: {
-            ...game,
-            phase: { kind: 'choosing', error: 'That playlist has no playable songs.' },
-          },
+      const entry = game.entries[action.playerId];
+      // Ignore results for a link the player has since replaced, or after the game began.
+      if (game.phase.kind !== 'choosing' || entry?.url !== action.url) return ok(game);
+      let next: PlaylistEntry;
+      if (action.type === 'playlistFailed') {
+        next = { status: 'error', url: action.url, error: action.message };
+      } else if (action.playlist.tracks.length === 0) {
+        next = { status: 'error', url: action.url, error: 'That playlist has no playable songs.' };
+      } else {
+        const want = game.pickerId
+          ? game.settings.songCount
+          : game.settings.turnsPerPlayer + SPARE_CANDIDATES;
+        // Single mode keeps one draw for the whole game; turns mode draws per player.
+        const rng = game.pickerId
+          ? createRng(game.seed, 'draw')
+          : createRng(game.seed, 'draw', action.playerId);
+        next = {
+          status: 'ready',
+          url: action.url,
+          playlist: summarize(action.playlist),
+          candidates: rng.sample(action.playlist.tracks, want),
         };
       }
-      const drawn = createRng(game.seed, 'draw').sample(tracks, game.settings.songCount);
-      const { source, id, name, owner, artworkUrl } = action.playlist;
-      const started: RateGame = {
-        ...game,
-        playlist: {
-          source,
-          id,
-          name,
-          ...(owner && { owner }),
-          ...(artworkUrl && { artworkUrl }),
-          trackCount: tracks.length,
-        },
-        rounds: drawn.map((track) => ({ track, ratings: {} })),
-      };
-      return { ok: true, game: playRound(started, 0, ctx.now) };
+      const updated = { ...game, entries: { ...game.entries, [action.playerId]: next } };
+      return ok(maybeBegin(updated, ctx));
     }
 
     case 'rate':
@@ -305,43 +449,57 @@ export function reduceRate(game: RateGame, action: RateAction, ctx: RateContext)
       const p = game.phase;
       const live = (p.kind === 'playing' || p.kind === 'reveal') && p.index === action.index;
       if (!live) return fail('That song is no longer playing.');
-      if (!game.participants.includes(action.by))
+      if (!game.participants.includes(action.by)) {
         return fail('You joined after this game started.');
+      }
       if (action.type === 'heart') {
-        return { ok: true, game: withRating(game, action.index, action.by, { heart: action.on }) };
+        return ok(withRating(game, action.index, action.by, { heart: action.on }));
       }
       if (p.kind !== 'playing') return fail('Voting for this song has closed.');
+      if (!canRate(game, action.index, action.by)) {
+        return fail('This one’s yours. Sit back and see what everyone thinks.');
+      }
       if (!Number.isInteger(action.score) || action.score < SCORE_MIN || action.score > SCORE_MAX) {
         return fail(`Ratings go from ${SCORE_MIN} to ${SCORE_MAX}.`);
       }
       const rated = withRating(game, action.index, action.by, { score: action.score });
-      return { ok: true, game: maybeReveal(rated, ctx) };
+      return ok(maybeReveal(rated, ctx));
     }
 
     case 'skip': {
       if (action.by !== ctx.hostId) return fail('Only the host can skip.');
       const p = game.phase;
-      if (p.kind === 'playing') {
-        return {
-          ok: true,
-          game: { ...game, phase: { kind: 'reveal', index: p.index, until: ctx.now + REVEAL_MS } },
-        };
+      if (p.kind === 'choosing') {
+        if (game.pickerId) return fail('Waiting for the playlist.');
+        const anyReady = Object.values(game.entries).some((e) => e.status === 'ready');
+        if (!anyReady) return fail('Nobody’s playlist is ready yet.');
+        return ok(begin(game, ctx));
       }
-      if (p.kind === 'reveal') return { ok: true, game: afterReveal(game, ctx.now) };
+      if (p.kind === 'playing') {
+        return ok({
+          ...game,
+          phase: { kind: 'reveal', index: p.index, until: ctx.now + REVEAL_MS },
+        });
+      }
+      if (p.kind === 'reveal') return ok(afterReveal(game, ctx));
       return fail('Nothing to skip right now.');
     }
   }
 }
 
-/** Apply time-based transitions. */
+/** Apply time- and presence-based transitions. */
 export function tickRate(game: RateGame, ctx: RateContext): RateGame {
   let g = game;
-  // If the picker left before choosing, the host picks instead.
-  if (g.phase.kind === 'choosing' && !ctx.presentIds.includes(g.pickerId) && ctx.hostId) {
-    g = { ...g, pickerId: ctx.hostId };
+  if (g.phase.kind === 'choosing') {
+    // If the picker left before choosing, the host picks instead.
+    if (g.pickerId && !ctx.presentIds.includes(g.pickerId) && ctx.hostId) {
+      g = { ...g, pickerId: ctx.hostId };
+    }
+    // Turns mode: someone who left may have been the last one we were waiting for.
+    g = maybeBegin(g, ctx);
   }
   g = maybeReveal(g, ctx);
-  if (g.phase.kind === 'reveal' && ctx.now >= g.phase.until) g = afterReveal(g, ctx.now);
+  if (g.phase.kind === 'reveal' && ctx.now >= g.phase.until) g = afterReveal(g, ctx);
   return g;
 }
 
@@ -361,13 +519,16 @@ export function rateDeadline(game: RateGame, connectedIds: string[]): number | n
  * --------------------------------------------------------------------------------------------- */
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+const scoresOf = (round: RateRound, except?: string) =>
+  Object.entries(round.ratings)
+    .filter(([id, r]) => r.score != null && id !== except)
+    .map(([, r]) => r.score as number);
 
 /** Mean of the submitted ratings for a round, or null if nobody rated it. */
 export function roundMean(round: RateRound): number | null {
-  const scores = Object.values(round.ratings)
-    .map((r) => r.score)
-    .filter((s): s is number => s != null);
-  return scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
+  return mean(scoresOf(round));
 }
 
 /**
@@ -376,19 +537,40 @@ export function roundMean(round: RateRound): number | null {
  * being 5 or more away scores 0. Players who didn't rate score 0 for that song.
  */
 export function consensusPoints(round: RateRound): Record<string, number> {
-  const mean = roundMean(round);
+  const m = roundMean(round);
   const out: Record<string, number> = {};
-  if (mean == null) return out;
+  if (m == null) return out;
   for (const [id, r] of Object.entries(round.ratings)) {
-    if (r.score != null) out[id] = round1(Math.max(0, 10 - 2 * Math.abs(r.score - mean)));
+    if (r.score != null) out[id] = round1(Math.max(0, 10 - 2 * Math.abs(r.score - m)));
   }
   return out;
+}
+
+/**
+ * Top Ratings: the song's owner earns the mean of everyone else's ratings (their own rating, if
+ * any, doesn't count). Nobody else scores on that song.
+ */
+export function topRatingPoints(round: RateRound): Record<string, number> {
+  const m = mean(scoresOf(round, round.ownerId));
+  return m == null ? {} : { [round.ownerId]: round1(m) };
+}
+
+export function roundPoints(game: RateGame, round: RateRound): Record<string, number> {
+  return game.settings.scoring === 'top-ratings' ? topRatingPoints(round) : consensusPoints(round);
+}
+
+export interface Standings {
+  /** Consensus: total points. Top Ratings: average rating your songs received. */
+  scores: Record<string, number>;
+  /** Participants best-first, with ties broken deterministically. */
+  ranking: string[];
 }
 
 /** Totals over the first `upTo` rounds (defaults to all), for every participant. */
 export function consensusTotals(game: RateGame, upTo = game.rounds.length): Record<string, number> {
   const totals = Object.fromEntries(game.participants.map((id) => [id, 0]));
   for (const round of game.rounds.slice(0, upTo)) {
+    if (round.skipped) continue;
     for (const [id, pts] of Object.entries(consensusPoints(round))) {
       totals[id] = round1((totals[id] ?? 0) + pts);
     }
@@ -396,38 +578,94 @@ export function consensusTotals(game: RateGame, upTo = game.rounds.length): Reco
   return totals;
 }
 
+/**
+ * Standings over the first `upTo` rounds.
+ * Consensus ranks by total, ties broken by turn/join order.
+ * Top Ratings ranks by the average your songs received, which keeps it fair when a player had
+ * fewer turns (a short playlist). Ties go to the better single song, then turn order.
+ */
+export function standings(game: RateGame, upTo = game.rounds.length): Standings {
+  const seat = (id: string) => {
+    const i = game.order.indexOf(id);
+    return i === -1 ? game.order.length + game.participants.indexOf(id) : i;
+  };
+  if (game.settings.scoring !== 'top-ratings') {
+    const scores = consensusTotals(game, upTo);
+    const ranking = [...game.participants].sort(
+      (a, b) => (scores[b] ?? 0) - (scores[a] ?? 0) || seat(a) - seat(b),
+    );
+    return { scores, ranking };
+  }
+
+  const received = new Map<string, number[]>(game.participants.map((id) => [id, []]));
+  for (const round of game.rounds.slice(0, upTo)) {
+    if (round.skipped) continue;
+    const pts = topRatingPoints(round)[round.ownerId];
+    if (pts != null) received.get(round.ownerId)?.push(pts);
+  }
+  const scores: Record<string, number> = {};
+  const best: Record<string, number> = {};
+  for (const [id, list] of received) {
+    scores[id] = round1(mean(list) ?? 0);
+    best[id] = list.length ? Math.max(...list) : 0;
+  }
+  const ranking = [...game.participants].sort(
+    (a, b) =>
+      (scores[b] ?? 0) - (scores[a] ?? 0) || (best[b] ?? 0) - (best[a] ?? 0) || seat(a) - seat(b),
+  );
+  return { scores, ranking };
+}
+
 /* ------------------------------------------------------------------------------------------------
  * Per-player view
  * --------------------------------------------------------------------------------------------- */
 
 export interface RateRoundView {
+  /** Position in the game's round list; used when rating. */
   index: number;
+  /** 1-based count of songs actually played so far, for "Song 3 of 9". */
+  number: number;
   track: Track;
+  ownerId: string;
   /** Who has rated (not what) while the song is playing. */
   votedIds: string[];
   /** Hearts are cosmetic and shown live. */
   heartIds: string[];
   mine: Rating | null;
+  /** Whether the viewer can rate this one (not their own song in Top Ratings). */
+  canRate: boolean;
   /** Revealed after the song: everyone's rating, the mean and the points. */
   ratings: Record<string, number> | null;
   mean: number | null;
   points: Record<string, number> | null;
 }
 
+export type PlaylistEntryView =
+  | { status: 'loading' }
+  | { status: 'error'; error: string }
+  | { status: 'ready'; playlist: PlaylistSummary };
+
 export interface RateGameView {
   type: 'rate-playlist';
   settings: Omit<RateSettings, 'seed'>;
   /** Only shown once the game is over. */
   seed: string | null;
-  pickerId: string;
+  pickerId: string | null;
   participants: string[];
+  /** Submitted playlists by player (names and status only, never the songs). */
+  entries: Record<string, PlaylistEntryView>;
+  /** Single mode: the playlist being played. */
   playlist: PlaylistSummary | null;
+  /** Turns mode: play order. */
+  order: string[];
   phase: RatePhase;
+  /** Songs that will be played in total (turns of players who left don't count). */
   totalRounds: number;
   /** Rounds played so far (never upcoming songs). */
   rounds: RateRoundView[];
-  /** Running totals over revealed rounds. */
+  /** Running standings over revealed rounds. */
   scores: Record<string, number>;
+  ranking: string[];
 }
 
 function revealedCount(game: RateGame): number {
@@ -436,6 +674,12 @@ function revealedCount(game: RateGame): number {
   if (p.kind === 'reveal') return p.index + 1;
   if (p.kind === 'playing') return p.index;
   return 0;
+}
+
+function entryView(e: PlaylistEntry): PlaylistEntryView {
+  if (e.status === 'ready') return { status: 'ready', playlist: e.playlist };
+  if (e.status === 'error') return { status: 'error', error: e.error };
+  return { status: 'loading' };
 }
 
 export function projectRate(game: RateGame, viewerId: string): RateGameView {
@@ -447,34 +691,50 @@ export function projectRate(game: RateGame, viewerId: string): RateGameView {
       : p.kind === 'results'
         ? game.rounds.length
         : 0;
-  const { playlistMode, pickerMode, pickerId, songCount, clipSeconds, scoring } = game.settings;
+  const settings: Omit<RateSettings, 'seed'> = { ...game.settings };
+  delete (settings as Partial<RateSettings>).seed;
+  const { scores, ranking } = standings(game, revealed);
+  const single = game.pickerId ? game.entries[game.pickerId] : undefined;
+
+  let number = 0;
+  const rounds: RateRoundView[] = [];
+  game.rounds.slice(0, visible).forEach((round, index) => {
+    if (round.skipped) return;
+    number++;
+    const isRevealed = index < revealed;
+    const entries = Object.entries(round.ratings);
+    rounds.push({
+      index,
+      number,
+      track: round.track,
+      ownerId: round.ownerId,
+      votedIds: entries.filter(([, r]) => r.score != null).map(([id]) => id),
+      heartIds: entries.filter(([, r]) => r.heart).map(([id]) => id),
+      mine: round.ratings[viewerId] ?? null,
+      canRate: canRate(game, index, viewerId),
+      ratings: isRevealed
+        ? Object.fromEntries(
+            entries.filter(([, r]) => r.score != null).map(([id, r]) => [id, r.score as number]),
+          )
+        : null,
+      mean: isRevealed ? roundMean(round) : null,
+      points: isRevealed ? roundPoints(game, round) : null,
+    });
+  });
+
   return {
     type: 'rate-playlist',
-    settings: { playlistMode, pickerMode, pickerId, songCount, clipSeconds, scoring },
+    settings,
     seed: p.kind === 'results' ? game.seed : null,
     pickerId: game.pickerId,
     participants: game.participants,
-    playlist: game.playlist,
+    entries: Object.fromEntries(Object.entries(game.entries).map(([id, e]) => [id, entryView(e)])),
+    playlist: single?.status === 'ready' ? single.playlist : null,
+    order: game.order,
     phase: p,
-    totalRounds: game.rounds.length,
-    rounds: game.rounds.slice(0, visible).map((round, index) => {
-      const isRevealed = index < revealed;
-      const entries = Object.entries(round.ratings);
-      return {
-        index,
-        track: round.track,
-        votedIds: entries.filter(([, r]) => r.score != null).map(([id]) => id),
-        heartIds: entries.filter(([, r]) => r.heart).map(([id]) => id),
-        mine: round.ratings[viewerId] ?? null,
-        ratings: isRevealed
-          ? Object.fromEntries(
-              entries.filter(([, r]) => r.score != null).map(([id, r]) => [id, r.score as number]),
-            )
-          : null,
-        mean: isRevealed ? roundMean(round) : null,
-        points: isRevealed ? consensusPoints(round) : null,
-      };
-    }),
-    scores: consensusTotals(game, revealed),
+    totalRounds: game.rounds.filter((r) => !r.skipped).length,
+    rounds,
+    scores,
+    ranking,
   };
 }
