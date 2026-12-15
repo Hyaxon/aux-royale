@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Move an issue on the "Song Showdowns" project board (2 cheap GraphQL calls).
+# Move an issue on the "Song Showdowns" project board (2-3 cheap GraphQL calls).
 # Usage: scripts/board.sh <issue-number> "Todo|In Progress|In Review|Done"
 set -euo pipefail
 ISSUE="$1"; STATUS="$2"
@@ -13,12 +13,15 @@ case "$STATUS" in
   "Done") OPTION_ID=9e0fb1f3 ;;
   *) echo "Unknown status: $STATUS" >&2; exit 1 ;;
 esac
-ITEM_ID=$(gh api graphql -f owner="$OWNER" -f repo="$REPO" -F n="$ISSUE" -f query='
+LOOKUP=$(gh api graphql -f owner="$OWNER" -f repo="$REPO" -F n="$ISSUE" -f query='
   query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){issue(number:$n){
-    projectItems(first:10){nodes{id project{id}}}}}}' \
-  -q ".data.repository.issue.projectItems.nodes[] | select(.project.id==\"$PROJECT_ID\") | .id")
+    id projectItems(first:10){nodes{id project{id}}}}}}')
+ITEM_ID=$(jq -r --arg p "$PROJECT_ID" '.data.repository.issue.projectItems.nodes[] | select(.project.id==$p) | .id' <<<"$LOOKUP")
 if [ -z "$ITEM_ID" ]; then
-  ITEM_ID=$(gh project item-add 5 --owner "$OWNER" --url "https://github.com/$OWNER/$REPO/issues/$ISSUE" --format json -q .id)
+  ISSUE_NODE=$(jq -r .data.repository.issue.id <<<"$LOOKUP")
+  ITEM_ID=$(gh api graphql -f p="$PROJECT_ID" -f c="$ISSUE_NODE" -f query='
+    mutation($p:ID!,$c:ID!){addProjectV2ItemById(input:{projectId:$p,contentId:$c}){item{id}}}' \
+    -q .data.addProjectV2ItemById.item.id)
 fi
 gh api graphql -f p="$PROJECT_ID" -f i="$ITEM_ID" -f f="$FIELD_ID" -f o="$OPTION_ID" -f query='
   mutation($p:ID!,$i:ID!,$f:ID!,$o:String!){updateProjectV2ItemFieldValue(input:{
