@@ -289,8 +289,8 @@ describe('idle lobbies', () => {
   });
 });
 
-describe('player colours', () => {
-  it('hands out unused colours in order, honours a preference, and allows sharing', () => {
+describe('player colors', () => {
+  it('hands out unused colors in order, honors a preference, and allows sharing', () => {
     let s = createLobby('ABCD', ctx());
     s = apply(s, { type: 'join', playerId: 'a', sessionToken: 'ta', name: 'Alice' });
     s = apply(s, { type: 'join', playerId: 'b', sessionToken: 'tb', name: 'Bob', color: 'green' });
@@ -300,7 +300,7 @@ describe('player colours', () => {
     expect(projectLobby(s, 'b').players.map((p) => p.color)).toEqual(['pink', 'green', 'blue']);
   });
 
-  it('reuses colours once all are taken', () => {
+  it('reuses colors once all are taken', () => {
     const players = PLAYER_COLORS.map((color) => ({ color }));
     expect(freeColor(players)).toBe(PLAYER_COLORS[0]);
     expect(freeColor(players.slice(1))).toBe(PLAYER_COLORS[0]);

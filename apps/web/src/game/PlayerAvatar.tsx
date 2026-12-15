@@ -11,7 +11,7 @@ export function PlayersProvider({ players, children }: { players: Players; child
 const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?';
 
 /**
- * A small coloured square with the player's initial. Decorative: the name is always shown next to
+ * A small colored square with the player's initial. Decorative: the name is always shown next to
  * it, and the initial is drawn by CSS so it doesn't change the row's text.
  */
 export function PlayerAvatar({ id }: { id: string }) {
@@ -19,7 +19,7 @@ export function PlayerAvatar({ id }: { id: string }) {
   return <Swatch color={p?.color} letter={p ? initial(p.name) : ''} />;
 }
 
-/** A status dot in the player's colour (used where a dot marks "done"). */
+/** A status dot in the player's color (used where a dot marks "done"). */
 export function PlayerDot({ id }: { id: string }) {
   const p = useContext(PlayersContext).find((x) => x.id === id);
   return <span className={`dot ${p ? `c-${p.color}` : 'c-none'}`} aria-hidden />;

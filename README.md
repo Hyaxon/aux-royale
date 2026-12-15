@@ -18,7 +18,7 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
 
 ### Rate the Playlist
 
-Songs are drawn at random from one or more playlists and played in turn. Each player rates every song from 1 to 10 and can mark favourites.
+Songs are drawn at random from one or more playlists and played in turn. Each player rates every song from 1 to 10 and can mark favorites.
 
 - **Playlist source:** a single player's playlist (chosen by the host, assigned, or picked at random), or turn-based, with each player contributing a playlist.
 - **Configurable draw:** the number of songs, plus an optional seed for reproducible draws.

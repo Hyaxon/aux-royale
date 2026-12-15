@@ -57,8 +57,8 @@ develop ────●──●──●──●──●───●───
 
 | PR kind                                                                                                                     | Who merges                                  |
 | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Foundation / tooling / infra / core plumbing (`type:chore`, early `type:feature` with no player-facing behaviour decisions) | Claude, after CI is green and a self-review |
-| Anything labelled **`needs-owner-approval`**: game rules, scoring, UX flows, player-visible behaviour changes               | Repository owner approves and merges        |
+| Foundation / tooling / infra / core plumbing (`type:chore`, early `type:feature` with no player-facing behavior decisions) | Claude, after CI is green and a self-review |
+| Anything labeled **`needs-owner-approval`**: game rules, scoring, UX flows, player-visible behavior changes               | Repository owner approves and merges        |
 | Release PRs `develop → main`                                                                                                | Repository owner                            |
 
 As the project matures, the balance shifts toward owner approval.

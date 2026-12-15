@@ -23,7 +23,7 @@ export const ClientMessage = z.discriminatedUnion('t', [
     session: z.object({ playerId: id, token: id }).optional(),
     /** One-time proof that this client created the lobby (from POST /api/lobby). */
     hostClaim: id.optional(),
-    /** Preferred colour from the device profile; the server picks one if it's missing. */
+    /** Preferred color from the device profile; the server picks one if it's missing. */
     color: z.enum(PLAYER_COLORS).optional(),
   }),
   z.object({ t: z.literal('setColor'), color: z.enum(PLAYER_COLORS) }),

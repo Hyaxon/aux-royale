@@ -399,7 +399,7 @@ export function migrate(stored: LobbyState): LobbyState {
   return {
     ...base,
     ...stored,
-    // Lobbies stored before colours existed: hand them out in seat order.
+    // Lobbies stored before colors existed: hand them out in seat order.
     players: (stored.players ?? []).reduce<LobbyState['players']>(
       (acc, p) => [...acc, { ...p, color: isPlayerColor(p.color) ? p.color : freeColor(acc) }],
       [],

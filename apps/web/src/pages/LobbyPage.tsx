@@ -244,12 +244,12 @@ const COLOR_NAMES: Record<PlayerColor, string> = {
   red: 'Red',
 };
 
-/** Your colour, shown next to your name for everyone. Saved on this device for next time. */
+/** Your color, shown next to your name for everyone. Saved on this device for next time. */
 function ColorPicker({ value, onPick }: { value: PlayerColor; onPick: (c: PlayerColor) => void }) {
   return (
     <div className="field">
       <span id="color-label" className="muted small">
-        Your colour
+        Your color
       </span>
       <div
         className="color-picker"

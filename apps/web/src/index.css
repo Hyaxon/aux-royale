@@ -1006,7 +1006,7 @@ summary:focus-visible {
 }
 
 /* ---------------------------------------------------------------------------------------------
- * Player colours. Bright enough on the dark surfaces, with black initials on top.
+ * Player colors. Bright enough on the dark surfaces, with black initials on top.
  * ------------------------------------------------------------------------------------------- */
 .c-green {
   --player: #1fc85a;

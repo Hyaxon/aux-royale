@@ -38,7 +38,7 @@ export const SEAT_TIMEOUT_MS = 10 * 60_000;
 /** A lobby nobody is connected to is deleted after this long without activity. */
 export const LOBBY_IDLE_MS = 15 * 60_000;
 
-/** Player colours, in the order they're handed out. Names, not hex: the client picks the shade. */
+/** Player colors, in the order they're handed out. Names, not hex: the client picks the shade. */
 export const PLAYER_COLORS = [
   'green',
   'blue',
@@ -53,7 +53,7 @@ export type PlayerColor = (typeof PLAYER_COLORS)[number];
 export const isPlayerColor = (c: unknown): c is PlayerColor =>
   (PLAYER_COLORS as readonly unknown[]).includes(c);
 
-/** The first colour nobody is using yet (colours repeat once they've all been taken). */
+/** The first color nobody is using yet (colors repeat once they've all been taken). */
 export function freeColor(players: { color: PlayerColor }[]): PlayerColor {
   return (
     PLAYER_COLORS.find((c) => !players.some((p) => p.color === c)) ??
@@ -64,7 +64,7 @@ export function freeColor(players: { color: PlayerColor }[]): PlayerColor {
 export interface Player {
   id: string;
   name: string;
-  /** Shown next to the name for everyone. Players may share a colour. */
+  /** Shown next to the name for everyone. Players may share a color. */
   color: PlayerColor;
   /** Secret used to resume this player's seat after a disconnect. Never sent to other clients. */
   sessionToken: string;
