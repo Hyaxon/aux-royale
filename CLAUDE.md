@@ -23,6 +23,7 @@ Project: Aux Royale, a browser-based multiplayer music game. Read `docs/architec
 - `npm install`: install all workspaces
 - `npm run dev`: web + worker locally
 - `npm run lint` · `npm run typecheck` · `npm test` · `npm run build`
+- `npm run screenshots`: refresh `docs/screenshots/` (needs `npm run dev` running and Chrome). Do this in any PR that visibly changes the UI, so the README stays current.
 
 ## Writing style
 
