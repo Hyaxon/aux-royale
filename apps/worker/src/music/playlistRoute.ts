@@ -1,16 +1,17 @@
 import {
   parseMusicLink,
-  type MusicLink,
   type Playlist,
   type PlaylistError,
   type PlaylistErrorCode,
 } from '@aux-royale/shared';
-import { SpotifyClient, type PlaylistResult } from './spotify';
+import { cacheGet, cachePut, spotifyClient } from './client';
+import type { PlaylistResult } from './spotify';
 
 const CACHE_TTL_SECONDS = 600;
 /** Bump when the cached payload shape changes. */
 const CACHE_VERSION = 'v2';
-const STATUS: Record<PlaylistErrorCode, number> = {
+
+export const STATUS: Record<PlaylistErrorCode, number> = {
   invalid_link: 400,
   not_found: 404,
   unsupported: 501,
@@ -18,18 +19,15 @@ const STATUS: Record<PlaylistErrorCode, number> = {
   upstream_error: 502,
 };
 
-let spotify: SpotifyClient | null = null;
-/** One client per isolate so the access token is reused across requests. */
-function spotifyClient(env: Env): SpotifyClient | null {
-  if (!env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) return null;
-  spotify ??= new SpotifyClient(env.SPOTIFY_CLIENT_ID, env.SPOTIFY_CLIENT_SECRET);
-  return spotify;
-}
-
-const failure = (code: PlaylistErrorCode, message: string): PlaylistResult => ({
-  ok: false,
+export const failure = (code: PlaylistErrorCode, message: string) => ({
+  ok: false as const,
   error: { code, message },
 });
+
+export const errorResponse = (error: PlaylistError) =>
+  Response.json({ error }, { status: STATUS[error.code] });
+
+export const NOT_CONFIGURED = 'Spotify isn’t set up on this server.';
 
 /**
  * Load a playlist from a pasted link, with a shared 10-minute cache.
@@ -42,42 +40,27 @@ export async function loadPlaylist(
 ): Promise<PlaylistResult> {
   const parsed = parseMusicLink(raw);
   if (!parsed.ok) return failure('invalid_link', parsed.error);
-  const link: MusicLink = parsed.link;
-  if (link.kind !== 'playlist')
+  const link = parsed.link;
+  if (link.kind !== 'playlist') {
     return failure('invalid_link', 'That’s a track link. Paste a playlist.');
+  }
   if (link.source === 'youtube')
     return failure('unsupported', 'YouTube playlists are coming soon.');
 
-  const cacheKey = new Request(
-    `https://cache.aux-royale.internal/${CACHE_VERSION}/playlist/spotify/${link.id}`,
-  );
-  const cache = typeof caches === 'undefined' ? null : caches.default;
-  const hit = await cache?.match(cacheKey).catch(() => undefined);
-  if (hit) {
-    const cached = (await hit.json().catch(() => null)) as Playlist | null;
-    if (cached && Array.isArray(cached.tracks)) return { ok: true, playlist: cached };
-  }
+  const key = `/${CACHE_VERSION}/playlist/spotify/${link.id}`;
+  const cached = await cacheGet<Playlist>(key);
+  if (cached && Array.isArray(cached.tracks)) return { ok: true, playlist: cached };
 
   const client = spotifyClient(env);
-  if (!client) return failure('upstream_error', 'Spotify isn’t set up on this server.');
+  if (!client) return failure('upstream_error', NOT_CONFIGURED);
   const result = await client.getPlaylist(link.id);
-  if (result.ok && cache) {
-    const put = cache
-      .put(
-        cacheKey,
-        Response.json(result.playlist, {
-          headers: { 'cache-control': `public, max-age=${CACHE_TTL_SECONDS}` },
-        }),
-      )
-      .catch(() => {});
+  if (result.ok) {
+    const put = cachePut(key, result.playlist, CACHE_TTL_SECONDS);
     if (waitUntil) waitUntil(put);
     else await put;
   }
   return result;
 }
-
-const errorResponse = (error: PlaylistError) =>
-  Response.json({ error }, { status: STATUS[error.code] });
 
 /** GET /api/playlist?url=<playlist link> */
 export async function handlePlaylist(request: Request, env: Env, ctx: ExecutionContext) {

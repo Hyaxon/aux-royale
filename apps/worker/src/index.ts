@@ -1,8 +1,18 @@
 import { normalizeLobbyCode, PROTOCOL_VERSION } from '@aux-royale/shared';
 import { generateLobbyCode } from './codes';
 import { handlePlaylist } from './music/playlistRoute';
+import { handleSearch, handleTrack } from './music/trackRoutes';
 
 export { Lobby } from './lobby';
+
+const GET_ROUTES: Record<
+  string,
+  (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>
+> = {
+  '/api/playlist': handlePlaylist,
+  '/api/spotify/search': handleSearch,
+  '/api/spotify/track': handleTrack,
+};
 
 const LOBBY_WS_ROUTE = /^\/api\/lobby\/([^/]+)\/ws$/;
 const MAX_CODE_ATTEMPTS = 8;
@@ -32,9 +42,10 @@ export default {
       return json({ ok: true, protocol: PROTOCOL_VERSION });
     }
 
-    if (url.pathname === '/api/playlist') {
+    const getRoute = GET_ROUTES[url.pathname];
+    if (getRoute) {
       if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, { status: 405 });
-      return handlePlaylist(request, env, ctx);
+      return getRoute(request, env, ctx);
     }
 
     if (url.pathname === '/api/lobby') {
