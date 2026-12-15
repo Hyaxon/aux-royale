@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { LOBBY_CODE_LENGTH, NAME_MAX_LENGTH, normalizeLobbyCode } from '@aux-royale/shared';
 import { hostClaimKey } from '../net/lobbyConnection';
 import { loadName, saveName } from '../profile';
+import { MyPlaylists } from './MyPlaylists';
 import { navigate } from '../router';
 
 export function HomePage() {
@@ -93,6 +94,8 @@ export function HomePage() {
           </p>
         )}
       </section>
+
+      <MyPlaylists onImported={() => setName((current) => current || loadName())} />
 
       <section className="modes">
         <article>

@@ -40,7 +40,9 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
         ? 'the host’s playlist'
         : s.pickerMode === 'random'
           ? 'a random player’s playlist'
-          : `${nameOf(s.pickerId)}’s playlist`;
+          : s.pickerId === lobby.you
+            ? 'your playlist'
+            : `${nameOf(s.pickerId)}’s playlist`;
     const what = turns
       ? `Everyone brings a playlist, ${s.turnsPerPlayer} turn${s.turnsPerPlayer === 1 ? '' : 's'} each`
       : `${s.songCount} songs from ${whose}`;

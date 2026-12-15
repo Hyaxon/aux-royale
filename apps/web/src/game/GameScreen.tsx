@@ -13,6 +13,8 @@ import {
   type RateRoundView,
 } from '@aux-royale/shared';
 import { useNow } from '../hooks/useNow';
+import { SavedArt } from '../pages/MyPlaylists';
+import { isSaved, playlistUrl, savePlaylist, useSavedPlaylists } from '../profile';
 import { SongPlayer } from '../player/SongPlayer';
 
 interface Props {
@@ -36,7 +38,7 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
 
   return (
     <div className="game">
-      <GameHeader game={game} current={current} nameOf={nameOf} />
+      <GameHeader game={game} current={current} nameOf={nameOf} you={lobby.you} />
       {phase.kind === 'choosing' &&
         (game.pickerId ? (
           <ChoosingSingle lobby={lobby} game={game} send={send} nameOf={nameOf} />
@@ -86,7 +88,9 @@ function GameHeader({
   game,
   current,
   nameOf,
+  you,
 }: {
+  you: string;
   game: RateGameView;
   current: RateRoundView | undefined;
   nameOf: NameOf;
@@ -94,7 +98,8 @@ function GameHeader({
   const turns = game.settings.playlistMode === 'turns';
   const title = turns
     ? 'Everyone’s playlists'
-    : (game.playlist?.name ?? `${nameOf(game.pickerId ?? '')}’s playlist`);
+    : (game.playlist?.name ??
+      (game.pickerId === you ? 'Your playlist' : `${nameOf(game.pickerId ?? '')}’s playlist`));
   return (
     <header className="game-header">
       <div>
@@ -131,19 +136,43 @@ function PlaylistForm({
   const [url, setUrl] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const saved = useSavedPlaylists();
 
   if (entry?.status === 'ready' && !editing) {
+    const p = entry.playlist;
+    const alreadySaved = isSaved(saved, p);
     return (
       <section className="card">
         <h2>{title}</h2>
-        <PlaylistChip playlist={entry.playlist} />
-        <button className="btn ghost" onClick={() => setEditing(true)}>
-          Use a different playlist
-        </button>
+        <PlaylistChip playlist={p} />
+        <div className="row">
+          <button
+            className="btn"
+            disabled={alreadySaved}
+            onClick={() =>
+              savePlaylist({
+                source: p.source,
+                id: p.id,
+                name: p.name,
+                ...(p.artworkUrl && { artworkUrl: p.artworkUrl }),
+              })
+            }
+          >
+            {alreadySaved ? 'Saved to your playlists' : 'Save to your playlists'}
+          </button>
+          <button className="btn ghost" onClick={() => setEditing(true)}>
+            Use a different playlist
+          </button>
+        </div>
       </section>
     );
   }
 
+  const choose = (link: string) => {
+    setLocalError(null);
+    setEditing(false);
+    send({ t: 'submitPlaylist', url: link });
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const parsed = parseMusicLink(url);
@@ -151,9 +180,7 @@ function PlaylistForm({
     if (parsed.link.kind !== 'playlist') {
       return setLocalError('That’s a track link. Paste a playlist.');
     }
-    setLocalError(null);
-    setEditing(false);
-    send({ t: 'submitPlaylist', url });
+    choose(url);
   };
   const loading = entry?.status === 'loading';
   const error = localError ?? (entry?.status === 'error' && !editing ? entry.error : null);
@@ -162,8 +189,26 @@ function PlaylistForm({
     <form className="card" onSubmit={submit}>
       <h2>{title}</h2>
       <p className="muted">{blurb}</p>
+      {saved.length > 0 && (
+        <ul className="saved-list" aria-label="Your saved playlists">
+          {saved.map((p) => (
+            <li key={`${p.source}:${p.id}`}>
+              <button
+                type="button"
+                className="saved-pick"
+                disabled={loading}
+                onClick={() => choose(playlistUrl(p))}
+              >
+                <SavedArt playlist={p} />
+                <span className="track-title grow">{p.name}</span>
+                <span className="muted small">Use</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <input
-        autoFocus
+        autoFocus={saved.length === 0}
         value={url}
         placeholder="https://open.spotify.com/playlist/…"
         aria-label="Playlist link"
