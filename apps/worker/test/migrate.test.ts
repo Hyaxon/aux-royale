@@ -26,8 +26,8 @@ describe('migrate', () => {
   });
 });
 
-describe('migrate: player colours', () => {
-  it('gives players stored before colours existed one each, in seat order', () => {
+describe('migrate: player colors', () => {
+  it('gives players stored before colors existed one each, in seat order', () => {
     const old = {
       ...createLobby('ABCD', { now: 1 }),
       players: [

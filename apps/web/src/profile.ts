@@ -40,7 +40,7 @@ export function saveName(raw: string): string | null {
   return name;
 }
 
-/** Preferred player colour, sent when joining a lobby. */
+/** Preferred player color, sent when joining a lobby. */
 export function loadColor(): PlayerColor | undefined {
   const c = localStorage.getItem(COLOR_KEY);
   return isPlayerColor(c) ? c : undefined;

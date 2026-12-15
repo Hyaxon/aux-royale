@@ -30,11 +30,11 @@ export function SongPlayer({ track, startsAt, endsAt, serverNow, active }: Props
 
   // Create the embed once.
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     let created: SpotifyEmbedController | null = null;
     loadSpotifyIFrameApi()
       .then((api) => {
-        if (cancelled || !host.current) return;
+        if (canceled || !host.current) return;
         const el = document.createElement('div');
         host.current.replaceChildren(el);
         api.createController(
@@ -42,7 +42,7 @@ export function SongPlayer({ track, startsAt, endsAt, serverNow, active }: Props
           { uri: spotifyTrackUri(track.id), width: '100%', height: 80 },
           (c) => {
             created = c;
-            if (cancelled) return;
+            if (canceled) return;
             c.addListener('playback_update', ({ data }) => {
               if (isPreview(data.duration, track.durationMs)) {
                 previewDetected = true;
@@ -55,7 +55,7 @@ export function SongPlayer({ track, startsAt, endsAt, serverNow, active }: Props
       })
       .catch(() => setFailed(true));
     return () => {
-      cancelled = true;
+      canceled = true;
       created?.destroy();
     };
     // The embed is created once; track changes go through loadUri below.
