@@ -1,9 +1,13 @@
+import { fixtureFetch } from './fixtures';
 import { SpotifyClient } from './spotify';
 
 let spotify: SpotifyClient | null = null;
+let fixtures: SpotifyClient | null = null;
 
 /** One client per isolate so the access token is reused across requests. */
 export function spotifyClient(env: Env): SpotifyClient | null {
+  if (env.MUSIC_FIXTURES === '1')
+    return (fixtures ??= new SpotifyClient('e2e', 'e2e', fixtureFetch));
   if (!env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) return null;
   spotify ??= new SpotifyClient(env.SPOTIFY_CLIENT_ID, env.SPOTIFY_CLIENT_SECRET);
   return spotify;

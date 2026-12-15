@@ -224,3 +224,20 @@ describe('GET /api/spotify/search and /track validation', () => {
     expect(r.status).toBe(405);
   });
 });
+
+describe('fixture Spotify (end-to-end tests only)', () => {
+  it('serves playlists, search and tracks through the real client', async () => {
+    const { fixtureFetch, FIXTURE_PLAYLISTS } = await import('../src/music/fixtures');
+    const { SpotifyClient } = await import('../src/music/spotify');
+    const client = new SpotifyClient('e2e', 'e2e', fixtureFetch);
+    const id = Object.keys(FIXTURE_PLAYLISTS)[0]!;
+    const playlist = await client.getPlaylist(id);
+    expect(playlist.ok && playlist.playlist.tracks).toHaveLength(8);
+    const search = await client.searchTracks('night bus');
+    expect(search.ok && search.tracks.map((t) => t.title)).toEqual(['Night Bus']);
+    if (!search.ok) throw new Error();
+    const track = await client.getTrack(search.tracks[0]!.id);
+    expect(track.ok && track.track.title).toBe('Night Bus');
+    expect((await client.getPlaylist('E2Emissing000000000000')).ok).toBe(false);
+  });
+});
