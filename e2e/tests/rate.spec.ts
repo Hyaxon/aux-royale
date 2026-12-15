@@ -24,7 +24,7 @@ test('three players complete a game of Rate the Playlist', async ({ browser }) =
   ];
   for (const [song, scores] of plan.entries()) {
     for (const p of players) {
-      await expect(p.page.getByText(`Song ${song + 1} of 3`)).toBeVisible();
+      await expect(p.page.getByText(`Song ${song + 1} of 3`, { exact: true })).toBeVisible();
     }
     for (const [i, p] of players.entries()) {
       await rate(p, scores[i]!);

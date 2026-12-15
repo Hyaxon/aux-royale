@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import {
   parseMusicLink,
   type ClientMessage,
@@ -9,7 +10,7 @@ import {
 } from '@aux-royale/shared';
 import { useNow } from '../hooks/useNow';
 import { SongPlayer } from '../player/SongPlayer';
-import { ProgressBar } from './GameScreen';
+import { Announce, ProgressBar } from './GameScreen';
 
 interface Props {
   lobby: LobbyView;
@@ -30,6 +31,7 @@ export function WhoScreen({ lobby, game, send, serverNow }: Props) {
 
   return (
     <div className="game">
+      <Announce text={announceWho(game, current, nameOf)} />
       <header className="game-header">
         <div>
           <p className="muted small">Who Picked It?</p>
@@ -368,15 +370,21 @@ function Round({
           {round.mine && (
             <p className="hint">This one’s yours. Guess someone else to throw people off.</p>
           )}
-          <div className="guess-grid" role="radiogroup" aria-label="Who picked this song">
+          <div
+            className="guess-grid"
+            role="radiogroup"
+            aria-label="Who picked this song"
+            onKeyDown={radioGroupKeys}
+          >
             {game.suspects
               .filter((id) => id !== lobby.you)
-              .map((id) => (
+              .map((id, i) => (
                 <button
                   key={id}
                   type="button"
                   role="radio"
                   aria-checked={round.myGuess === id}
+                  tabIndex={rovingTabIndex(round.myGuess === id, round.myGuess != null, i === 0)}
                   className={round.myGuess === id ? 'on' : ''}
                   onClick={() => send({ t: 'vote', index: round.index, guessId: id })}
                 >
@@ -522,4 +530,20 @@ function Results({ lobby, game, nameOf }: { lobby: LobbyView; game: WhoGameView;
       </section>
     </>
   );
+}
+
+function announceWho(game: WhoGameView, current: WhoRoundView | undefined, nameOf: NameOf) {
+  const phase = game.phase;
+  if (phase.kind === 'playing' && current) {
+    return `Song ${current.index + 1} of ${game.totalRounds}: ${current.track.title}. Who picked it?`;
+  }
+  if (phase.kind === 'reveal' && current?.pickerId) {
+    const who = nameOf(current.pickerId);
+    return `${who} picked it.${current.score?.undetected ? ' Nobody guessed it.' : ''}`;
+  }
+  if (phase.kind === 'results' && game.ranking[0]) {
+    const top = nameOf(game.ranking[0]);
+    return `Game over. ${top === 'You' ? 'You win' : `${top} wins`}.`;
+  }
+  return '';
 }
