@@ -53,6 +53,7 @@ console.log('wrote docs/screenshots/home.png');
 await page.getByRole('button', { name: /start a lobby/i }).click();
 await page.waitForURL(/\/[A-Z0-9]{5}$/);
 const code = new URL(page.url()).pathname.slice(1);
+await page.getByText('(you)').waitFor(); // host must be seated before bots join
 const bots = [];
 for (const name of ['Riley', 'Jordan', 'Alex']) bots.push(await joinBot(code, name));
 bots[2].close(); // shows the "away" state
