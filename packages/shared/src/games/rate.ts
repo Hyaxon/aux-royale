@@ -153,7 +153,8 @@ export interface PlaylistSummary {
 
 /** A player's submitted playlist while the game is being set up. */
 export type PlaylistEntry =
-  | { status: 'loading'; url: string }
+  /** `matched`/`need`: YouTube playlists, while songs are being matched to Spotify. */
+  | { status: 'loading'; url: string; matched?: number; need?: number }
   | { status: 'error'; url: string; error: string }
   | { status: 'ready'; url: string; playlist: PlaylistSummary; candidates: Track[] };
 
@@ -179,6 +180,8 @@ export type RateAction =
   | { type: 'playlistLoaded'; playerId: string; url: string; playlist: Playlist }
   /** Server-only: a submitted playlist could not be loaded. */
   | { type: 'playlistFailed'; playerId: string; url: string; message: string }
+  /** Server-only: progress matching a YouTube playlist's songs to Spotify. */
+  | { type: 'playlistProgress'; playerId: string; url: string; matched: number; need: number }
   | { type: 'rate'; by: string; index: number; score: number }
   | { type: 'heart'; by: string; index: number; on: boolean }
   /** Host: skip the song / the reveal, or (turns mode) start without players who aren't ready. */
@@ -254,13 +257,23 @@ export function songsNeeded(game: RateGame): number {
   return game.pickerId ? game.settings.songCount : game.settings.turnsPerPlayer;
 }
 
+/** Songs drawn from one player's playlist: the game, or their turns plus a few spares. */
+export function songsToDraw(game: RateGame): number {
+  return game.pickerId ? game.settings.songCount : game.settings.turnsPerPlayer + SPARE_CANDIDATES;
+}
+
 function tooShort(game: RateGame, p: Playlist): string {
   const what = p.kind === 'album' ? 'album' : 'playlist';
   const have = p.tracks.length;
-  if (have === 0) return `That ${what} has no playable songs.`;
   const need = songsNeeded(game);
   const songs = (n: number) => `${n} song${n === 1 ? '' : 's'}`;
   const ask = game.pickerId ? 'fewer songs' : 'fewer turns';
+  if (p.source === 'youtube') {
+    return have === 0
+      ? 'None of the songs in that YouTube playlist could be found on Spotify.'
+      : `Only ${songs(have)} from that YouTube playlist could be found on Spotify, but the game needs ${need}. Try a Spotify playlist, or ask the host for ${ask} next time.`;
+  }
+  if (have === 0) return `That ${what} has no playable songs.`;
   return `This ${what} has ${songs(have)}, but the game needs ${need}. Pick a longer one, or ask the host for ${ask} next time.`;
 }
 
@@ -453,6 +466,19 @@ export function reduceRate(game: RateGame, action: RateAction, ctx: RateContext)
       return ok({ ...game, entries });
     }
 
+    case 'playlistProgress': {
+      const entry = game.entries[action.playerId];
+      if (
+        game.phase.kind !== 'choosing' ||
+        entry?.status !== 'loading' ||
+        entry.url !== action.url
+      ) {
+        return ok(game);
+      }
+      const next = { ...entry, matched: action.matched, need: action.need };
+      return ok({ ...game, entries: { ...game.entries, [action.playerId]: next } });
+    }
+
     case 'playlistFailed':
     case 'playlistLoaded': {
       const entry = game.entries[action.playerId];
@@ -464,9 +490,7 @@ export function reduceRate(game: RateGame, action: RateAction, ctx: RateContext)
       } else if (action.playlist.tracks.length < songsNeeded(game)) {
         next = { status: 'error', url: action.url, error: tooShort(game, action.playlist) };
       } else {
-        const want = game.pickerId
-          ? game.settings.songCount
-          : game.settings.turnsPerPlayer + SPARE_CANDIDATES;
+        const want = songsToDraw(game);
         // Single mode keeps one draw for the whole game; turns mode draws per player.
         const rng = game.pickerId
           ? createRng(game.seed, 'draw')
@@ -702,7 +726,7 @@ export interface RateRoundView {
 }
 
 export type PlaylistEntryView =
-  | { status: 'loading' }
+  | { status: 'loading'; matched?: number; need?: number }
   | { status: 'error'; error: string }
   | { status: 'ready'; playlist: PlaylistSummary };
 
@@ -742,7 +766,9 @@ function revealedCount(game: RateGame): number {
 function entryView(e: PlaylistEntry): PlaylistEntryView {
   if (e.status === 'ready') return { status: 'ready', playlist: e.playlist };
   if (e.status === 'error') return { status: 'error', error: e.error };
-  return { status: 'loading' };
+  return e.need === undefined
+    ? { status: 'loading' }
+    : { status: 'loading', matched: e.matched ?? 0, need: e.need };
 }
 
 export function projectRate(game: RateGame, viewerId: string): RateGameView {

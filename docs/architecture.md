@@ -57,7 +57,8 @@ Playlist responses are cached in the Worker (Cache API) to save quota.
 Known constraints:
 
 - Spotify restricts some endpoints for new apps (e.g. Spotify-owned editorial/algorithmic playlists may be unreadable). User-created public playlists work.
-- YouTube Music playlist URLs (`music.youtube.com/playlist?list=...`) map onto YouTube playlist IDs. Videos are matched to Spotify tracks by title and artist; songs with no confident match are skipped (#13). Never played in a YouTube player (no ads).
+- YouTube Music playlist URLs (`music.youtube.com/playlist?list=...`) map onto YouTube playlist IDs. Videos are matched to Spotify tracks by title and artist (`music/match.ts`); songs with no confident match are skipped. Never played in a YouTube player (no ads).
+- Matching needs one Spotify search per video, and the free Workers plan allows about 50 outgoing requests per invocation. So the Lobby matches in steps (`music/youtubeMatch.ts`): the first when the link is submitted, the rest on its alarm, about 40 searches each, until it has the songs the game draws. Players see "Matching songs… n/N". Videos are tried in a seeded random order, and matches are cached per playlist for a week, so replaying a saved playlist is quick.
 
 ## Randomness
 

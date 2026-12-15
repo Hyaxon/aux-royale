@@ -380,6 +380,7 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
     case 'submitPlaylist':
     case 'playlistLoaded':
     case 'playlistFailed':
+    case 'playlistProgress':
     case 'rate':
     case 'heart': {
       if (state.game?.type !== 'rate-playlist') return fail('game_error', 'No game is running.');

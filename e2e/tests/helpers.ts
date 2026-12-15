@@ -2,6 +2,9 @@ import { expect, type Browser, type Page } from '@playwright/test';
 
 /** Fixture playlist served by the Worker when MUSIC_FIXTURES=1 (see apps/worker/src/music/fixtures.ts). */
 export const FIXTURE_PLAYLIST = 'https://open.spotify.com/playlist/E2Eplaylist10000000000';
+export const FIXTURE_ALBUM = 'https://open.spotify.com/album/E2Ealbum10000000000000';
+/** 10 videos: 8 match fixture Spotify songs, one is junk, one is deleted. */
+export const FIXTURE_YOUTUBE = 'https://music.youtube.com/playlist?list=PLe2eFixtureMix0000000001';
 
 export interface Player {
   name: string;

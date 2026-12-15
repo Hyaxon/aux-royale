@@ -118,7 +118,12 @@ function rateScoreRows(
       if (!turns && id !== game.pickerId) return undefined;
       const entry = game.entries[id];
       if (entry?.status === 'ready') return { label: 'Ready', tone: 'done' };
-      if (entry?.status === 'loading') return { label: 'Loading', tone: 'waiting' };
+      if (entry?.status === 'loading') {
+        return {
+          label: entry.need ? `Matching ${entry.matched ?? 0}/${entry.need}` : 'Loading',
+          tone: 'waiting',
+        };
+      }
       return { label: 'Choosing', tone: 'waiting' };
     }
     if (phase.kind === 'playing' && current) {
@@ -268,7 +273,7 @@ function PlaylistForm({
         onChange={(e) => setUrl(e.target.value)}
       />
       <button className="btn primary big" type="submit" disabled={!url.trim() || loading}>
-        {loading ? 'Loading…' : 'Use this playlist'}
+        {loading ? loadingLabel(entry) : 'Use this playlist'}
       </button>
       {error && (
         <p className="error" role="alert">
@@ -317,7 +322,10 @@ function ChoosingSingle({
       <section className="card center">
         <p>
           {entry?.status === 'loading' ? (
-            <>Loading {nameOf(pickerId)}’s playlist…</>
+            <>
+              Loading {nameOf(pickerId)}’s playlist…
+              {entry.need ? ` ${loadingLabel(entry)}` : ''}
+            </>
           ) : (
             <>
               Waiting for <strong>{nameOf(pickerId)}</strong> to choose a playlist…
@@ -382,7 +390,7 @@ function ChoosingTurns({
                   {!e
                     ? 'Choosing…'
                     : e.status === 'loading'
-                      ? 'Loading…'
+                      ? loadingLabel(e)
                       : e.status === 'error'
                         ? 'Needs another link'
                         : e.playlist.name}
@@ -873,4 +881,9 @@ function announceRate(game: RateGameView, current: RateRoundView | undefined, na
     return `Game over. ${top === 'You' ? 'You win' : `${top} wins`}.`;
   }
   return '';
+}
+
+/** YouTube playlists are matched to Spotify in steps, so show how far along they are. */
+function loadingLabel(e: Extract<PlaylistEntryView, { status: 'loading' }>): string {
+  return e.need ? `Matching songs… ${e.matched ?? 0}/${e.need}` : 'Loading…';
 }
