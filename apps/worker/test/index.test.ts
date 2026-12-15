@@ -1,46 +1,147 @@
 import { SELF } from 'cloudflare:test';
-import { describe, expect, it } from 'vitest';
+import { normalizeLobbyCode, type ServerMessage } from '@song-showdowns/shared';
+import { afterEach, describe, expect, it } from 'vitest';
 
-describe('worker routing', () => {
+const BASE = 'https://example.com';
+const open: { close(): void }[] = [];
+afterEach(() => {
+  for (const c of open.splice(0)) c.close();
+});
+
+async function createLobby(): Promise<string> {
+  const res = await SELF.fetch(`${BASE}/api/lobby`, { method: 'POST' });
+  expect(res.status).toBe(201);
+  const { code } = (await res.json()) as { code: string };
+  return code;
+}
+
+/** Connect a test client that queues incoming server messages. */
+async function connect(code: string) {
+  const res = await SELF.fetch(`${BASE}/api/lobby/${code}/ws`, {
+    headers: { Upgrade: 'websocket' },
+  });
+  expect(res.status).toBe(101);
+  const ws = res.webSocket!;
+  const queue: ServerMessage[] = [];
+  const waiters: ((m: ServerMessage) => void)[] = [];
+  ws.addEventListener('message', (e) => {
+    const m = JSON.parse(e.data as string) as ServerMessage;
+    const w = waiters.shift();
+    if (w) w(m);
+    else queue.push(m);
+  });
+  ws.accept();
+  const client = {
+    send: (m: unknown) => ws.send(JSON.stringify(m)),
+    next: () =>
+      queue.length
+        ? Promise.resolve(queue.shift()!)
+        : new Promise<ServerMessage>((r) => waiters.push(r)),
+    close: () => {
+      try {
+        ws.close(1000);
+      } catch {
+        /* already closed */
+      }
+    },
+  };
+  open.push(client);
+  return client;
+}
+
+async function join(code: string, name: string, session?: { playerId: string; token: string }) {
+  const c = await connect(code);
+  c.send({ t: 'hello', protocol: 1, name, ...(session && { session }) });
+  const welcome = await c.next();
+  if (welcome.t !== 'welcome') throw new Error(`expected welcome, got ${JSON.stringify(welcome)}`);
+  return { ...c, welcome };
+}
+
+describe('HTTP routes', () => {
   it('serves /api/health', async () => {
-    const res = await SELF.fetch('https://example.com/api/health');
-    expect(res.status).toBe(200);
+    const res = await SELF.fetch(`${BASE}/api/health`);
     expect(await res.json()).toEqual({ ok: true, protocol: 1 });
   });
 
-  it('404s unknown API routes as JSON', async () => {
-    const res = await SELF.fetch('https://example.com/api/nope');
-    expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: 'not_found' });
+  it('creates lobbies with readable codes', async () => {
+    const code = await createLobby();
+    expect(normalizeLobbyCode(code)).toBe(code);
   });
 
-  it('requires a WebSocket upgrade for lobby sockets', async () => {
-    const res = await SELF.fetch('https://example.com/api/lobby/ABCD/ws');
-    expect(res.status).toBe(426);
+  it('rejects wrong methods, bad codes and unknown routes', async () => {
+    expect((await SELF.fetch(`${BASE}/api/lobby`)).status).toBe(405);
+    expect((await SELF.fetch(`${BASE}/api/lobby/0OIL1/ws`)).status).toBe(400);
+    expect((await SELF.fetch(`${BASE}/api/nope`)).status).toBe(404);
+    expect((await SELF.fetch(`${BASE}/api/lobby/ABCDE/ws`)).status).toBe(426);
   });
 });
 
 describe('Lobby durable object', () => {
-  it('accepts a WebSocket, says hello and echoes messages', async () => {
-    const res = await SELF.fetch('https://example.com/api/lobby/abcd/ws', {
-      headers: { Upgrade: 'websocket' },
+  it('tells clients when a lobby does not exist', async () => {
+    const c = await connect('ZZZZZ');
+    expect(await c.next()).toMatchObject({ t: 'error', code: 'no_such_lobby' });
+  });
+
+  it('requires hello before other messages and validates input', async () => {
+    const c = await connect(await createLobby());
+    c.send({ t: 'leave' });
+    expect(await c.next()).toMatchObject({ t: 'error', code: 'not_joined' });
+    c.send({ t: 'bogus' });
+    expect(await c.next()).toMatchObject({ t: 'error', code: 'bad_message' });
+    c.send({ t: 'ping', clientTime: 5 });
+    expect(await c.next()).toMatchObject({ t: 'pong', clientTime: 5 });
+  });
+
+  it('joins players, makes the first host and broadcasts updates', async () => {
+    const code = await createLobby();
+    const a = await join(code, 'Alice');
+    expect(a.welcome.lobby.hostId).toBe(a.welcome.playerId);
+    expect(a.welcome.sessionToken).toBeTruthy();
+
+    const b = await join(code, 'Bob');
+    expect(b.welcome.lobby.players.map((p) => p.name)).toEqual(['Alice', 'Bob']);
+    const update = await a.next();
+    expect(update).toMatchObject({ t: 'lobby' });
+    if (update.t === 'lobby') expect(update.lobby.players).toHaveLength(2);
+    expect(JSON.stringify(update)).not.toContain(b.welcome.sessionToken);
+  });
+
+  it('rejects duplicate names', async () => {
+    const code = await createLobby();
+    await join(code, 'Alice');
+    const c = await connect(code);
+    c.send({ t: 'hello', protocol: 1, name: 'alice' });
+    expect(await c.next()).toMatchObject({ t: 'error', code: 'name_taken' });
+  });
+
+  it('keeps the seat on disconnect and restores it with the session token', async () => {
+    const code = await createLobby();
+    const a = await join(code, 'Alice');
+    const b = await join(code, 'Bob');
+    await a.next(); // Bob joined
+
+    b.close();
+    const away = await a.next();
+    if (away.t !== 'lobby') throw new Error('expected lobby update');
+    expect(away.lobby.players.find((p) => p.name === 'Bob')?.connected).toBe(false);
+
+    const b2 = await join(code, 'ignored', {
+      playerId: b.welcome.playerId,
+      token: b.welcome.sessionToken,
     });
-    expect(res.status).toBe(101);
-    const ws = res.webSocket!;
-    const received: unknown[] = [];
-    const twoMessages = new Promise<void>((resolve) => {
-      ws.addEventListener('message', (e) => {
-        received.push(JSON.parse(e.data as string));
-        if (received.length === 2) resolve();
-      });
-    });
-    ws.accept();
-    ws.send('ping');
-    await twoMessages;
-    expect(received).toEqual([
-      { type: 'hello', protocol: 1 },
-      { type: 'echo', data: 'ping' },
-    ]);
-    ws.close();
+    expect(b2.welcome.playerId).toBe(b.welcome.playerId);
+    expect(b2.welcome.lobby.players.find((p) => p.name === 'Bob')?.connected).toBe(true);
+  });
+
+  it('lets the host kick a player', async () => {
+    const code = await createLobby();
+    const a = await join(code, 'Alice');
+    const b = await join(code, 'Bob');
+    await a.next();
+    a.send({ t: 'kick', playerId: b.welcome.playerId });
+    expect(await b.next()).toEqual({ t: 'kicked' });
+    const after = await a.next();
+    if (after.t !== 'lobby') throw new Error('expected lobby update');
+    expect(after.lobby.players.map((p) => p.name)).toEqual(['Alice']);
   });
 });

@@ -1,15 +1,26 @@
-import { PROTOCOL_VERSION } from '@song-showdowns/shared';
+import { normalizeLobbyCode, PROTOCOL_VERSION } from '@song-showdowns/shared';
+import { generateLobbyCode } from './codes';
 
 export { Lobby } from './lobby';
 
-/** Lobby codes: 4-6 chars, case-insensitive, letters and digits. */
-const LOBBY_WS_ROUTE = /^\/api\/lobby\/([A-Za-z0-9]{4,6})\/ws$/;
+const LOBBY_WS_ROUTE = /^\/api\/lobby\/([^/]+)\/ws$/;
+const MAX_CODE_ATTEMPTS = 8;
 
 const json = (body: unknown, init?: ResponseInit) =>
   new Response(JSON.stringify(body), {
     ...init,
     headers: { 'content-type': 'application/json', ...init?.headers },
   });
+
+const lobbyStub = (env: Env, code: string) => env.LOBBY.get(env.LOBBY.idFromName(code));
+
+async function createLobby(env: Env): Promise<Response> {
+  for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) {
+    const code = generateLobbyCode();
+    if (await lobbyStub(env, code).initialize(code)) return json({ code }, { status: 201 });
+  }
+  return json({ error: 'no_code_available' }, { status: 503 });
+}
 
 export default {
   async fetch(request, env): Promise<Response> {
@@ -19,11 +30,16 @@ export default {
       return json({ ok: true, protocol: PROTOCOL_VERSION });
     }
 
+    if (url.pathname === '/api/lobby') {
+      if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, { status: 405 });
+      return createLobby(env);
+    }
+
     const lobbyMatch = LOBBY_WS_ROUTE.exec(url.pathname);
     if (lobbyMatch) {
-      const code = lobbyMatch[1]!.toUpperCase();
-      const stub = env.LOBBY.get(env.LOBBY.idFromName(code));
-      return stub.fetch(request);
+      const code = normalizeLobbyCode(lobbyMatch[1]!);
+      if (!code) return json({ error: 'invalid_code' }, { status: 400 });
+      return lobbyStub(env, code).fetch(request);
     }
 
     if (url.pathname.startsWith('/api/')) {
