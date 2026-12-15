@@ -1,4 +1,4 @@
-import { GAME_TYPES } from '@song-showdowns/shared';
+import { GAME_TYPES } from '@aux-royale/shared';
 
 const LABELS: Record<(typeof GAME_TYPES)[number], string> = {
   'rate-playlist': 'Rate the Playlist',
@@ -8,7 +8,7 @@ const LABELS: Record<(typeof GAME_TYPES)[number], string> = {
 export function App() {
   return (
     <main className="shell">
-      <h1>🎵 Song Showdowns</h1>
+      <h1>🎵 Aux Royale</h1>
       <p>Music battles with friends. No sign-in needed.</p>
       <ul>
         {GAME_TYPES.map((g) => (

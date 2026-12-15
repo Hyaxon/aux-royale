@@ -3,7 +3,7 @@ import {
   PROTOCOL_VERSION,
   type ClientMessage,
   type ServerMessage,
-} from '@song-showdowns/shared';
+} from '@aux-royale/shared';
 
 export type ConnectionStatus =
   | { kind: 'connecting'; attempt: number }
@@ -49,7 +49,7 @@ const TERMINAL_CLOSE: Record<number, Extract<ConnectionStatus, { kind: 'closed' 
 const BASE_DELAY_MS = 500;
 const MAX_DELAY_MS = 15_000;
 
-export const sessionKey = (code: string) => `ss:session:${code}`;
+export const sessionKey = (code: string) => `aux:session:${code}`;
 
 /** Exponential backoff with "full jitter". */
 export function backoffDelay(attempt: number, random: () => number): number {

@@ -14,7 +14,7 @@
  │ UI + Spotify/YouTube     │──────────▶│ Worker                                │
  │ embedded players         │           │  • serves static web build (assets)   │
  │                          │ WebSocket │  • /api/playlist  (Spotify, YouTube)  │
- │ @song-showdowns/shared   │◀─────────▶│  • /api/lobby/:code/ws ──┐            │
+ │ @aux-royale/shared   │◀─────────▶│  • /api/lobby/:code/ws ──┐            │
  └──────────────────────────┘           │                          ▼            │
                                         │   Durable Object  "Lobby" (1 per code)│
                                         │    • authoritative game state         │

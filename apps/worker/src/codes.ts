@@ -1,4 +1,4 @@
-import { LOBBY_CODE_ALPHABET, LOBBY_CODE_LENGTH } from '@song-showdowns/shared';
+import { LOBBY_CODE_ALPHABET, LOBBY_CODE_LENGTH } from '@aux-royale/shared';
 
 /** Uniform random lobby code using rejection sampling (no modulo bias). */
 export function generateLobbyCode(): string {
