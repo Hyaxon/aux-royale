@@ -1,1 +1,9 @@
-{ "extends": "../../tsconfig.base.json", "include": ["src"] }
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // DOM lib only for URL / URLSearchParams, which browsers and Workers both provide.
+    // The engine must not touch window/document (enforced by review and lint).
+    "lib": ["ES2023", "DOM"]
+  },
+  "include": ["src"]
+}
