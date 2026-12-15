@@ -13,6 +13,8 @@ export const ClientMessage = z.discriminatedUnion('t', [
     protocol: z.number().int(),
     name: z.string().max(100),
     session: z.object({ playerId: id, token: id }).optional(),
+    /** One-time proof that this client created the lobby (from POST /api/lobby). */
+    hostClaim: id.optional(),
   }),
   z.object({ t: z.literal('rename'), name: z.string().max(100) }),
   z.object({ t: z.literal('kick'), playerId: id }),

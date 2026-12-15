@@ -20,6 +20,14 @@ interface Attachment {
 
 const CLOSE = { NO_LOBBY: 4404, PROTOCOL: 4400, KICKED: 4001, REPLACED: 4002 } as const;
 const STORAGE_KEY = 'lobby';
+const CLAIM_KEY = 'hostClaim';
+/** The creator must connect within this window for their host claim to count. */
+const HOST_CLAIM_TTL_MS = 10 * 60_000;
+
+interface HostClaim {
+  token: string;
+  expiresAt: number;
+}
 
 /**
  * One Durable Object per lobby code: the single authority for that lobby's state.
@@ -36,11 +44,17 @@ export class Lobby extends DurableObject<Env> {
     });
   }
 
-  /** RPC: claim this lobby for `code`. Returns false if it already exists. */
-  async initialize(code: string): Promise<boolean> {
-    if (this.state) return false;
-    await this.commit(createLobby(code, { now: Date.now() }));
-    return true;
+  /**
+   * RPC: claim this lobby for `code`. Returns a one-time host claim token for the creator,
+   * or null if the lobby already exists.
+   */
+  async initialize(code: string): Promise<string | null> {
+    if (this.state) return null;
+    const now = Date.now();
+    const claim: HostClaim = { token: crypto.randomUUID(), expiresAt: now + HOST_CLAIM_TTL_MS };
+    await this.ctx.storage.put(CLAIM_KEY, claim);
+    await this.commit(createLobby(code, { now }));
+    return claim.token;
   }
 
   override async fetch(request: Request): Promise<Response> {
@@ -132,8 +146,16 @@ export class Lobby extends DurableObject<Env> {
       action = { type: 'join', playerId, sessionToken, name: msg.name };
     }
 
-    const result = reduceLobby(state, action, { now: Date.now() });
+    let result = reduceLobby(state, action, { now: Date.now() });
     if (!result.ok) return this.sendError(ws, result.error.code, result.error.message);
+    if (msg.hostClaim && (await this.redeemHostClaim(msg.hostClaim))) {
+      const claimed = reduceLobby(
+        result.state,
+        { type: 'claimHost', playerId },
+        { now: Date.now() },
+      );
+      if (claimed.ok) result = claimed;
+    }
     await this.commit(result.state);
     ws.serializeAttachment({ playerId } satisfies Attachment);
     this.send(ws, {
@@ -144,6 +166,14 @@ export class Lobby extends DurableObject<Env> {
       lobby: projectLobby(result.state, playerId),
     });
     this.broadcast(ws);
+  }
+
+  /** True once, for the creator's token, within the TTL. */
+  private async redeemHostClaim(token: string): Promise<boolean> {
+    const claim = await this.ctx.storage.get<HostClaim>(CLAIM_KEY);
+    if (!claim || claim.token !== token || claim.expiresAt < Date.now()) return false;
+    await this.ctx.storage.delete(CLAIM_KEY);
+    return true;
   }
 
   private async handleGone(ws: WebSocket) {
