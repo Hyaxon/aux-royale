@@ -40,10 +40,59 @@ export const FIXTURE_ALBUMS: Record<string, { name: string; tracks: number[] }> 
   [id('E2Ealbum', 1)]: { name: 'Fixture Sessions', tracks: [1, 3, 5, 7, 9, 11] },
 };
 
+/** A YouTube playlist of messy video titles: most match fixture tracks, a few must not. */
+export const FIXTURE_YOUTUBE_ID = 'PLe2eFixtureMix0000000001';
+export const FIXTURE_YOUTUBE_VIDEOS = [
+  ...TITLES.slice(0, 8).map((name, i) => {
+    const artist = ARTISTS[i % ARTISTS.length]!;
+    return i % 2 === 0
+      ? { id: `vid${i}`, title: `${artist} - ${name} (Official Video)`, channel: `${artist}VEVO` }
+      : { id: `vid${i}`, title: `${name} [Lyrics]`, channel: `${artist} - Topic` };
+  }),
+  { id: 'vidjunk1', title: 'My vacation vlog', channel: 'someone' },
+  { id: 'vidgone', title: 'Deleted video', channel: '' },
+];
+
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
 export const fixtureFetch = (input: RequestInfo | URL): Promise<Response> => {
   const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input : input.url);
+  if (url.pathname === '/youtube/v3/playlists') {
+    if (url.searchParams.get('id') !== FIXTURE_YOUTUBE_ID)
+      return Promise.resolve(json({ items: [] }));
+    return Promise.resolve(
+      json({
+        items: [
+          {
+            snippet: {
+              title: 'Fixture Tube Mix',
+              channelTitle: 'Aux Royale tests',
+              thumbnails: {},
+            },
+            contentDetails: { itemCount: FIXTURE_YOUTUBE_VIDEOS.length },
+          },
+        ],
+      }),
+    );
+  }
+  if (url.pathname === '/youtube/v3/playlistItems') {
+    if (url.searchParams.get('playlistId') !== FIXTURE_YOUTUBE_ID) {
+      return Promise.resolve(json({ error: { errors: [{ reason: 'playlistNotFound' }] } }, 404));
+    }
+    return Promise.resolve(
+      json({
+        items: FIXTURE_YOUTUBE_VIDEOS.map((v) => ({
+          snippet: {
+            title: v.title,
+            videoOwnerChannelTitle: v.channel,
+            resourceId: { videoId: v.id },
+          },
+          status: { privacyStatus: 'public' },
+        })),
+        pageInfo: { totalResults: FIXTURE_YOUTUBE_VIDEOS.length },
+      }),
+    );
+  }
   if (url.pathname === '/api/token') {
     return Promise.resolve(json({ access_token: 'e2e', expires_in: 3600 }));
   }
@@ -86,9 +135,12 @@ export const fixtureFetch = (input: RequestInfo | URL): Promise<Response> => {
   }
   if (path === '/search') {
     const q = (url.searchParams.get('q') ?? '').toLowerCase();
-    const items = FIXTURE_TRACKS.filter(
-      (t) => t.name.toLowerCase().includes(q) || t.artists[0]!.name.toLowerCase().includes(q),
-    );
+    // Every word of the query must appear in the title or artist, like a real search.
+    const words = q.split(/\s+/).filter(Boolean);
+    const items = FIXTURE_TRACKS.filter((t) => {
+      const text = `${t.name} ${t.artists[0]!.name}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
     return Promise.resolve(json({ tracks: { items: items.slice(0, 10) } }));
   }
   if ((m = /^\/tracks\/([^/]+)$/.exec(path))) {

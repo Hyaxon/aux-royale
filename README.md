@@ -1,6 +1,6 @@
 # Aux Royale
 
-Pass the aux and let the group decide. Aux Royale is a multiplayer music game in the browser: start a lobby, share the code, and play with public Spotify playlists. Nobody needs an account. YouTube Music playlists are on the way, with fewer features.
+Pass the aux and let the group decide. Aux Royale is a multiplayer music game in the browser: start a lobby, share the code, and play with public Spotify playlists and albums. Nobody needs an account. YouTube Music playlists work too in Rate the Playlist: their songs are found on Spotify and played from there.
 
 <p>
   <img src="docs/screenshots/lobby.png" alt="Lobby: invite code, live player list and the host's game settings" width="280">
@@ -14,13 +14,13 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
 
 ## Game modes
 
-> **Playable now:** both games with Spotify: Rate the Playlist (both playlist modes and both scoring styles) and Who Picked It?. **Still to come:** Consensus bonus awards and YouTube Music playlists.
+> **Playable now:** Rate the Playlist (both playlist modes, both scoring styles, bonus awards) and Who Picked It?. Songs play as 30-second Spotify previews.
 
 ### Rate the Playlist
 
 Songs are drawn at random from one or more playlists and played in turn. Each player rates every song from 1 to 10 and can mark favorites.
 
-- **Playlist source:** a single player's playlist (chosen by the host, assigned, or picked at random), or turn-based, with each player contributing a playlist.
+- **Playlist source:** a single player's playlist (chosen by the host, assigned, or picked at random), or turn-based, with each player contributing a playlist. Spotify playlists and albums, or YouTube Music playlists matched to Spotify.
 - **Configurable draw:** the number of songs, plus an optional seed for reproducible draws.
 - **Scoring:**
   - _Top Ratings_ (turn-based only): players score by the ratings their songs receive.
@@ -44,5 +44,7 @@ npm run dev     # web on :5173, Worker on :8787
 ```
 
 Spotify keys come from a free app at [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) (Web API). The app owner needs Spotify Premium.
+
+YouTube playlists are optional: add a `YOUTUBE_API_KEY` from a Google Cloud project with the YouTube Data API v3 enabled. Without one, YouTube links get a friendly "not set up" message.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, branching strategy and review policy.

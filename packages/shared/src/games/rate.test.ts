@@ -231,6 +231,41 @@ describe('single mode: choosing a playlist', () => {
     expect(load(turns, 'bob', playlist(3)).entries.bob).toMatchObject({ status: 'ready' });
   });
 
+  it('shows YouTube matching progress, and words a short YouTube result in its own terms', () => {
+    const url = 'https://music.youtube.com/playlist?list=PLe2eFixtureMix0000000001';
+    let g = act(start(), { type: 'submitPlaylist', by: 'alice', url });
+    g = act(g, { type: 'playlistProgress', playerId: 'alice', url, matched: 1, need: 3 });
+    expect(g.entries.alice).toMatchObject({ status: 'loading', matched: 1, need: 3 });
+    expect(projectRate(g, 'bob').entries.alice).toEqual({ status: 'loading', matched: 1, need: 3 });
+    // Progress for an old link is ignored.
+    const stale = act(g, {
+      type: 'playlistProgress',
+      playerId: 'alice',
+      url: 'x',
+      matched: 2,
+      need: 3,
+    });
+    expect(stale.entries.alice).toMatchObject({ matched: 1 });
+    const short = act(g, {
+      type: 'playlistLoaded',
+      playerId: 'alice',
+      url,
+      playlist: { ...playlist(2), source: 'youtube' },
+    });
+    expect(short.entries.alice).toMatchObject({
+      status: 'error',
+      error:
+        /^Only 2 songs from that YouTube playlist could be found on Spotify, but the game needs 3/,
+    });
+    const full = act(g, {
+      type: 'playlistLoaded',
+      playerId: 'alice',
+      url,
+      playlist: { ...playlist(3), source: 'youtube' },
+    });
+    expect(full.phase.kind).toBe('playing');
+  });
+
   it('ignores a result for a link the player has since replaced', () => {
     let g = act(start(), { type: 'submitPlaylist', by: 'alice', url: PL_URL });
     g = act(g, { type: 'submitPlaylist', by: 'alice', url: `${PL_URL}?v=2` });

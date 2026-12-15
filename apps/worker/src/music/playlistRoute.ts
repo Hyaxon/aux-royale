@@ -6,7 +6,8 @@ import {
   type PlaylistError,
   type PlaylistErrorCode,
 } from '@aux-royale/shared';
-import { cacheGet, cachePut, spotifyClient } from './client';
+import { cacheGet, cachePut, spotifyClient, youtubeClient } from './client';
+import { NO_YOUTUBE } from './youtubeMatch';
 import type { PlaylistResult } from './spotify';
 
 const CACHE_TTL_SECONDS = 600;
@@ -44,8 +45,25 @@ export async function loadPlaylist(
   if (!parsed.ok) return failure('invalid_link', parsed.error);
   const link = parsed.link;
   if (!isSongList(link)) return failure('invalid_link', NOT_A_LIST);
-  if (link.source === 'youtube')
-    return failure('unsupported', 'YouTube playlists are coming soon.');
+  if (link.source === 'youtube') {
+    // Title and cover only: a Lobby matches the songs to Spotify, in steps (youtubeMatch.ts).
+    const yt = youtubeClient(env);
+    if (!yt) return failure('unsupported', NO_YOUTUBE);
+    const r = await yt.getPlaylistInfo(link.id);
+    if (!r.ok) return r;
+    const { id, name, owner, artworkUrl, totalItems } = r.playlist;
+    const playlist: Playlist = {
+      source: 'youtube',
+      id,
+      name,
+      ...(owner && { owner }),
+      ...(artworkUrl && { artworkUrl }),
+      totalItems,
+      truncated: false,
+      tracks: [],
+    };
+    return { ok: true, playlist };
+  }
 
   const key = `/${CACHE_VERSION}/${link.kind}/spotify/${link.id}`;
   const cached = await cacheGet<Playlist>(key);

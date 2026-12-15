@@ -9,10 +9,12 @@ import {
   nextDeadline,
   normalizeClipSeconds,
   parseClientMessage,
+  parseMusicLink,
   projectLobby,
   PROTOCOL_VERSION,
   reduceLobby,
   seedFromBytes,
+  songsToDraw,
   type ClientMessage,
   type LobbyAction,
   type LobbyState,
@@ -21,6 +23,16 @@ import {
 } from '@aux-royale/shared';
 import { loadPlaylist } from './music/playlistRoute';
 import { loadTrack } from './music/trackRoutes';
+import {
+  firstStepSearches,
+  isDone,
+  jobPlaylist,
+  runMatchStep,
+  SEARCHES_PER_STEP,
+  startMatchJob,
+  stepSize,
+  type MatchJob,
+} from './music/youtubeMatch';
 import { TokenBucket } from './rateLimit';
 
 /** Survives hibernation via serializeAttachment. */
@@ -37,6 +49,10 @@ const MESSAGES_PER_SECOND = 10;
 const LOOKUP_BURST = 4;
 const LOOKUPS_PER_SECOND = 0.5;
 const CLAIM_KEY = 'hostClaim';
+/** YouTube playlists still being matched to Spotify, by player. */
+const JOBS_KEY = 'youtubeJobs';
+/** Pause between matching steps, so a lobby never spins. */
+const STEP_DELAY_MS = 300;
 /** The creator must connect within this window for their host claim to count. */
 const HOST_CLAIM_TTL_MS = 10 * 60_000;
 
@@ -52,12 +68,14 @@ interface HostClaim {
  */
 export class Lobby extends DurableObject<Env> {
   private state: LobbyState | undefined;
+  private jobs: Record<string, MatchJob> = {};
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     void ctx.blockConcurrencyWhile(async () => {
       const stored = await ctx.storage.get<LobbyState>(STORAGE_KEY);
       this.state = stored && migrate(stored);
+      this.jobs = (await ctx.storage.get<Record<string, MatchJob>>(JOBS_KEY)) ?? {};
     });
   }
 
@@ -154,6 +172,10 @@ export class Lobby extends DurableObject<Env> {
 
   /** Fetch a submitted playlist, then feed the result back through the reducer. */
   private async loadGamePlaylist(playerId: string, url: string) {
+    const link = parseMusicLink(url);
+    if (link.ok && link.link.source === 'youtube') {
+      return this.startYouTube(playerId, url, link.link.id);
+    }
     const result = await loadPlaylist(this.env, url).catch((e: unknown) => {
       console.error('Playlist load crashed', e);
       return {
@@ -169,6 +191,84 @@ export class Lobby extends DurableObject<Env> {
     if (!next.ok) return;
     await this.commit(next.state);
     this.broadcast();
+  }
+
+  /** Read a YouTube playlist and match its first batch of songs; the alarm does the rest. */
+  private async startYouTube(playerId: string, url: string, playlistId: string) {
+    const game = this.state?.game;
+    if (game?.type !== 'rate-playlist') return;
+    try {
+      const started = await startMatchJob(this.env, {
+        playerId,
+        url,
+        playlistId,
+        need: songsToDraw(game),
+        seed: game.seed,
+      });
+      if (!started.ok) {
+        return this.applyMusic({
+          type: 'playlistFailed',
+          playerId,
+          url,
+          message: started.error.message,
+        });
+      }
+      const searches = stepSize(this.env, firstStepSearches(started.used));
+      const job = await runMatchStep(this.env, started.job, searches);
+      await this.afterStep(job);
+    } catch (e) {
+      console.error('YouTube matching crashed', e);
+      await this.applyMusic({
+        type: 'playlistFailed',
+        playerId,
+        url,
+        message: 'Couldn’t load that playlist.',
+      });
+    }
+  }
+
+  /** Keep, finish or drop a matching job after a step. */
+  private async afterStep(job: MatchJob) {
+    const game = this.state?.game;
+    const entry = game?.type === 'rate-playlist' ? game.entries[job.playerId] : undefined;
+    const current = entry?.status === 'loading' && entry.url === job.url;
+    // The job for the player's current link wins; a stale one only ever removes itself.
+    const stored = this.jobs[job.playerId];
+    if (current && !isDone(job)) this.jobs[job.playerId] = job;
+    else if (current || stored?.url === job.url) delete this.jobs[job.playerId];
+    await this.ctx.storage.put(JOBS_KEY, this.jobs);
+    if (!current) return;
+    const { playerId, url } = job;
+    await this.applyMusic(
+      isDone(job)
+        ? { type: 'playlistLoaded', playerId, url, playlist: jobPlaylist(job) }
+        : { type: 'playlistProgress', playerId, url, matched: job.matched.length, need: job.need },
+    );
+  }
+
+  private async applyMusic(action: LobbyAction) {
+    if (!this.state) return;
+    const next = reduceLobby(this.state, action, { now: Date.now() });
+    if (!next.ok) return;
+    await this.commit(next.state);
+    this.broadcast();
+  }
+
+  /** One matching step for each waiting YouTube playlist, sharing this invocation's budget. */
+  private async runMatchSteps() {
+    const jobs = Object.values(this.jobs);
+    const share = Math.max(5, Math.floor(SEARCHES_PER_STEP / jobs.length));
+    let budget = SEARCHES_PER_STEP;
+    for (const job of jobs) {
+      if (budget <= 0) break;
+      const searches = Math.min(share, budget);
+      budget -= searches;
+      try {
+        await this.afterStep(await runMatchStep(this.env, job, stepSize(this.env, searches)));
+      } catch (e) {
+        console.error('YouTube matching step crashed', e);
+      }
+    }
   }
 
   override async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
@@ -268,6 +368,8 @@ export class Lobby extends DurableObject<Env> {
   override async alarm(): Promise<void> {
     if (!this.state) return;
     if (isLobbyIdle(this.state, Date.now())) return this.destroy();
+    if (Object.keys(this.jobs).length > 0) await this.runMatchSteps();
+    if (!this.state) return;
     const result = reduceLobby(this.state, { type: 'tick' }, { now: Date.now() });
     if (!result.ok) return;
     await this.commit(result.state);
@@ -299,6 +401,7 @@ export class Lobby extends DurableObject<Env> {
       ws.close(CLOSE.NO_LOBBY, 'closed');
     }
     this.state = undefined;
+    this.jobs = {};
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
   }
@@ -306,7 +409,11 @@ export class Lobby extends DurableObject<Env> {
   private async commit(state: LobbyState) {
     this.state = state;
     await this.ctx.storage.put(STORAGE_KEY, state);
-    const deadline = nextDeadline(state);
+    let deadline = nextDeadline(state);
+    // Matching YouTube playlists continues on the alarm, soon.
+    if (Object.keys(this.jobs).length > 0) {
+      deadline = Math.min(deadline ?? Infinity, Date.now() + STEP_DELAY_MS);
+    }
     if (deadline === null) await this.ctx.storage.deleteAlarm();
     else await this.ctx.storage.setAlarm(deadline);
   }

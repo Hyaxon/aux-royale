@@ -1,8 +1,11 @@
 import { fixtureFetch } from './fixtures';
 import { SpotifyClient } from './spotify';
+import { YouTubeClient } from './youtube';
 
 let spotify: SpotifyClient | null = null;
 let fixtures: SpotifyClient | null = null;
+let youtube: YouTubeClient | null = null;
+let youtubeFixtures: YouTubeClient | null = null;
 
 /** One client per isolate so the access token is reused across requests. */
 export function spotifyClient(env: Env): SpotifyClient | null {
@@ -11,6 +14,15 @@ export function spotifyClient(env: Env): SpotifyClient | null {
   if (!env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) return null;
   spotify ??= new SpotifyClient(env.SPOTIFY_CLIENT_ID, env.SPOTIFY_CLIENT_SECRET);
   return spotify;
+}
+
+/** YouTube Data API client, or null when no API key is configured. */
+export function youtubeClient(env: Env): YouTubeClient | null {
+  if (env.MUSIC_FIXTURES === '1')
+    return (youtubeFixtures ??= new YouTubeClient('e2e', fixtureFetch));
+  if (!env.YOUTUBE_API_KEY) return null;
+  youtube ??= new YouTubeClient(env.YOUTUBE_API_KEY);
+  return youtube;
 }
 
 export const CACHE_ORIGIN = 'https://cache.aux-royale.internal';
