@@ -8,6 +8,11 @@ const TOKEN_URL = 'https://accounts.spotify.com/api/token';
 
 type Fetch = typeof fetch;
 export type PlaylistResult = { ok: true; playlist: Playlist } | { ok: false; error: PlaylistError };
+export type TracksResult = { ok: true; tracks: Track[] } | { ok: false; error: PlaylistError };
+export type TrackResult = { ok: true; track: Track } | { ok: false; error: PlaylistError };
+
+/** Spotify caps search pages at 10 results for apps in development mode. */
+export const SEARCH_LIMIT = 10;
 
 interface Token {
   value: string;
@@ -123,7 +128,34 @@ export class SpotifyClient {
         },
       };
     } catch (e) {
-      return { ok: false, error: toPlaylistError(e) };
+      return { ok: false, error: toPlaylistError(e, 'playlist') };
+    }
+  }
+
+  /** Track search, best matches first. */
+  async searchTracks(query: string, limit = SEARCH_LIMIT): Promise<TracksResult> {
+    try {
+      const q = encodeURIComponent(query);
+      const body = await this.get<{ tracks?: { items?: (SpotifyTrackItem | null)[] } }>(
+        `/search?type=track&limit=${Math.min(limit, SEARCH_LIMIT)}&q=${q}`,
+      );
+      const tracks = (body.tracks?.items ?? [])
+        .map((t) => normalizeTrack({ track: t }))
+        .filter((t): t is Track => t !== null);
+      return { ok: true, tracks };
+    } catch (e) {
+      return { ok: false, error: toPlaylistError(e, 'search') };
+    }
+  }
+
+  async getTrack(id: string): Promise<TrackResult> {
+    try {
+      const t = await this.get<SpotifyTrackItem>(`/tracks/${id}`);
+      const track = normalizeTrack({ track: t });
+      if (!track) throw new SpotifyHttpError(404);
+      return { ok: true, track };
+    } catch (e) {
+      return { ok: false, error: toPlaylistError(e, 'track') };
     }
   }
 
@@ -164,14 +196,17 @@ export class SpotifyClient {
   }
 }
 
-function toPlaylistError(e: unknown): PlaylistError {
+const NOT_FOUND = {
+  playlist: "Couldn't find that playlist. Make sure it's public.",
+  track: "Couldn't find that song.",
+  search: "Couldn't search for that.",
+};
+
+function toPlaylistError(e: unknown, what: keyof typeof NOT_FOUND): PlaylistError {
   if (!(e instanceof SpotifyHttpError)) console.error('Spotify request failed', e);
   if (e instanceof SpotifyHttpError) {
     if (e.status === 404 || e.status === 400) {
-      return {
-        code: 'not_found',
-        message: "Couldn't find that playlist. Make sure it's public.",
-      };
+      return { code: 'not_found', message: NOT_FOUND[what] };
     }
     if (e.status === 429) {
       return { code: 'rate_limited', message: 'Spotify is busy right now. Try again in a minute.' };

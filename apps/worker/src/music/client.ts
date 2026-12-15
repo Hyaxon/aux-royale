@@ -1,0 +1,30 @@
+import { SpotifyClient } from './spotify';
+
+let spotify: SpotifyClient | null = null;
+
+/** One client per isolate so the access token is reused across requests. */
+export function spotifyClient(env: Env): SpotifyClient | null {
+  if (!env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) return null;
+  spotify ??= new SpotifyClient(env.SPOTIFY_CLIENT_ID, env.SPOTIFY_CLIENT_SECRET);
+  return spotify;
+}
+
+export const CACHE_ORIGIN = 'https://cache.aux-royale.internal';
+
+/** Read a JSON value from the edge cache; null on a miss or anywhere without one. */
+export async function cacheGet<T>(key: string): Promise<T | null> {
+  if (typeof caches === 'undefined') return null;
+  const hit = await caches.default.match(new Request(`${CACHE_ORIGIN}${key}`)).catch(() => null);
+  return hit ? ((await hit.json().catch(() => null)) as T | null) : null;
+}
+
+/** Store a JSON value in the edge cache for `ttlSeconds`. */
+export function cachePut(key: string, value: unknown, ttlSeconds: number): Promise<void> {
+  if (typeof caches === 'undefined') return Promise.resolve();
+  return caches.default
+    .put(
+      new Request(`${CACHE_ORIGIN}${key}`),
+      Response.json(value, { headers: { 'cache-control': `public, max-age=${ttlSeconds}` } }),
+    )
+    .catch(() => {});
+}

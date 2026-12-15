@@ -43,6 +43,11 @@ function fakeSpotify(opts: { total?: number; status?: number; expireFirst?: bool
       return new Response('expired', { status: 401 });
     }
     if (opts.status) return new Response('nope', { status: opts.status });
+    if (url.includes('/search')) {
+      const items = [track(1).item, null, { ...track(2).item, type: 'episode' }, track(3).item];
+      return Response.json({ tracks: { items } });
+    }
+    if (url.includes('/tracks/')) return Response.json(track(7).item);
     if (url.includes('/items')) {
       const offset = Number(new URL(url).searchParams.get('offset'));
       const items = Array.from({ length: Math.max(0, Math.min(50, total - offset)) }, (_, i) =>
@@ -166,5 +171,56 @@ describe('GET /api/playlist validation', () => {
     );
     expect(yt.status).toBe(501);
     expect(await yt.json()).toMatchObject({ error: { code: 'unsupported' } });
+  });
+});
+
+describe('SpotifyClient.searchTracks / getTrack', () => {
+  it('searches with the dev-mode limit, encodes the query and normalizes results', async () => {
+    const fake = fakeSpotify();
+    const client = new SpotifyClient('id', 'secret', fake.fetchFn);
+    const r = await client.searchTracks('mr brightside & co');
+    expect(r.ok && r.tracks.map((t) => t.id)).toEqual(['t1', 't3']);
+    expect(fake.calls.at(-1)).toBe('GET /search?type=track&limit=10&q=mr%20brightside%20%26%20co');
+  });
+
+  it('looks up a single track', async () => {
+    const client = new SpotifyClient('id', 'secret', fakeSpotify().fetchFn);
+    const r = await client.getTrack('t7');
+    expect(r).toMatchObject({ ok: true, track: { id: 't7', title: 'Song 7', artworkUrl: 'mid' } });
+  });
+
+  it('reports a missing track in plain words', async () => {
+    const client = new SpotifyClient('id', 'secret', fakeSpotify({ status: 404 }).fetchFn);
+    expect(await client.getTrack('nope')).toEqual({
+      ok: false,
+      error: { code: 'not_found', message: "Couldn't find that song." },
+    });
+  });
+});
+
+describe('GET /api/spotify/search and /track validation', () => {
+  const get = (path: string) => SELF.fetch(`https://aux.test${path}`);
+
+  it('rejects empty and overlong searches without calling Spotify', async () => {
+    expect((await get('/api/spotify/search?q=%20%20')).status).toBe(400);
+    expect((await get(`/api/spotify/search?q=${'a'.repeat(101)}`)).status).toBe(400);
+  });
+
+  it('only resolves Spotify track links', async () => {
+    const pl = await get(`/api/spotify/track?url=https://open.spotify.com/playlist/${PL}`);
+    expect(pl.status).toBe(400);
+    const yt = await get(
+      '/api/spotify/track?url=' +
+        encodeURIComponent(
+          'https://music.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI',
+        ),
+    );
+    expect(yt.status).toBe(501);
+    expect((await get('/api/spotify/track?url=junk')).status).toBe(400);
+  });
+
+  it('only allows GET', async () => {
+    const r = await SELF.fetch('https://aux.test/api/spotify/search?q=x', { method: 'POST' });
+    expect(r.status).toBe(405);
   });
 });
