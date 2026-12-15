@@ -91,6 +91,17 @@ export class LobbyConnection {
     return true;
   }
 
+  /** Disconnect without giving up the seat (e.g. the page is closing). */
+  close(): void {
+    this.stopped = true;
+    try {
+      this.socket?.close(1000);
+    } catch {
+      /* already closed */
+    }
+    this.socket = null;
+  }
+
   /** Leave the lobby for good: frees the seat and forgets the session. */
   leave(): void {
     this.send({ t: 'leave' });
