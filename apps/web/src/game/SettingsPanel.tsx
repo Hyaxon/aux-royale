@@ -166,6 +166,23 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
         </p>
       </Field>
 
+      {s.scoring === 'consensus' && (
+        <Field label="Bonus awards">
+          <Segmented
+            value={s.awards ? 'on' : 'off'}
+            options={[
+              { value: 'on', label: 'On' },
+              { value: 'off', label: 'Off' },
+            ]}
+            onChange={(v) => update({ awards: v === 'on' })}
+          />
+          <p className="hint">
+            Extra points for a Hot Take, a Bullseye, a Cluster, and streaks like In Sync and On the
+            Pulse.
+          </p>
+        </Field>
+      )}
+
       <Field label="Seed (optional)">
         <SeedInput
           value={s.seed === HIDDEN_SEED ? '' : s.seed}
