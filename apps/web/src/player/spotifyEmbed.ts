@@ -57,12 +57,3 @@ export function loadSpotifyIFrameApi(): Promise<SpotifyIFrameApi> {
 }
 
 export const spotifyTrackUri = (id: string) => `spotify:track:${id}`;
-
-const PREVIEW_MAX_MS = 30_500;
-
-/**
- * Whether the embed is playing Spotify's short preview rather than the song: what it's playing
- * lasts 30 seconds or less while the song itself is clearly longer.
- */
-export const isPreview = (playingMs: number, songMs: number) =>
-  playingMs > 0 && playingMs <= PREVIEW_MAX_MS && songMs > PREVIEW_MAX_MS + 5_000;

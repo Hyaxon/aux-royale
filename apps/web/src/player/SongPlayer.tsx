@@ -1,11 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Track } from '@aux-royale/shared';
-import {
-  isPreview,
-  loadSpotifyIFrameApi,
-  spotifyTrackUri,
-  type SpotifyEmbedController,
-} from './spotifyEmbed';
+import { loadSpotifyIFrameApi, spotifyTrackUri, type SpotifyEmbedController } from './spotifyEmbed';
 
 interface Props {
   track: Track;
@@ -19,14 +14,13 @@ interface Props {
 
 /**
  * Plays the current song in an embedded Spotify player, starting at the server-scheduled time so
- * everyone hears it together. Late joiners seek to the right position. Logged-out listeners get
- * Spotify's 30-second preview; anyone logged into Spotify in this browser hears the full track.
+ * everyone hears it together. Late joiners seek to the right position. Clips are 30 seconds at
+ * most, so Spotify's preview (what everyone gets without signing in) covers the whole round.
  */
 export function SongPlayer({ track, startsAt, endsAt, serverNow, active }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [controller, setController] = useState<SpotifyEmbedController | null>(null);
   const [failed, setFailed] = useState(false);
-  const [preview, setPreview] = useState(previewDetected);
 
   // Create the embed once.
   useEffect(() => {
@@ -42,14 +36,7 @@ export function SongPlayer({ track, startsAt, endsAt, serverNow, active }: Props
           { uri: spotifyTrackUri(track.id), width: '100%', height: 80 },
           (c) => {
             created = c;
-            if (canceled) return;
-            c.addListener('playback_update', ({ data }) => {
-              if (isPreview(data.duration, track.durationMs)) {
-                previewDetected = true;
-                setPreview(true);
-              }
-            });
-            setController(c);
+            if (!canceled) setController(c);
           },
         );
       })
@@ -94,15 +81,6 @@ export function SongPlayer({ track, startsAt, endsAt, serverNow, active }: Props
   return (
     <div className="player">
       <div ref={host} className="player-embed" />
-      {preview && !failed && (
-        <p className="muted small">
-          You’re hearing Spotify’s short preview. For full songs, log in at{' '}
-          <a href="https://open.spotify.com" target="_blank" rel="noreferrer">
-            open.spotify.com
-          </a>{' '}
-          in this browser, then come back.
-        </p>
-      )}
       {failed && (
         <p className="muted small">
           The Spotify player couldn’t load. Check your connection or ad blocker.
@@ -111,12 +89,6 @@ export function SongPlayer({ track, startsAt, endsAt, serverNow, active }: Props
     </div>
   );
 }
-
-/**
- * Logged-out listeners get a clip of under 30 seconds instead of the song. Once spotted, the hint
- * stays up for the rest of the session (each round's player starts fresh).
- */
-let previewDetected = false;
 
 /** The embed throws if poked before its track has loaded; a missed play/pause is harmless. */
 function safely(fn: () => void) {

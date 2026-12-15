@@ -15,7 +15,7 @@ import {
   type WhoSettings,
 } from '@aux-royale/shared';
 
-const clipLabel = (s: number) => (s === 0 ? 'Full' : `${s}s`);
+const clipLabel = (s: number) => `${s}s`;
 
 interface Props {
   lobby: LobbyView;
@@ -152,11 +152,6 @@ function RateSettingsPanel({ lobby, isHost, send }: Props) {
           options={CLIP_SECONDS_OPTIONS.map((c) => ({ value: c, label: clipLabel(c) }))}
           onChange={(clipSeconds) => update({ clipSeconds })}
         />
-        {s.clipSeconds === 0 || s.clipSeconds > 30 ? (
-          <p className="hint">
-            Spotify plays 30-second previews for anyone not logged into Spotify in their browser.
-          </p>
-        ) : null}
       </Field>
 
       <Field label="Scoring">
