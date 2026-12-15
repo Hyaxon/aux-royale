@@ -14,6 +14,7 @@ import {
 } from '@aux-royale/shared';
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { useNow } from '../hooks/useNow';
+import { NumberLine } from './NumberLine';
 import { PlayerAvatar } from './PlayerAvatar';
 import { Scoreboard } from './Scoreboard';
 import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
@@ -580,6 +581,14 @@ function Reveal({
       {entries.length === 0 ? (
         <p className="muted">Nobody rated this one.</p>
       ) : (
+        <NumberLine
+          ratings={round.ratings ?? {}}
+          mean={round.mean}
+          unscoredId={round.unscoredId}
+          nameOf={nameOf}
+        />
+      )}
+      {entries.length > 0 && (
         <ul className="reveal-list">
           {entries.map(([id, score]) => (
             <li key={id} className={id === you ? 'me' : ''}>
