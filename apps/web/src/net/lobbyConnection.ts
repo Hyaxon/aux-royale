@@ -152,7 +152,10 @@ export class LobbyConnection {
     socket.onmessage = (ev) => {
       if (typeof ev.data !== 'string') return;
       const parsed = parseServerMessage(ev.data);
-      if (!parsed.ok) return;
+      if (!parsed.ok) {
+        console.warn(`Ignored a server message: ${parsed.error}`);
+        return;
+      }
       const msg = parsed.message;
       if (msg.t === 'pong') {
         this.onPong(msg.clientTime, msg.serverTime);
