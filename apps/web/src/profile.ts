@@ -33,6 +33,8 @@ export interface SavedPlaylist {
   kind?: 'album';
   /** Title from the service when saved; the player can rename it. */
   name: string;
+  /** Who made it (playlist owner, album artists or YouTube channel). */
+  owner?: string;
   artworkUrl?: string;
 }
 
@@ -96,6 +98,7 @@ function toSaved(raw: unknown): SavedPlaylist | null {
   );
   if (!parsed.ok || !isSongList(parsed.link)) return null;
   const name = cleanLabel(r.name) || 'Untitled playlist';
+  const owner = cleanLabel(r.owner);
   const art =
     typeof r.artworkUrl === 'string' && /^https:\/\/[^\s"'<>]+$/.test(r.artworkUrl)
       ? r.artworkUrl
@@ -105,6 +108,7 @@ function toSaved(raw: unknown): SavedPlaylist | null {
     id: parsed.link.id,
     ...(album && { kind: 'album' as const }),
     name,
+    ...(owner && { owner }),
     ...(art && { artworkUrl: art }),
   };
 }
@@ -160,11 +164,32 @@ const same = (a: Pick<SavedPlaylist, 'source' | 'id'>, b: Pick<SavedPlaylist, 's
 export const isSaved = (list: SavedPlaylist[], p: Pick<SavedPlaylist, 'source' | 'id'>) =>
   list.some((s) => same(s, p));
 
-/** Save (or move to the top, keeping a custom name). */
+/** The fields worth keeping from a loaded playlist (or a game's summary of one). */
+export function toSavable(p: {
+  source: MusicSource;
+  id: string;
+  kind?: 'playlist' | 'album';
+  name: string;
+  owner?: string;
+  artworkUrl?: string;
+}): SavedPlaylist {
+  return {
+    source: p.source,
+    id: p.id,
+    ...(p.kind === 'album' && { kind: 'album' as const }),
+    name: p.name,
+    ...(p.owner && { owner: p.owner }),
+    ...(p.artworkUrl && { artworkUrl: p.artworkUrl }),
+  };
+}
+
+/** Save (or move to the top, keeping a custom name). Author and cover refresh from `p`. */
 export function savePlaylist(p: SavedPlaylist) {
   const list = readPlaylists();
   const existing = list.find((s) => same(s, p));
-  const entry = toSaved(existing ? { ...p, name: existing.name } : p);
+  const entry = toSaved(
+    existing ? { ...existing, ...p, name: existing.name, owner: p.owner ?? existing.owner } : p,
+  );
   if (!entry) return;
   writePlaylists([entry, ...list.filter((s) => !same(s, p))]);
 }
@@ -199,7 +224,9 @@ const fromBase64Url = (code: string) =>
 export function exportProfile(): string {
   // s = Spotify playlist, a = Spotify album, y = YouTube playlist.
   const tag = (p: SavedPlaylist) => (p.source === 'youtube' ? 'y' : p.kind === 'album' ? 'a' : 's');
-  const playlists = readPlaylists().map((p) => [tag(p), p.id, p.name]);
+  const playlists = readPlaylists().map((p) =>
+    p.owner ? [tag(p), p.id, p.name, p.owner] : [tag(p), p.id, p.name],
+  );
   return CODE_PREFIX + toBase64Url(JSON.stringify({ n: loadName(), p: playlists }));
 }
 
@@ -225,6 +252,7 @@ export function importProfile(code: string): ImportResult {
             ...(row[0] === 'a' && { kind: 'album' }),
             id: row[1],
             name: row[2],
+            owner: row[3],
           })
         : null,
     )
@@ -237,4 +265,10 @@ export function importProfile(code: string): ImportResult {
     saveName(data.n);
   }
   return { ok: true, added: added.length };
+}
+
+/** "by Alice · Spotify", or just the service when the author isn't known. */
+export function playlistByline(p: Pick<SavedPlaylist, 'owner' | 'source'>): string {
+  const service = p.source === 'spotify' ? 'Spotify' : 'YouTube Music';
+  return p.owner ? `by ${p.owner} · ${service}` : service;
 }
