@@ -66,3 +66,6 @@ const PREVIEW_MAX_MS = 30_500;
  */
 export const isPreview = (playingMs: number, songMs: number) =>
   playingMs > 0 && playingMs <= PREVIEW_MAX_MS && songMs > PREVIEW_MAX_MS + 5_000;
+
+/** Whether the embed is clearly playing the whole song (longer than any preview). */
+export const isFullSong = (playingMs: number) => playingMs > PREVIEW_MAX_MS + 5_000;

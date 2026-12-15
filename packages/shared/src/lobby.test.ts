@@ -11,6 +11,7 @@ import {
   SEAT_TIMEOUT_MS,
   MAX_PLAYERS,
   normalizeName,
+  PREVIEW_CAP_MS,
   projectLobby,
   reduceLobby,
   type LobbyAction,
@@ -255,6 +256,57 @@ describe('game settings and lifecycle', () => {
     const phase = r.state.game!.phase;
     expect(phase.kind).toBe('playing');
     if (phase.kind === 'playing') expect(nextDeadline(r.state)).toBe(phase.endsAt);
+  });
+});
+
+describe('preview-only players', () => {
+  /** A Rate game playing its first song with a Full clip (the song is 3 minutes long). */
+  function playingFull(): LobbyState {
+    let s = apply(threePlayers(), { type: 'updateSettings', by: 'a', rate: { clipSeconds: 0 } });
+    s = apply(s, { type: 'startGame', by: 'a', generatedSeed: 'gen' });
+    const url = 'https://open.spotify.com/playlist/1Fh8wz098qGKlPmFZurvTw';
+    s = apply(s, { type: 'submitPlaylist', by: 'a', url });
+    const track = {
+      source: 'spotify' as const,
+      id: 't',
+      title: 'T',
+      artists: [],
+      durationMs: 180_000,
+    };
+    return apply(s, {
+      type: 'playlistLoaded',
+      playerId: 'a',
+      url,
+      playlist: {
+        source: 'spotify',
+        id: 'p',
+        name: 'P',
+        totalItems: 1,
+        truncated: false,
+        tracks: [track],
+      },
+    });
+  }
+  const length = (s: LobbyState) => {
+    const p = s.game!.phase;
+    if (p.kind !== 'playing') throw new Error('expected playing');
+    return p.endsAt - p.startsAt;
+  };
+
+  it('cuts the round in progress to the preview length when someone reports previews', () => {
+    let s = playingFull();
+    expect(length(s)).toBe(180_000);
+    s = apply(s, { type: 'setAudio', playerId: 'b', previewOnly: true });
+    expect(length(s)).toBe(PREVIEW_CAP_MS);
+    expect(projectLobby(s, 'a').players.find((p) => p.id === 'b')?.previewOnly).toBe(true);
+  });
+
+  it('leaves rounds alone when everyone hears full songs, or the preview player is offline', () => {
+    let s = apply(playingFull(), { type: 'setAudio', playerId: 'b', previewOnly: false });
+    expect(length(s)).toBe(180_000);
+    s = apply(s, { type: 'disconnect', playerId: 'c' });
+    s = apply(s, { type: 'setAudio', playerId: 'c', previewOnly: true });
+    expect(length(s)).toBe(180_000);
   });
 });
 

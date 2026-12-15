@@ -14,6 +14,7 @@ import {
 } from '@aux-royale/shared';
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { useNow } from '../hooks/useNow';
+import { PreviewCapNote } from './PreviewCapNote';
 import { NumberLine } from './NumberLine';
 import { PlayerAvatar } from './PlayerAvatar';
 import { Scoreboard } from './Scoreboard';
@@ -60,6 +61,7 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
           ) : (
             <ChoosingTurns lobby={lobby} game={game} send={send} nameOf={nameOf} />
           ))}
+        {current && <PreviewCapNote lobby={lobby} clipSeconds={game.settings.clipSeconds} />}
         {current && (
           <Round
             lobby={lobby}

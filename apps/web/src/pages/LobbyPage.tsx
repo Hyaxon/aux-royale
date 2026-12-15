@@ -1,5 +1,11 @@
-import { useState, type FormEvent } from 'react';
-import { NAME_MAX_LENGTH, PLAYER_COLORS, type PlayerColor } from '@aux-royale/shared';
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  NAME_MAX_LENGTH,
+  PLAYER_COLORS,
+  type ClientMessage,
+  type LobbyView,
+  type PlayerColor,
+} from '@aux-royale/shared';
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { GameScreen } from '../game/GameScreen';
 import { PlayerAvatar, PlayersProvider, Swatch } from '../game/PlayerAvatar';
@@ -9,6 +15,7 @@ import { useLobby } from '../hooks/useLobby';
 import type { ConnectionStatus } from '../net/lobbyConnection';
 import { loadName, saveColor, saveName } from '../profile';
 import { navigate } from '../router';
+import { useAudioMode } from '../player/audioMode';
 
 const CLOSED_MESSAGES: Record<Extract<ConnectionStatus, { kind: 'closed' }>['reason'], string> = {
   no_such_lobby: "This lobby doesn't exist anymore.",
@@ -55,6 +62,7 @@ function NamePrompt({ code, onDone }: { code: string; onDone: (name: string) => 
 
 function LobbyRoom({ code, name }: { code: string; name: string }) {
   const { status, lobby, error, send, leave, serverNow } = useLobby(code, name);
+  useAudioReport(lobby, send);
   const [copied, setCopied] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
 
@@ -218,6 +226,17 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
       </div>
     </main>
   );
+}
+
+/** Tell the server whether this browser's Spotify player gets full songs or only previews. */
+function useAudioReport(lobby: LobbyView | null, send: (msg: ClientMessage) => void) {
+  const mode = useAudioMode();
+  const reported = lobby?.players.find((p) => p.id === lobby.you)?.previewOnly;
+  useEffect(() => {
+    if (!mode || reported === undefined) return;
+    const previewOnly = mode === 'preview';
+    if (reported !== previewOnly) send({ t: 'audio', previewOnly });
+  }, [mode, reported, send]);
 }
 
 function ConnectionBanner({ status }: { status: ConnectionStatus }) {

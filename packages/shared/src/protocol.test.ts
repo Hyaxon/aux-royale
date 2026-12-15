@@ -29,7 +29,9 @@ describe('parseServerMessage', () => {
         rateSettings: DEFAULT_RATE_SETTINGS,
         whoSettings: DEFAULT_WHO_SETTINGS,
         game: null,
-        players: [{ id: 'a', name: 'A', color: 'green', connected: true, isHost: true }],
+        players: [
+          { id: 'a', name: 'A', color: 'green', previewOnly: false, connected: true, isHost: true },
+        ],
       },
     };
     expect(parseServerMessage(JSON.stringify(msg))).toEqual({ ok: true, message: msg });
@@ -47,7 +49,9 @@ describe('parseServerMessage', () => {
         whoSettings: DEFAULT_WHO_SETTINGS,
         // Stand-in for a long game's worth of rounds.
         game: { rounds: Array.from({ length: 50 }, (_, i) => ({ title: 'x'.repeat(200), i })) },
-        players: [{ id: 'a', name: 'A', color: 'green', connected: true, isHost: true }],
+        players: [
+          { id: 'a', name: 'A', color: 'green', previewOnly: false, connected: true, isHost: true },
+        ],
       },
     };
     const raw = JSON.stringify(msg);

@@ -378,6 +378,8 @@ function toAction(
       return { type: 'rename', playerId, name: msg.name };
     case 'setColor':
       return { type: 'setColor', playerId, color: msg.color };
+    case 'audio':
+      return { type: 'setAudio', playerId, previewOnly: msg.previewOnly };
     case 'kick':
       return { type: 'kick', by: playerId, target: msg.playerId };
     case 'transferHost':

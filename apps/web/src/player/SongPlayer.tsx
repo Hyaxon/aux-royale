@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Track } from '@aux-royale/shared';
+import { setAudioMode, useAudioMode } from './audioMode';
 import {
+  isFullSong,
   isPreview,
   loadSpotifyIFrameApi,
   spotifyTrackUri,
@@ -26,7 +28,7 @@ export function SongPlayer({ track, startsAt, endsAt, serverNow, active }: Props
   const host = useRef<HTMLDivElement>(null);
   const [controller, setController] = useState<SpotifyEmbedController | null>(null);
   const [failed, setFailed] = useState(false);
-  const [preview, setPreview] = useState(previewDetected);
+  const preview = useAudioMode() === 'preview';
 
   // Create the embed once.
   useEffect(() => {
@@ -44,10 +46,8 @@ export function SongPlayer({ track, startsAt, endsAt, serverNow, active }: Props
             created = c;
             if (canceled) return;
             c.addListener('playback_update', ({ data }) => {
-              if (isPreview(data.duration, track.durationMs)) {
-                previewDetected = true;
-                setPreview(true);
-              }
+              if (isPreview(data.duration, track.durationMs)) setAudioMode('preview');
+              else if (isFullSong(data.duration)) setAudioMode('full');
             });
             setController(c);
           },
@@ -96,11 +96,7 @@ export function SongPlayer({ track, startsAt, endsAt, serverNow, active }: Props
       <div ref={host} className="player-embed" />
       {preview && !failed && (
         <p className="muted small">
-          You’re hearing Spotify’s short preview. For full songs, log in at{' '}
-          <a href="https://open.spotify.com" target="_blank" rel="noreferrer">
-            open.spotify.com
-          </a>{' '}
-          in this browser, then come back.
+          Spotify is playing its short preview of each song in this browser.
         </p>
       )}
       {failed && (
@@ -111,12 +107,6 @@ export function SongPlayer({ track, startsAt, endsAt, serverNow, active }: Props
     </div>
   );
 }
-
-/**
- * Logged-out listeners get a clip of under 30 seconds instead of the song. Once spotted, the hint
- * stays up for the rest of the session (each round's player starts fresh).
- */
-let previewDetected = false;
 
 /** The embed throws if poked before its track has loaded; a missed play/pause is harmless. */
 function safely(fn: () => void) {

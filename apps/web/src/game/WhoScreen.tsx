@@ -10,6 +10,7 @@ import {
 } from '@aux-royale/shared';
 import { useNow } from '../hooks/useNow';
 import { PlayerAvatar } from './PlayerAvatar';
+import { PreviewCapNote } from './PreviewCapNote';
 import { Scoreboard } from './Scoreboard';
 import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
 import { SongPlayer } from '../player/SongPlayer';
@@ -59,6 +60,7 @@ export function WhoScreen({ lobby, game, send, serverNow }: Props) {
         {phase.kind === 'submitting' && (
           <Submitting lobby={lobby} game={game} send={send} nameOf={nameOf} />
         )}
+        {current && <PreviewCapNote lobby={lobby} clipSeconds={game.settings.clipSeconds} />}
         {current && (
           <Round
             lobby={lobby}

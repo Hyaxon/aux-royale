@@ -27,6 +27,8 @@ export const ClientMessage = z.discriminatedUnion('t', [
     color: z.enum(PLAYER_COLORS).optional(),
   }),
   z.object({ t: z.literal('setColor'), color: z.enum(PLAYER_COLORS) }),
+  /** Whether this player's Spotify player only gets previews; shortens rounds for everyone. */
+  z.object({ t: z.literal('audio'), previewOnly: z.boolean() }),
   z.object({ t: z.literal('rename'), name: z.string().max(100) }),
   z.object({ t: z.literal('kick'), playerId: id }),
   z.object({ t: z.literal('transferHost'), playerId: id }),
@@ -104,6 +106,7 @@ const LobbyViewSchema = z.object({
       color: z.enum(PLAYER_COLORS),
       connected: z.boolean(),
       isHost: z.boolean(),
+      previewOnly: z.boolean(),
     }),
   ),
 }) satisfies z.ZodType<LobbyView>;

@@ -72,6 +72,8 @@ export interface Player {
   joinedAt: number;
   /** When the player last went offline; undefined while connected. */
   disconnectedAt?: number;
+  /** Their Spotify player only gets previews (not logged in, or the browser hides the login). */
+  previewOnly?: boolean;
 }
 
 export interface LobbyState {
@@ -96,6 +98,7 @@ export type LobbyAction =
   | { type: 'leave'; playerId: string }
   | { type: 'rename'; playerId: string; name: string }
   | { type: 'setColor'; playerId: string; color: PlayerColor }
+  | { type: 'setAudio'; playerId: string; previewOnly: boolean }
   | { type: 'kick'; by: string; target: string }
   | { type: 'transferHost'; by: string; target: string }
   /** Server-only: the lobby's creator proved it with their host claim. */
@@ -152,6 +155,7 @@ export interface LobbyView {
     color: PlayerColor;
     connected: boolean;
     isHost: boolean;
+    previewOnly: boolean;
   }[];
 }
 
@@ -232,8 +236,29 @@ export function reduceLobby(
   ctx: ReducerContext,
 ): LobbyResult {
   const result = reduce(state, action, ctx);
-  if (!result.ok || action.type === 'tick') return result;
-  return { ok: true, state: { ...result.state, lastActiveAt: ctx.now } };
+  if (!result.ok) return result;
+  const next = capToPreviews(result.state);
+  if (action.type === 'tick') return { ok: true, state: next };
+  return { ok: true, state: { ...next, lastActiveAt: ctx.now } };
+}
+
+/** Spotify's preview clip length. Rounds never outlast it while someone can only hear previews. */
+export const PREVIEW_CAP_MS = 30_000;
+
+/** Whether any connected player in the lobby is stuck on Spotify previews. */
+export const anyonePreviewOnly = (state: LobbyState) =>
+  state.players.some((p) => p.connected && p.previewOnly);
+
+/**
+ * While anyone connected only gets previews, cut the playing round to the preview's length, so
+ * nobody sits through silence once their clip runs out. Applies to the round in progress too.
+ */
+function capToPreviews(state: LobbyState): LobbyState {
+  const phase = state.game?.phase;
+  if (!state.game || phase?.kind !== 'playing' || !anyonePreviewOnly(state)) return state;
+  const cap = phase.startsAt + PREVIEW_CAP_MS;
+  if (phase.endsAt <= cap) return state;
+  return { ...state, game: { ...state.game, phase: { ...phase, endsAt: cap } } } as LobbyState;
 }
 
 /**
@@ -296,6 +321,11 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
     case 'setColor': {
       if (!findPlayer(state, action.playerId)) return fail('no_such_player', 'Unknown player.');
       return ok(updatePlayer(state, action.playerId, { color: action.color }));
+    }
+
+    case 'setAudio': {
+      if (!findPlayer(state, action.playerId)) return fail('no_such_player', 'Unknown player.');
+      return ok(updatePlayer(state, action.playerId, { previewOnly: action.previewOnly }));
     }
 
     case 'kick':
@@ -472,6 +502,7 @@ export function projectLobby(state: LobbyState, viewerId: string): LobbyView {
       color: p.color,
       connected: p.connected,
       isHost: p.id === state.hostId,
+      previewOnly: !!p.previewOnly,
     })),
   };
 }
