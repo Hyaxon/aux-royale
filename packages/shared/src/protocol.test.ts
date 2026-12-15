@@ -3,8 +3,8 @@ import { MAX_MESSAGE_BYTES, parseClientMessage, parseServerMessage } from './pro
 
 describe('parseClientMessage', () => {
   it('accepts valid messages', () => {
-    const r = parseClientMessage(JSON.stringify({ t: 'hello', protocol: 1, name: 'Hyde' }));
-    expect(r).toEqual({ ok: true, message: { t: 'hello', protocol: 1, name: 'Hyde' } });
+    const r = parseClientMessage(JSON.stringify({ t: 'hello', protocol: 1, name: 'Nova' }));
+    expect(r).toEqual({ ok: true, message: { t: 'hello', protocol: 1, name: 'Nova' } });
   });
 
   it('rejects invalid JSON, unknown types, wrong shapes and oversized frames', () => {

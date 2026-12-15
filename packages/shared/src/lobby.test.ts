@@ -41,7 +41,7 @@ describe('join', () => {
 
   it('normalizes names and rejects bad or duplicate ones', () => {
     const s = threePlayers();
-    expect(normalizeName('  DJ   Hyde  ')).toBe('DJ Hyde');
+    expect(normalizeName('  DJ   Nova  ')).toBe('DJ Nova');
     expect(applyErr(s, { type: 'join', playerId: 'd', sessionToken: 't', name: '   ' })).toBe(
       'invalid_name',
     );
