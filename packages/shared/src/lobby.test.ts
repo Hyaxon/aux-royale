@@ -210,15 +210,14 @@ describe('game settings and lifecycle', () => {
 
   it('includes game deadlines in nextDeadline', () => {
     let s = apply(threePlayers(), { type: 'startGame', by: 'a', generatedSeed: 'gen' });
-    s = apply(s, {
-      type: 'submitPlaylist',
-      by: 'a',
-      url: 'https://open.spotify.com/playlist/1Fh8wz098qGKlPmFZurvTw',
-    });
+    const url = 'https://open.spotify.com/playlist/1Fh8wz098qGKlPmFZurvTw';
+    s = apply(s, { type: 'submitPlaylist', by: 'a', url });
     const r = reduceLobby(
       s,
       {
         type: 'playlistLoaded',
+        playerId: 'a',
+        url,
         playlist: {
           source: 'spotify',
           id: 'p',

@@ -4,6 +4,8 @@ import {
   HIDDEN_SEED,
   SONG_COUNT_MAX,
   SONG_COUNT_MIN,
+  TURNS_MAX,
+  TURNS_MIN,
   type ClientMessage,
   type LobbyView,
   type RateSettings,
@@ -22,6 +24,9 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
   const update = (rate: Partial<RateSettings>) => send({ t: 'updateSettings', rate });
   const nameOf = (id: string | null) => lobby.players.find((p) => p.id === id)?.name ?? 'someone';
 
+  const turns = s.playlistMode === 'turns';
+  const scoringName = s.scoring === 'top-ratings' ? 'Top Ratings' : 'Consensus';
+
   if (!isHost) {
     const whose =
       s.pickerMode === 'host'
@@ -29,13 +34,21 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
         : s.pickerMode === 'random'
           ? 'a random player’s playlist'
           : `${nameOf(s.pickerId)}’s playlist`;
+    const what = turns
+      ? `Everyone brings a playlist, ${s.turnsPerPlayer} turn${s.turnsPerPlayer === 1 ? '' : 's'} each`
+      : `${s.songCount} songs from ${whose}`;
     return (
       <section className="card">
         <h2>Rate the Playlist</h2>
         <p className="muted settings-summary">
-          {s.songCount} songs from {whose}, {clipLabel(s.clipSeconds).toLowerCase()} clips,
-          Consensus scoring{s.seed ? ', custom seed' : ''}.
+          {what}, {clipLabel(s.clipSeconds).toLowerCase()} clips, {scoringName} scoring
+          {s.seed ? ', custom seed' : ''}.
         </p>
+        {turns && (
+          <p className="hint">
+            Have a public Spotify playlist link ready for when the game starts.
+          </p>
+        )}
       </section>
     );
   }
@@ -55,35 +68,71 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
         />
       </Field>
 
-      <Field label="Whose playlist">
+      <Field label="Playlists">
         <Segmented
-          value={s.pickerMode}
+          value={s.playlistMode}
           options={[
-            { value: 'host', label: 'Mine' },
-            { value: 'player', label: 'Pick a player' },
-            { value: 'random', label: 'Random' },
+            { value: 'single', label: 'One playlist' },
+            { value: 'turns', label: 'Everyone brings one' },
           ]}
-          onChange={(pickerMode) => update({ pickerMode })}
+          onChange={(playlistMode) => update({ playlistMode })}
         />
-        {s.pickerMode === 'player' && (
-          <select
-            value={s.pickerId ?? ''}
-            onChange={(e) => update({ pickerId: e.target.value || null })}
-            aria-label="Player whose playlist to use"
-          >
-            <option value="">Choose a player…</option>
-            {lobby.players.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        )}
+        <p className="hint">
+          {turns
+            ? 'Players take turns: each turn plays a random song from that player’s playlist.'
+            : 'Songs are drawn at random from one player’s playlist.'}
+        </p>
       </Field>
 
-      <Field label="Songs">
-        <SongCount value={s.songCount} onChange={(songCount) => update({ songCount })} />
-      </Field>
+      {turns ? (
+        <Field label="Turns per player">
+          <NumberStepper
+            value={s.turnsPerPlayer}
+            min={TURNS_MIN}
+            max={TURNS_MAX}
+            label="turns per player"
+            onChange={(turnsPerPlayer) => update({ turnsPerPlayer })}
+          />
+        </Field>
+      ) : (
+        <>
+          <Field label="Whose playlist">
+            <Segmented
+              value={s.pickerMode}
+              options={[
+                { value: 'host', label: 'Mine' },
+                { value: 'player', label: 'Pick a player' },
+                { value: 'random', label: 'Random' },
+              ]}
+              onChange={(pickerMode) => update({ pickerMode })}
+            />
+            {s.pickerMode === 'player' && (
+              <select
+                value={s.pickerId ?? ''}
+                onChange={(e) => update({ pickerId: e.target.value || null })}
+                aria-label="Player whose playlist to use"
+              >
+                <option value="">Choose a player…</option>
+                {lobby.players.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+
+          <Field label="Songs">
+            <NumberStepper
+              value={s.songCount}
+              min={SONG_COUNT_MIN}
+              max={SONG_COUNT_MAX}
+              label="songs"
+              onChange={(songCount) => update({ songCount })}
+            />
+          </Field>
+        </>
+      )}
 
       <Field label="Clip length">
         <Segmented
@@ -106,13 +155,17 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
             {
               value: 'top-ratings',
               label: 'Top Ratings',
-              disabled: true,
-              hint: 'Needs Turn-based mode (coming soon)',
+              disabled: !turns,
+              hint: turns ? undefined : 'Needs “Everyone brings one”',
             },
           ]}
           onChange={(scoring) => update({ scoring })}
         />
-        <p className="hint">Points for rating close to the group’s average.</p>
+        <p className="hint">
+          {s.scoring === 'top-ratings'
+            ? 'Your score is the average rating your picks get from everyone else.'
+            : 'Points for rating close to the group’s average.'}
+        </p>
       </Field>
 
       <Field label="Seed (optional)">
@@ -120,7 +173,9 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
           value={s.seed === HIDDEN_SEED ? '' : s.seed}
           onCommit={(seed) => update({ seed })}
         />
-        <p className="hint">Same seed and playlist, same songs. Leave empty for a random draw.</p>
+        <p className="hint">
+          Same seed and playlists, same songs. Leave it empty for a random draw.
+        </p>
       </Field>
     </section>
   );
@@ -171,7 +226,20 @@ function Segmented<T extends string | number>({
   );
 }
 
-function SongCount({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+function NumberStepper({
+  value,
+  min,
+  max,
+  label,
+  onChange,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  /** Plural noun, e.g. "songs". */
+  label: string;
+  onChange: (n: number) => void;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
     if (draft === null) return;
@@ -184,15 +252,15 @@ function SongCount({ value, onChange }: { value: number; onChange: (n: number) =
       <button
         type="button"
         className="btn"
-        aria-label="Fewer songs"
-        disabled={value <= SONG_COUNT_MIN}
+        aria-label={`Fewer ${label}`}
+        disabled={value <= min}
         onClick={() => onChange(value - 1)}
       >
         −
       </button>
       <input
         inputMode="numeric"
-        aria-label="Number of songs"
+        aria-label={`Number of ${label}`}
         value={draft ?? String(value)}
         onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
         onBlur={commit}
@@ -201,8 +269,8 @@ function SongCount({ value, onChange }: { value: number; onChange: (n: number) =
       <button
         type="button"
         className="btn"
-        aria-label="More songs"
-        disabled={value >= SONG_COUNT_MAX}
+        aria-label={`More ${label}`}
+        disabled={value >= max}
         onClick={() => onChange(value + 1)}
       >
         +

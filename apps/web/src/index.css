@@ -635,3 +635,65 @@ select {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * Turn-based setup
+ * ------------------------------------------------------------------------------------------- */
+.playlist-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: var(--pad-row);
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+}
+.playlist-chip img,
+.artwork.placeholder.small {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: var(--r-nested-2);
+}
+.entry-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.entry-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.25rem;
+}
+.entry-list .dot {
+  background: #535353;
+}
+.entry-list .dot.on {
+  background: var(--accent);
+}
+.entry-status {
+  margin-left: auto;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.owner-line {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.owner-line strong {
+  color: var(--text);
+}
+.earned {
+  margin: 0;
+  color: var(--muted);
+}
+.earned strong {
+  color: var(--accent);
+  font-size: 1.1rem;
+}

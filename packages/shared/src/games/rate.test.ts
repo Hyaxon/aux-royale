@@ -10,33 +10,36 @@ import {
   rateDeadline,
   reduceRate,
   REVEAL_MS,
+  standings,
   START_LEAD_MS,
   startRateGame,
   tickRate,
+  topRatingPoints,
   type RateAction,
   type RateContext,
   type RateGame,
+  type RateRound,
   type RateSettings,
 } from './rate';
 
 const PL_URL = 'https://open.spotify.com/playlist/1Fh8wz098qGKlPmFZurvTw';
 const players = ['alice', 'bob', 'carol'];
 
-const tracks = (n: number): Track[] =>
+const tracks = (n: number, prefix = 't'): Track[] =>
   Array.from({ length: n }, (_, i) => ({
     source: 'spotify' as const,
-    id: `t${i}`,
-    title: `Song ${i}`,
+    id: `${prefix}${i}`,
+    title: `Song ${prefix}${i}`,
     artists: ['Artist'],
     durationMs: 180_000,
   }));
-const playlist = (n: number): Playlist => ({
+const playlist = (n: number, prefix = 't', name = 'Road Trip'): Playlist => ({
   source: 'spotify',
-  id: 'pl',
-  name: 'Road Trip',
+  id: `pl-${prefix}`,
+  name,
   totalItems: n,
   truncated: false,
-  tracks: tracks(n),
+  tracks: tracks(n, prefix),
 });
 
 const ctx = (now: number, over: Partial<RateContext> = {}): RateContext => ({
@@ -65,25 +68,54 @@ function actErr(game: RateGame, action: RateAction, now = 0) {
   if (r.ok) throw new Error('expected failure');
   return r.message;
 }
-/** A game that is playing song 0, started at t=0. */
+/** Submit and load a playlist for one player. */
+function load(game: RateGame, by: string, pl: Playlist, now = 0, over: Partial<RateContext> = {}) {
+  const url = `${PL_URL}?for=${by}`;
+  const g = act(game, { type: 'submitPlaylist', by, url }, now, over);
+  return act(g, { type: 'playlistLoaded', playerId: by, url, playlist: pl }, now, over);
+}
+/** A single-mode game that is playing song 0, started at t=0. */
 function playing(n = 3): RateGame {
-  let g = act(start(), { type: 'submitPlaylist', by: 'alice', url: PL_URL });
-  g = act(g, { type: 'playlistLoaded', playlist: playlist(n) }, 0);
+  return load(start(), 'alice', playlist(n));
+}
+/** A turns-mode game with everyone's playlist loaded. */
+function turns(settings: Partial<RateSettings> = {}, sizes = [10, 10, 10]): RateGame {
+  let g = start({ playlistMode: 'turns', turnsPerPlayer: 2, scoring: 'top-ratings', ...settings });
+  players.forEach((id, i) => (g = load(g, id, playlist(sizes[i]!, id[0], `${id}'s mix`))));
   return g;
 }
+const round = (ownerId: string, scores: Record<string, number | null>): RateRound => ({
+  track: tracks(1)[0]!,
+  ownerId,
+  ratings: Object.fromEntries(
+    Object.entries(scores).map(([id, score]) => [id, { score, heart: false }]),
+  ),
+});
 
 describe('mergeRateSettings', () => {
   it('clamps and validates every field', () => {
     const s = mergeRateSettings(DEFAULT_RATE_SETTINGS, {
       songCount: 999,
+      turnsPerPlayer: 0,
       clipSeconds: 17,
       seed: '  Friday ',
     });
     expect(s.songCount).toBe(50);
+    expect(s.turnsPerPlayer).toBe(1);
     expect(s.clipSeconds).toBe(DEFAULT_RATE_SETTINGS.clipSeconds);
     expect(s.seed).toBe('friday');
     expect(mergeRateSettings(s, { seed: '   ' }).seed).toBe('');
     expect(mergeRateSettings(s, { songCount: 0 }).songCount).toBe(1);
+  });
+
+  it('defaults scoring to suit the mode and keeps Top Ratings out of single mode', () => {
+    const t = mergeRateSettings(DEFAULT_RATE_SETTINGS, { playlistMode: 'turns' });
+    expect(t.scoring).toBe('top-ratings');
+    expect(mergeRateSettings(t, { scoring: 'consensus' }).scoring).toBe('consensus');
+    expect(mergeRateSettings(t, { playlistMode: 'single' }).scoring).toBe('consensus');
+    expect(mergeRateSettings(DEFAULT_RATE_SETTINGS, { scoring: 'top-ratings' }).scoring).toBe(
+      'consensus',
+    );
   });
 });
 
@@ -114,7 +146,11 @@ describe('startRateGame', () => {
     expect(players).toContain(a);
   });
 
-  it('rejects Top Ratings until turn-based mode exists', () => {
+  it('has no single picker in turns mode', () => {
+    expect(start({ playlistMode: 'turns' }).pickerId).toBeNull();
+  });
+
+  it('rejects Top Ratings outside turns mode', () => {
     const r = startRateGame(
       { ...DEFAULT_RATE_SETTINGS, scoring: 'top-ratings' },
       { hostId: 'alice', presentIds: players, generatedSeed: 'x' },
@@ -123,27 +159,42 @@ describe('startRateGame', () => {
   });
 });
 
-describe('choosing a playlist', () => {
+describe('single mode: choosing a playlist', () => {
   it('only accepts a valid playlist link from the picker', () => {
     const g = start();
     expect(actErr(g, { type: 'submitPlaylist', by: 'bob', url: PL_URL })).toMatch(/not your turn/);
     expect(actErr(g, { type: 'submitPlaylist', by: 'alice', url: 'nope' })).toMatch(/Paste/);
-    expect(act(g, { type: 'submitPlaylist', by: 'alice', url: PL_URL }).phase).toEqual({
-      kind: 'loading',
+    expect(act(g, { type: 'submitPlaylist', by: 'alice', url: PL_URL }).entries.alice).toEqual({
+      status: 'loading',
       url: PL_URL,
     });
   });
 
-  it('goes back to choosing with an error if loading fails or the playlist is empty', () => {
+  it('shows an error if loading fails or the playlist is empty, and allows another try', () => {
     const loading = act(start(), { type: 'submitPlaylist', by: 'alice', url: PL_URL });
-    expect(act(loading, { type: 'playlistFailed', message: 'private' }).phase).toEqual({
-      kind: 'choosing',
-      error: 'private',
+    const failed = act(loading, {
+      type: 'playlistFailed',
+      playerId: 'alice',
+      url: PL_URL,
+      message: 'private',
     });
-    expect(act(loading, { type: 'playlistLoaded', playlist: playlist(0) }).phase).toMatchObject({
-      kind: 'choosing',
-      error: expect.stringMatching(/no playable/),
+    expect(failed.entries.alice).toMatchObject({ status: 'error', error: 'private' });
+    expect(failed.phase.kind).toBe('choosing');
+    const empty = act(loading, {
+      type: 'playlistLoaded',
+      playerId: 'alice',
+      url: PL_URL,
+      playlist: playlist(0),
     });
+    expect(empty.entries.alice).toMatchObject({ status: 'error', error: /no playable/ });
+    expect(load(failed, 'alice', playlist(5)).phase.kind).toBe('playing');
+  });
+
+  it('ignores a result for a link the player has since replaced', () => {
+    let g = act(start(), { type: 'submitPlaylist', by: 'alice', url: PL_URL });
+    g = act(g, { type: 'submitPlaylist', by: 'alice', url: `${PL_URL}?v=2` });
+    g = act(g, { type: 'playlistLoaded', playerId: 'alice', url: PL_URL, playlist: playlist(5) });
+    expect(g.phase.kind).toBe('choosing');
   });
 
   it('draws the requested number of distinct songs, reproducibly from the seed', () => {
@@ -151,7 +202,8 @@ describe('choosing a playlist', () => {
     expect(g.rounds).toHaveLength(3);
     expect(new Set(g.rounds.map((r) => r.track.id)).size).toBe(3);
     expect(playing(40).rounds.map((r) => r.track.id)).toEqual(g.rounds.map((r) => r.track.id));
-    expect(g.playlist).toMatchObject({ name: 'Road Trip', trackCount: 40 });
+    expect(g.rounds.every((r) => r.ownerId === 'alice')).toBe(true);
+    expect(projectRate(g, 'bob').playlist).toMatchObject({ name: 'Road Trip', trackCount: 40 });
     expect(g.phase).toEqual({
       kind: 'playing',
       index: 0,
@@ -230,32 +282,175 @@ describe('rating rounds', () => {
   });
 });
 
+describe('turns mode', () => {
+  it('lets every participant submit, and starts once everyone present is ready', () => {
+    let g = start({ playlistMode: 'turns', scoring: 'top-ratings' });
+    g = load(g, 'alice', playlist(10, 'a'));
+    g = load(g, 'bob', playlist(10, 'b'));
+    expect(g.phase.kind).toBe('choosing');
+    expect(actErr(g, { type: 'submitPlaylist', by: 'dave', url: PL_URL })).toMatch(/joined after/);
+    g = load(g, 'carol', playlist(10, 'c'));
+    expect(g.phase.kind).toBe('playing');
+  });
+
+  it('plays one song per turn in a seeded order, with the right number of turns', () => {
+    const g = turns({ turnsPerPlayer: 3 });
+    expect(g.rounds).toHaveLength(9);
+    expect([...g.order].sort()).toEqual(players);
+    // Each pass through the order is one turn per player.
+    expect(g.rounds.map((r) => r.ownerId)).toEqual([...g.order, ...g.order, ...g.order]);
+    // Songs come from the owner's playlist (ids are prefixed with the owner's initial).
+    expect(g.rounds.every((r) => r.track.id.startsWith(r.ownerId[0]!))).toBe(true);
+    // Same seed, same game.
+    expect(turns({ turnsPerPlayer: 3 }).rounds.map((r) => r.track.id)).toEqual(
+      g.rounds.map((r) => r.track.id),
+    );
+    // Candidates are dropped once the rounds exist, to keep stored state small.
+    for (const e of Object.values(g.entries)) {
+      if (e.status === 'ready') expect(e.candidates).toEqual([]);
+    }
+  });
+
+  it('never plays the same song twice, even if two playlists share it', () => {
+    let g = start({ playlistMode: 'turns', turnsPerPlayer: 3, scoring: 'top-ratings' });
+    // Everyone brings the same five songs.
+    for (const id of players) g = load(g, id, playlist(5, 's'));
+    const ids = g.rounds.map((r) => r.track.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toHaveLength(5); // only five distinct songs exist
+  });
+
+  it('gives a player with a short playlist fewer turns', () => {
+    const g = turns({ turnsPerPlayer: 3 }, [10, 1, 10]);
+    const count = (id: string) => g.rounds.filter((r) => r.ownerId === id).length;
+    expect([count('alice'), count('bob'), count('carol')]).toEqual([3, 1, 3]);
+  });
+
+  it('lets the host start without players who are not ready', () => {
+    let g = start({ playlistMode: 'turns', scoring: 'top-ratings' });
+    expect(actErr(g, { type: 'skip', by: 'alice' })).toMatch(/Nobody/);
+    g = load(g, 'alice', playlist(10, 'a'));
+    g = act(g, { type: 'submitPlaylist', by: 'bob', url: PL_URL });
+    expect(actErr(g, { type: 'skip', by: 'bob' })).toMatch(/host/);
+    g = act(g, { type: 'skip', by: 'alice' });
+    expect(g.phase.kind).toBe('playing');
+    expect(g.order).toEqual(['alice']);
+  });
+
+  it('starts when the last player it was waiting for leaves', () => {
+    let g = start({ playlistMode: 'turns', scoring: 'top-ratings' });
+    g = load(g, 'alice', playlist(10, 'a'));
+    g = load(g, 'bob', playlist(10, 'b'));
+    expect(tickRate(g, ctx(0, { presentIds: ['alice', 'bob'] })).phase.kind).toBe('playing');
+  });
+
+  it('skips the remaining turns of a player who left', () => {
+    const g = turns({ turnsPerPlayer: 2 });
+    // The second player in the order leaves while the first song is playing.
+    const leaver = g.order[1]!;
+    const here = { presentIds: players.filter((id) => id !== leaver) };
+    let s = g;
+    const played: string[] = [];
+    while (s.phase.kind !== 'results') {
+      if (s.phase.kind === 'playing') played.push(s.rounds[s.phase.index]!.ownerId);
+      s = act(s, { type: 'skip', by: 'alice' }, 0, here);
+    }
+    expect(played).not.toContain(leaver);
+    expect(played).toHaveLength(4);
+    const view = projectRate(s, 'alice');
+    expect(view.totalRounds).toBe(4);
+    expect(view.rounds.map((r) => r.number)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('shows whose turn it is and everyone’s playlist names, but never the songs ahead', () => {
+    const g = turns();
+    const view = projectRate(g, 'bob');
+    expect(view.rounds).toHaveLength(1);
+    expect(view.rounds[0]!.ownerId).toBe(g.order[0]);
+    expect(view.entries.carol).toEqual({
+      status: 'ready',
+      playlist: expect.objectContaining({ name: "carol's mix" }),
+    });
+    const json = JSON.stringify(view);
+    for (const r of g.rounds.slice(1)) expect(json).not.toContain(`"${r.track.id}"`);
+  });
+
+  describe('Top Ratings', () => {
+    it('does not let you rate your own song, and does not wait for you to', () => {
+      let g = turns();
+      const owner = g.rounds[0]!.ownerId;
+      const others = players.filter((id) => id !== owner);
+      expect(actErr(g, { type: 'rate', by: owner, index: 0, score: 10 })).toMatch(/yours/);
+      expect(projectRate(g, owner).rounds[0]!.canRate).toBe(false);
+      expect(projectRate(g, others[0]!).rounds[0]!.canRate).toBe(true);
+      const late = START_LEAD_MS + MIN_LISTEN_MS + 1;
+      for (const by of others) g = act(g, { type: 'rate', by, index: 0, score: 7 }, late);
+      expect(g.phase.kind).toBe('reveal');
+      // Hearting your own song is fine; hearts are cosmetic.
+      const hearted = act(g, { type: 'heart', by: owner, index: 0, on: true });
+      expect(hearted.rounds[0]!.ratings[owner]).toEqual({ score: null, heart: true });
+    });
+
+    it('gives the owner the mean of the others’ ratings and nobody else anything', () => {
+      // Bob's song: Alice 8, Carol 5; Bob's own rating is ignored → 6.5.
+      expect(topRatingPoints(round('bob', { alice: 8, carol: 5, bob: 10 }))).toEqual({ bob: 6.5 });
+      expect(topRatingPoints(round('bob', { bob: 10 }))).toEqual({});
+    });
+
+    it('ranks by the average your songs received, ties to the better best song', () => {
+      const g: RateGame = {
+        ...turns(),
+        order: ['alice', 'bob', 'carol'],
+        rounds: [
+          round('alice', { bob: 8, carol: 6 }), // alice 7
+          round('bob', { alice: 9, carol: 9 }), // bob 9
+          round('carol', { alice: 4, bob: 6 }), // carol 5
+          round('alice', { bob: 7, carol: 7 }), // alice 7 → avg 7, best 7
+          round('bob', { alice: 5, carol: 5 }), // bob 5   → avg 7, best 9
+          round('carol', { alice: 9, bob: 9 }), // carol 9 → avg 7, best 9
+        ],
+        phase: { kind: 'results' },
+      };
+      const s = standings(g);
+      expect(s.scores).toEqual({ alice: 7, bob: 7, carol: 7 });
+      // Bob and Carol also tie on best song (9); Bob is earlier in the turn order.
+      expect(s.ranking).toEqual(['bob', 'carol', 'alice']);
+    });
+
+    it('is fair to a player with fewer turns', () => {
+      const g: RateGame = {
+        ...turns(),
+        order: ['alice', 'bob'],
+        rounds: [
+          round('alice', { bob: 6 }),
+          round('bob', { alice: 8 }),
+          round('alice', { bob: 6 }),
+        ],
+        phase: { kind: 'results' },
+      };
+      // Alice has more total (12 vs 8) but Bob's songs rated higher on average.
+      expect(standings(g).ranking[0]).toBe('bob');
+    });
+  });
+});
+
 describe('consensus scoring', () => {
   it('scores 10 minus twice the distance from the mean', () => {
     // Ratings 8, 6, 7 → mean 7 → points 8, 8, 10.
-    const round = {
-      track: tracks(1)[0]!,
-      ratings: {
-        alice: { score: 8, heart: false },
-        bob: { score: 6, heart: true },
-        carol: { score: 7, heart: false },
-      },
-    };
-    expect(consensusPoints(round)).toEqual({ alice: 8, bob: 8, carol: 10 });
+    expect(consensusPoints(round('alice', { alice: 8, bob: 6, carol: 7 }))).toEqual({
+      alice: 8,
+      bob: 8,
+      carol: 10,
+    });
   });
 
   it('never goes below zero and gives non-voters nothing', () => {
-    const round = {
-      track: tracks(1)[0]!,
-      ratings: {
-        alice: { score: 1, heart: false },
-        bob: { score: 10, heart: false },
-        carol: { score: 10, heart: false },
-        dave: { score: null, heart: true },
-      },
-    };
     // mean 7 → alice is 6 away → max(0, -2) = 0
-    expect(consensusPoints(round)).toEqual({ alice: 0, bob: 4, carol: 4 });
+    expect(consensusPoints(round('alice', { alice: 1, bob: 10, carol: 10, dave: null }))).toEqual({
+      alice: 0,
+      bob: 4,
+      carol: 4,
+    });
   });
 
   it('totals over revealed rounds for every participant', () => {
@@ -263,6 +458,13 @@ describe('consensus scoring', () => {
     g = act(g, { type: 'rate', by: 'alice', index: 0, score: 8 });
     g = act(g, { type: 'rate', by: 'bob', index: 0, score: 6 });
     expect(consensusTotals(g)).toEqual({ alice: 8, bob: 8, carol: 0 }); // mean 7, each 1 away
+  });
+
+  it('works in turns mode too, where everyone rates every song', () => {
+    let g = turns({ scoring: 'consensus' });
+    const owner = g.rounds[0]!.ownerId;
+    g = act(g, { type: 'rate', by: owner, index: 0, score: 9 });
+    expect(g.rounds[0]!.ratings[owner]?.score).toBe(9);
   });
 });
 
@@ -300,5 +502,6 @@ describe('projectRate', () => {
     expect(final.phase.kind).toBe('results');
     expect(final.seed).toBe('fixed');
     expect(final.scores).toEqual({ alice: 0, bob: 10, carol: 0 });
+    expect(final.ranking[0]).toBe('bob');
   });
 });

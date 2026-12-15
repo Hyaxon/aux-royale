@@ -43,8 +43,7 @@ export class Lobby extends DurableObject<Env> {
     super(ctx, env);
     void ctx.blockConcurrencyWhile(async () => {
       const stored = await ctx.storage.get<LobbyState>(STORAGE_KEY);
-      // Fill in fields added after the lobby was stored.
-      this.state = stored && { ...createLobby(stored.code, { now: stored.createdAt }), ...stored };
+      this.state = stored && migrate(stored);
     });
   }
 
@@ -104,14 +103,14 @@ export class Lobby extends DurableObject<Env> {
     if (action.type === 'leave') ws.close(1000, 'left');
     this.broadcast();
 
-    const phase = result.state.game?.phase;
-    if (action.type === 'submitPlaylist' && phase?.kind === 'loading') {
-      this.ctx.waitUntil(this.loadGamePlaylist(phase.url));
+    const entry = result.state.game?.entries[playerId];
+    if (action.type === 'submitPlaylist' && entry?.status === 'loading') {
+      this.ctx.waitUntil(this.loadGamePlaylist(playerId, entry.url));
     }
   }
 
-  /** Fetch the chosen playlist, then feed the result back through the reducer. */
-  private async loadGamePlaylist(url: string) {
+  /** Fetch a submitted playlist, then feed the result back through the reducer. */
+  private async loadGamePlaylist(playerId: string, url: string) {
     const result = await loadPlaylist(this.env, url).catch((e: unknown) => {
       console.error('Playlist load crashed', e);
       return {
@@ -121,8 +120,8 @@ export class Lobby extends DurableObject<Env> {
     });
     if (!this.state) return;
     const action: LobbyAction = result.ok
-      ? { type: 'playlistLoaded', playlist: result.playlist }
-      : { type: 'playlistFailed', message: result.error.message };
+      ? { type: 'playlistLoaded', playerId, url, playlist: result.playlist }
+      : { type: 'playlistFailed', playerId, url, message: result.error.message };
     const next = reduceLobby(this.state, action, { now: Date.now() });
     if (!next.ok) return;
     await this.commit(next.state);
@@ -301,4 +300,19 @@ function toAction(
     case 'leave':
       return { type: 'leave', playerId };
   }
+}
+
+/**
+ * Fill in fields added since a lobby was stored. A game saved in an older shape is dropped
+ * (the lobby returns to the waiting room) rather than risk running it with missing fields.
+ */
+export function migrate(stored: LobbyState): LobbyState {
+  const base = createLobby(stored.code, { now: stored.createdAt });
+  const game = stored.game && 'entries' in stored.game ? stored.game : null;
+  return {
+    ...base,
+    ...stored,
+    rateSettings: { ...base.rateSettings, ...stored.rateSettings },
+    game,
+  };
 }

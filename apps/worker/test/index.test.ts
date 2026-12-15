@@ -249,9 +249,12 @@ describe('Rate the Playlist over the socket', () => {
     });
     const failed = await until(
       host,
-      (m) => lobbyOf(m)?.game?.phase.kind === 'choosing' && 'error' in lobbyOf(m)!.game!.phase,
+      (m) => lobbyOf(m)?.game?.entries[host.welcome.playerId]?.status === 'error',
     );
-    expect(lobbyOf(failed)?.game?.phase).toMatchObject({ error: expect.stringMatching(/YouTube/) });
+    expect(lobbyOf(failed)?.game?.entries[host.welcome.playerId]).toMatchObject({
+      error: expect.stringMatching(/YouTube/),
+    });
+    expect(lobbyOf(failed)?.game?.phase.kind).toBe('choosing');
 
     host.send({ t: 'endGame' });
     await until(guest, (m) => lobbyOf(m)?.game === null);

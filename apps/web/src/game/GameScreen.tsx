@@ -5,6 +5,7 @@ import {
   SCORE_MIN,
   type ClientMessage,
   type LobbyView,
+  type PlaylistEntryView,
   type RateGameView,
   type RateRoundView,
 } from '@aux-royale/shared';
@@ -18,32 +19,32 @@ interface Props {
   serverNow: () => number;
 }
 
+type NameOf = (id: string) => string;
+
 export function GameScreen({ lobby, game, send, serverNow }: Props) {
   const isHost = lobby.hostId === lobby.you;
-  const nameOf = (id: string) => lobby.players.find((p) => p.id === id)?.name ?? 'Someone who left';
+  const nameOf: NameOf = (id) =>
+    id === lobby.you ? 'You' : (lobby.players.find((p) => p.id === id)?.name ?? 'Someone who left');
   const phase = game.phase;
+  const current =
+    phase.kind === 'playing' || phase.kind === 'reveal'
+      ? game.rounds.find((r) => r.index === phase.index)
+      : undefined;
 
   return (
     <div className="game">
-      <GameHeader game={game} nameOf={nameOf} />
-      {phase.kind === 'choosing' && (
-        <Choosing
-          isPicker={game.pickerId === lobby.you}
-          pickerName={nameOf(game.pickerId)}
-          error={phase.error}
-          send={send}
-        />
-      )}
-      {phase.kind === 'loading' && (
-        <section className="card center">
-          <p>Loading the playlist…</p>
-        </section>
-      )}
-      {(phase.kind === 'playing' || phase.kind === 'reveal') && (
+      <GameHeader game={game} current={current} nameOf={nameOf} />
+      {phase.kind === 'choosing' &&
+        (game.pickerId ? (
+          <ChoosingSingle lobby={lobby} game={game} send={send} nameOf={nameOf} />
+        ) : (
+          <ChoosingTurns lobby={lobby} game={game} send={send} nameOf={nameOf} />
+        ))}
+      {current && (
         <Round
           lobby={lobby}
           game={game}
-          round={game.rounds[phase.index]!}
+          round={current}
           send={send}
           serverNow={serverNow}
           nameOf={nameOf}
@@ -78,45 +79,64 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
   );
 }
 
-function GameHeader({ game, nameOf }: { game: RateGameView; nameOf: (id: string) => string }) {
-  const p = game.phase;
-  const progress =
-    p.kind === 'playing' || p.kind === 'reveal'
-      ? `Song ${p.index + 1} of ${game.totalRounds}`
-      : null;
+function GameHeader({
+  game,
+  current,
+  nameOf,
+}: {
+  game: RateGameView;
+  current: RateRoundView | undefined;
+  nameOf: NameOf;
+}) {
+  const turns = game.settings.playlistMode === 'turns';
+  const title = turns
+    ? 'Everyone’s playlists'
+    : (game.playlist?.name ?? `${nameOf(game.pickerId ?? '')}’s playlist`);
   return (
     <header className="game-header">
       <div>
-        <p className="muted small">Rate the Playlist</p>
-        <h1 className="game-title">
-          {game.playlist?.name ?? `${nameOf(game.pickerId)}’s playlist`}
-        </h1>
+        <p className="muted small">
+          Rate the Playlist ·{' '}
+          {game.settings.scoring === 'top-ratings' ? 'Top Ratings' : 'Consensus'}
+        </p>
+        <h1 className="game-title">{title}</h1>
       </div>
-      {progress && <span className="pill">{progress}</span>}
+      {current && (
+        <span className="pill">
+          Song {current.number} of {game.totalRounds}
+        </span>
+      )}
     </header>
   );
 }
 
-function Choosing({
-  isPicker,
-  pickerName,
-  error,
+/* ------------------------------------------------------------------------------------------------
+ * Choosing playlists
+ * --------------------------------------------------------------------------------------------- */
+
+function PlaylistForm({
+  entry,
   send,
+  title,
+  blurb,
 }: {
-  isPicker: boolean;
-  pickerName: string;
-  error?: string;
+  entry: PlaylistEntryView | undefined;
   send: (msg: ClientMessage) => void;
+  title: string;
+  blurb: string;
 }) {
   const [url, setUrl] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
 
-  if (!isPicker) {
+  if (entry?.status === 'ready' && !editing) {
     return (
-      <section className="card center">
-        <p>
-          Waiting for <strong>{pickerName}</strong> to choose a playlist…
-        </p>
+      <section className="card">
+        <h2>{title}</h2>
+        <PlaylistChip playlist={entry.playlist} />
+        <button className="btn ghost" onClick={() => setEditing(true)}>
+          Use a different playlist
+        </button>
       </section>
     );
   }
@@ -125,18 +145,20 @@ function Choosing({
     e.preventDefault();
     const parsed = parseMusicLink(url);
     if (!parsed.ok) return setLocalError(parsed.error);
-    if (parsed.link.kind !== 'playlist')
+    if (parsed.link.kind !== 'playlist') {
       return setLocalError('That’s a track link. Paste a playlist.');
+    }
     setLocalError(null);
+    setEditing(false);
     send({ t: 'submitPlaylist', url });
   };
+  const loading = entry?.status === 'loading';
+  const error = localError ?? (entry?.status === 'error' && !editing ? entry.error : null);
 
   return (
     <form className="card" onSubmit={submit}>
-      <h2>Your playlist</h2>
-      <p className="muted">
-        Paste a link to a public Spotify playlist. Songs get drawn from it at random.
-      </p>
+      <h2>{title}</h2>
+      <p className="muted">{blurb}</p>
       <input
         autoFocus
         value={url}
@@ -144,17 +166,143 @@ function Choosing({
         aria-label="Playlist link"
         onChange={(e) => setUrl(e.target.value)}
       />
-      <button className="btn primary big" type="submit" disabled={!url.trim()}>
-        Use this playlist
+      <button className="btn primary big" type="submit" disabled={!url.trim() || loading}>
+        {loading ? 'Loading…' : 'Use this playlist'}
       </button>
-      {(localError ?? error) && (
+      {error && (
         <p className="error" role="alert">
-          {localError ?? error}
+          {error}
         </p>
       )}
     </form>
   );
 }
+
+function PlaylistChip({
+  playlist,
+}: {
+  playlist: Extract<PlaylistEntryView, { status: 'ready' }>['playlist'];
+}) {
+  return (
+    <div className="playlist-chip">
+      {playlist.artworkUrl ? (
+        <img src={playlist.artworkUrl} alt="" width={48} height={48} />
+      ) : (
+        <div className="artwork placeholder small" />
+      )}
+      <div className="track-text">
+        <p className="track-title">{playlist.name}</p>
+        <p className="muted small">{playlist.trackCount} songs</p>
+      </div>
+    </div>
+  );
+}
+
+function ChoosingSingle({
+  lobby,
+  game,
+  send,
+  nameOf,
+}: {
+  lobby: LobbyView;
+  game: RateGameView;
+  send: (msg: ClientMessage) => void;
+  nameOf: NameOf;
+}) {
+  const pickerId = game.pickerId!;
+  const entry = game.entries[pickerId];
+  if (pickerId !== lobby.you) {
+    return (
+      <section className="card center">
+        <p>
+          {entry?.status === 'loading' ? (
+            <>Loading {nameOf(pickerId)}’s playlist…</>
+          ) : (
+            <>
+              Waiting for <strong>{nameOf(pickerId)}</strong> to choose a playlist…
+            </>
+          )}
+        </p>
+      </section>
+    );
+  }
+  return (
+    <PlaylistForm
+      entry={entry}
+      send={send}
+      title="Your playlist"
+      blurb="Paste a link to a public Spotify playlist. Songs get drawn from it at random."
+    />
+  );
+}
+
+function ChoosingTurns({
+  lobby,
+  game,
+  send,
+  nameOf,
+}: {
+  lobby: LobbyView;
+  game: RateGameView;
+  send: (msg: ClientMessage) => void;
+  nameOf: NameOf;
+}) {
+  const present = new Set(lobby.players.map((p) => p.id));
+  const waitingOn = game.participants.filter((id) => present.has(id));
+  const playing = game.participants.includes(lobby.you);
+  const readyCount = waitingOn.filter((id) => game.entries[id]?.status === 'ready').length;
+  const isHost = lobby.hostId === lobby.you;
+  const turns = game.settings.turnsPerPlayer;
+
+  return (
+    <>
+      {playing && (
+        <PlaylistForm
+          entry={game.entries[lobby.you]}
+          send={send}
+          title="Your playlist"
+          blurb={`Paste a public Spotify playlist. ${turns} song${turns === 1 ? '' : 's'} from it will come up on your turn${turns === 1 ? '' : 's'}.`}
+        />
+      )}
+      <section className="card">
+        <h2>
+          Ready <span className="muted">{readyCount}</span>
+          <span className="muted"> / {waitingOn.length}</span>
+        </h2>
+        <ul className="entry-list">
+          {waitingOn.map((id) => {
+            const e = game.entries[id];
+            return (
+              <li key={id}>
+                <span className={`dot ${e?.status === 'ready' ? 'on' : ''}`} aria-hidden />
+                <span className="player-name">{nameOf(id)}</span>
+                <span className="muted small entry-status">
+                  {!e
+                    ? 'Choosing…'
+                    : e.status === 'loading'
+                      ? 'Loading…'
+                      : e.status === 'error'
+                        ? 'Needs another link'
+                        : e.playlist.name}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="hint">The game starts when everyone’s playlist is ready.</p>
+        {isHost && readyCount > 0 && readyCount < waitingOn.length && (
+          <button className="btn" onClick={() => send({ t: 'skip' })}>
+            Start without the rest
+          </button>
+        )}
+      </section>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * A song
+ * --------------------------------------------------------------------------------------------- */
 
 function Round({
   lobby,
@@ -169,12 +317,13 @@ function Round({
   round: RateRoundView;
   send: (msg: ClientMessage) => void;
   serverNow: () => number;
-  nameOf: (id: string) => string;
+  nameOf: NameOf;
 }) {
   const now = useNow(serverNow);
   const phase = game.phase;
   if (phase.kind !== 'playing' && phase.kind !== 'reveal') return null;
   const playing = phase.kind === 'playing';
+  const turns = game.settings.playlistMode === 'turns';
   const { track } = round;
   const myScore = round.mine?.score ?? null;
   const myHeart = round.mine?.heart ?? false;
@@ -188,6 +337,17 @@ function Round({
   return (
     <>
       <section className="card now-playing">
+        {turns && (
+          <p className="owner-line">
+            {round.ownerId === lobby.you ? (
+              <>Your pick</>
+            ) : (
+              <>
+                <strong>{nameOf(round.ownerId)}</strong>’s pick
+              </>
+            )}
+          </p>
+        )}
         <div className="track">
           {track.artworkUrl ? (
             <img className="artwork" src={track.artworkUrl} alt="" width={96} height={96} />
@@ -219,21 +379,29 @@ function Round({
 
       {playing ? (
         <section className="card">
-          <h2>Your rating</h2>
-          <div className="rating-pad" role="radiogroup" aria-label="Rating from 1 to 10">
-            {Array.from({ length: SCORE_MAX - SCORE_MIN + 1 }, (_, i) => i + SCORE_MIN).map((n) => (
-              <button
-                key={n}
-                type="button"
-                role="radio"
-                aria-checked={myScore === n}
-                className={myScore === n ? 'on' : ''}
-                onClick={() => send({ t: 'rate', index: round.index, score: n })}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
+          {round.canRate ? (
+            <>
+              <h2>Your rating</h2>
+              <div className="rating-pad" role="radiogroup" aria-label="Rating from 1 to 10">
+                {Array.from({ length: SCORE_MAX - SCORE_MIN + 1 }, (_, i) => i + SCORE_MIN).map(
+                  (n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      role="radio"
+                      aria-checked={myScore === n}
+                      className={myScore === n ? 'on' : ''}
+                      onClick={() => send({ t: 'rate', index: round.index, score: n })}
+                    >
+                      {n}
+                    </button>
+                  ),
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="center">This one’s yours. Sit back and see what everyone thinks.</p>
+          )}
           <VoteStatus lobby={lobby} game={game} round={round} nameOf={nameOf} />
         </section>
       ) : (
@@ -261,14 +429,15 @@ function VoteStatus({
   lobby: LobbyView;
   game: RateGameView;
   round: RateRoundView;
-  nameOf: (id: string) => string;
+  nameOf: NameOf;
 }) {
   const voted = new Set(round.votedIds);
   const present = new Set(lobby.players.map((p) => p.id));
+  const ownerSitsOut = game.settings.scoring === 'top-ratings';
   return (
     <ul className="vote-status" aria-label="Who has voted">
       {game.participants
-        .filter((id) => present.has(id))
+        .filter((id) => present.has(id) && !(ownerSitsOut && id === round.ownerId))
         .map((id) => (
           <li key={id} className={voted.has(id) ? 'done' : ''}>
             <span className="dot" aria-hidden />
@@ -280,6 +449,8 @@ function VoteStatus({
   );
 }
 
+const fmt = (n: number) => n.toFixed(1).replace(/\.0$/, '');
+
 function Reveal({
   game,
   round,
@@ -288,10 +459,12 @@ function Reveal({
 }: {
   game: RateGameView;
   round: RateRoundView;
-  nameOf: (id: string) => string;
+  nameOf: NameOf;
   you: string;
 }) {
+  const topRatings = game.settings.scoring === 'top-ratings';
   const entries = Object.entries(round.ratings ?? {}).sort(([, a], [, b]) => b - a);
+  const earned = round.points?.[round.ownerId];
   return (
     <section className="card">
       <div className="reveal-head">
@@ -302,6 +475,18 @@ function Reveal({
           </p>
         )}
       </div>
+      {topRatings && (
+        <p className="earned">
+          {earned == null ? (
+            <>Nobody rated {round.ownerId === you ? 'your' : `${nameOf(round.ownerId)}’s`} pick.</>
+          ) : (
+            <>
+              {round.ownerId === you ? 'You earn' : `${nameOf(round.ownerId)} earns`}{' '}
+              <strong>{fmt(earned)}</strong>
+            </>
+          )}
+        </p>
+      )}
       {entries.length === 0 ? (
         <p className="muted">Nobody rated this one.</p>
       ) : (
@@ -310,7 +495,7 @@ function Reveal({
             <li key={id} className={id === you ? 'me' : ''}>
               <span className="player-name">{nameOf(id)}</span>
               <span className="score">{score}</span>
-              <span className="points">+{round.points?.[id] ?? 0}</span>
+              {!topRatings && <span className="points">+{round.points?.[id] ?? 0}</span>}
             </li>
           ))}
         </ul>
@@ -327,20 +512,23 @@ function Standings({
   compact = false,
 }: {
   game: RateGameView;
-  nameOf: (id: string) => string;
+  nameOf: NameOf;
   you: string;
   compact?: boolean;
 }) {
-  const rows = Object.entries(game.scores).sort(([, a], [, b]) => b - a);
+  const topRatings = game.settings.scoring === 'top-ratings';
   return (
     <div className={compact ? 'standings compact' : 'standings'}>
       {compact && <p className="muted small">Standings</p>}
+      {topRatings && !compact && (
+        <p className="hint">Average rating your picks got from everyone else.</p>
+      )}
       <ol>
-        {rows.map(([id, pts], i) => (
+        {game.ranking.map((id, i) => (
           <li key={id} className={id === you ? 'me' : ''}>
             <span className="rank">{i + 1}</span>
             <span className="player-name">{nameOf(id)}</span>
-            <span className="points">{pts.toFixed(1).replace(/\.0$/, '')}</span>
+            <span className="points">{fmt(game.scores[id] ?? 0)}</span>
           </li>
         ))}
       </ol>
@@ -355,8 +543,9 @@ function Results({
 }: {
   lobby: LobbyView;
   game: RateGameView;
-  nameOf: (id: string) => string;
+  nameOf: NameOf;
 }) {
+  const turns = game.settings.playlistMode === 'turns';
   const songs = [...game.rounds].sort((a, b) => (b.mean ?? -1) - (a.mean ?? -1));
   return (
     <>
@@ -371,7 +560,12 @@ function Results({
             <li key={r.index}>
               <div className="track-text">
                 <p className="track-title">{r.track.title}</p>
-                <p className="muted small">{r.track.artists.join(', ')}</p>
+                <p className="muted small">
+                  {r.track.artists.join(', ')}
+                  {turns && (
+                    <> · {r.ownerId === lobby.you ? 'Your' : `${nameOf(r.ownerId)}’s`} pick</>
+                  )}
+                </p>
               </div>
               {r.heartIds.length > 0 && (
                 <span className="hearts" title={r.heartIds.map(nameOf).join(', ')}>
@@ -387,6 +581,10 @@ function Results({
     </>
   );
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * Hearts
+ * --------------------------------------------------------------------------------------------- */
 
 function HeartIcon({ filled }: { filled: boolean }) {
   return (

@@ -33,9 +33,11 @@ export const ClientMessage = z.discriminatedUnion('t', [
     gameType: z.enum(GAME_TYPES).optional(),
     rate: z
       .object({
+        playlistMode: z.enum(['single', 'turns']),
         pickerMode: z.enum(['host', 'player', 'random']),
         pickerId: id.nullable(),
         songCount: z.number().int(),
+        turnsPerPlayer: z.number().int(),
         clipSeconds: z.number().int(),
         scoring: z.enum(['consensus', 'top-ratings']),
         seed: z.string().max(64),
@@ -58,10 +60,11 @@ const LobbyViewSchema = z.object({
   hostId: z.string().nullable(),
   gameType: z.enum(GAME_TYPES),
   rateSettings: z.object({
-    playlistMode: z.literal('single'),
+    playlistMode: z.enum(['single', 'turns']),
     pickerMode: z.enum(['host', 'player', 'random']),
     pickerId: z.string().nullable(),
     songCount: z.number(),
+    turnsPerPlayer: z.number(),
     clipSeconds: z.number(),
     scoring: z.enum(['consensus', 'top-ratings']),
     seed: z.string(),

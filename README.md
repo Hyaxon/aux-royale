@@ -14,6 +14,8 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
 
 ## Game modes
 
+> **Playable now:** Rate the Playlist with Spotify playlists, in both playlist modes and with both scoring styles. **Still to come:** Consensus bonus awards, YouTube Music playlists, and Who Picked It?
+
 ### Rate the Playlist
 
 Songs are drawn at random from one or more playlists and played in turn. Each player rates every song from 1 to 10 and can mark favourites.
