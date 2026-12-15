@@ -212,3 +212,48 @@ describe('host claim', () => {
     expect(b.welcome.lobby.hostId).toBe(a.welcome.playerId);
   });
 });
+
+describe('Rate the Playlist over the socket', () => {
+  /** Read messages until one matches. */
+  async function until(
+    c: Awaited<ReturnType<typeof join>>,
+    pred: (m: ServerMessage) => boolean,
+  ): Promise<ServerMessage> {
+    for (;;) {
+      const m = await c.next();
+      if (pred(m)) return m;
+    }
+  }
+  const lobbyOf = (m: ServerMessage) => (m.t === 'lobby' || m.t === 'welcome' ? m.lobby : null);
+
+  it('host configures and starts; picker submits; load failures come back as a friendly error', async () => {
+    const { code, hostClaim } = await createLobbyWithClaim();
+    const host = await join(code, 'Alice', undefined, hostClaim);
+    const guest = await join(code, 'Bob');
+    await until(host, (m) => (lobbyOf(m)?.players.length ?? 0) === 2);
+
+    guest.send({ t: 'startGame' });
+    expect(await until(guest, (m) => m.t === 'error')).toMatchObject({ code: 'not_host' });
+
+    host.send({ t: 'updateSettings', rate: { songCount: 5, seed: 'secret' } });
+    const updated = await until(guest, (m) => lobbyOf(m)?.rateSettings.songCount === 5);
+    expect(lobbyOf(updated)?.rateSettings.seed).not.toBe('secret');
+
+    host.send({ t: 'startGame' });
+    const started = await until(guest, (m) => lobbyOf(m)?.game?.phase.kind === 'choosing');
+    expect(lobbyOf(started)?.game?.pickerId).toBe(host.welcome.playerId);
+
+    host.send({
+      t: 'submitPlaylist',
+      url: 'https://music.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI',
+    });
+    const failed = await until(
+      host,
+      (m) => lobbyOf(m)?.game?.phase.kind === 'choosing' && 'error' in lobbyOf(m)!.game!.phase,
+    );
+    expect(lobbyOf(failed)?.game?.phase).toMatchObject({ error: expect.stringMatching(/YouTube/) });
+
+    host.send({ t: 'endGame' });
+    await until(guest, (m) => lobbyOf(m)?.game === null);
+  });
+});

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { GAME_TYPES, PROTOCOL_VERSION } from './constants';
+import type { RateGameView } from './games/rate';
 import type { LobbyErrorCode, LobbyView } from './lobby';
 
 /** Hard cap on an incoming WebSocket frame, checked before JSON parsing. */
@@ -21,6 +22,27 @@ export const ClientMessage = z.discriminatedUnion('t', [
   z.object({ t: z.literal('transferHost'), playerId: id }),
   z.object({ t: z.literal('leave') }),
   z.object({ t: z.literal('ping'), clientTime: z.number() }),
+  z.object({
+    t: z.literal('updateSettings'),
+    gameType: z.enum(GAME_TYPES).optional(),
+    rate: z
+      .object({
+        pickerMode: z.enum(['host', 'player', 'random']),
+        pickerId: id.nullable(),
+        songCount: z.number().int(),
+        clipSeconds: z.number().int(),
+        scoring: z.enum(['consensus', 'top-ratings']),
+        seed: z.string().max(64),
+      })
+      .partial()
+      .optional(),
+  }),
+  z.object({ t: z.literal('startGame') }),
+  z.object({ t: z.literal('endGame') }),
+  z.object({ t: z.literal('submitPlaylist'), url: z.string().max(500) }),
+  z.object({ t: z.literal('rate'), index: z.number().int().min(0), score: z.number().int() }),
+  z.object({ t: z.literal('heart'), index: z.number().int().min(0), on: z.boolean() }),
+  z.object({ t: z.literal('skip') }),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
@@ -29,6 +51,17 @@ const LobbyViewSchema = z.object({
   you: z.string(),
   hostId: z.string().nullable(),
   gameType: z.enum(GAME_TYPES),
+  rateSettings: z.object({
+    playlistMode: z.literal('single'),
+    pickerMode: z.enum(['host', 'player', 'random']),
+    pickerId: z.string().nullable(),
+    songCount: z.number(),
+    clipSeconds: z.number(),
+    scoring: z.enum(['consensus', 'top-ratings']),
+    seed: z.string(),
+  }),
+  // The game view is large and produced only by our own server: check the shape loosely.
+  game: z.custom<RateGameView>((v) => typeof v === 'object').nullable(),
   players: z.array(
     z.object({ id: z.string(), name: z.string(), connected: z.boolean(), isHost: z.boolean() }),
   ),

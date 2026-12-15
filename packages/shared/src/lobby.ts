@@ -1,6 +1,22 @@
 import { GAME_TYPES, type GameType } from './constants';
+import {
+  DEFAULT_RATE_SETTINGS,
+  mergeRateSettings,
+  projectRate,
+  rateDeadline,
+  reduceRate,
+  startRateGame,
+  tickRate,
+  type RateAction,
+  type RateContext,
+  type RateGame,
+  type RateGameView,
+  type RateSettings,
+} from './games/rate';
 
 export const MAX_PLAYERS = 12;
+/** Placeholder non-hosts see instead of a custom seed. */
+export const HIDDEN_SEED = '••••••';
 export const NAME_MAX_LENGTH = 20;
 /** How long a disconnected host keeps the crown before it passes on. */
 export const HOST_GRACE_MS = 30_000;
@@ -25,6 +41,9 @@ export interface LobbyState {
   /** Join order is significant: it decides host succession. */
   players: Player[];
   gameType: GameType;
+  rateSettings: RateSettings;
+  /** The game in progress (or finished, showing results); null in the lobby. */
+  game: RateGame | null;
 }
 
 export type LobbyAction =
@@ -37,11 +56,28 @@ export type LobbyAction =
   | { type: 'transferHost'; by: string; target: string }
   /** Server-only: the lobby's creator proved it with their host claim. */
   | { type: 'claimHost'; playerId: string }
-  /** Time passed: apply host hand-off and seat expiry deadlines. */
+  | {
+      type: 'updateSettings';
+      by: string;
+      gameType?: GameType;
+      rate?: Partial<RateSettings>;
+    }
+  /** `generatedSeed` comes from the server's CSPRNG; used if the host didn't set a seed. */
+  | { type: 'startGame'; by: string; generatedSeed: string }
+  /** Host: abandon the game or leave the results screen. */
+  | { type: 'endGame'; by: string }
+  | RateAction
+  /** Time passed: apply host hand-off, seat expiry and game deadlines. */
   | { type: 'tick' };
 
 export type LobbyErrorCode =
-  'lobby_full' | 'invalid_name' | 'name_taken' | 'not_host' | 'no_such_player' | 'invalid_target';
+  | 'lobby_full'
+  | 'invalid_name'
+  | 'name_taken'
+  | 'not_host'
+  | 'no_such_player'
+  | 'invalid_target'
+  | 'game_error';
 
 export interface LobbyError {
   code: LobbyErrorCode;
@@ -61,11 +97,21 @@ export interface LobbyView {
   you: string;
   hostId: string | null;
   gameType: GameType;
+  rateSettings: RateSettings;
+  game: RateGameView | null;
   players: { id: string; name: string; connected: boolean; isHost: boolean }[];
 }
 
 export function createLobby(code: string, ctx: ReducerContext): LobbyState {
-  return { code, createdAt: ctx.now, hostId: null, players: [], gameType: GAME_TYPES[0] };
+  return {
+    code,
+    createdAt: ctx.now,
+    hostId: null,
+    players: [],
+    gameType: GAME_TYPES[0],
+    rateSettings: DEFAULT_RATE_SETTINGS,
+    game: null,
+  };
 }
 
 /** Trim and collapse whitespace. Returns null if the name is unusable. */
@@ -183,8 +229,58 @@ export function reduceLobby(
       return ok({ ...state, hostId: action.playerId });
     }
 
-    case 'tick':
-      return ok(applyDeadlines(state, ctx.now));
+    case 'updateSettings': {
+      if (state.hostId !== action.by) return fail('not_host', 'Only the host can change settings.');
+      if (state.game && state.game.phase.kind !== 'results') {
+        return fail('game_error', 'Settings are locked while a game is running.');
+      }
+      return ok({
+        ...state,
+        gameType: action.gameType ?? state.gameType,
+        rateSettings: action.rate
+          ? mergeRateSettings(state.rateSettings, action.rate)
+          : state.rateSettings,
+      });
+    }
+
+    case 'startGame': {
+      if (state.hostId !== action.by) return fail('not_host', 'Only the host can start the game.');
+      if (state.game && state.game.phase.kind !== 'results') {
+        return fail('game_error', 'A game is already running.');
+      }
+      if (state.gameType !== 'rate-playlist') {
+        return fail('game_error', 'Who Picked It? is coming soon.');
+      }
+      const started = startRateGame(state.rateSettings, {
+        hostId: action.by,
+        presentIds: state.players.map((p) => p.id),
+        generatedSeed: action.generatedSeed,
+      });
+      if (!started.ok) return fail('game_error', started.message);
+      return ok({ ...state, game: started.game });
+    }
+
+    case 'endGame': {
+      if (state.hostId !== action.by) return fail('not_host', 'Only the host can end the game.');
+      return ok({ ...state, game: null });
+    }
+
+    case 'submitPlaylist':
+    case 'playlistLoaded':
+    case 'playlistFailed':
+    case 'rate':
+    case 'heart':
+    case 'skip': {
+      if (!state.game) return fail('game_error', 'No game is running.');
+      const result = reduceRate(state.game, action, rateContext(state, ctx.now));
+      if (!result.ok) return fail('game_error', result.message);
+      return ok({ ...state, game: result.game });
+    }
+
+    case 'tick': {
+      const s = applyDeadlines(state, ctx.now);
+      return ok(s.game ? { ...s, game: tickRate(s.game, rateContext(s, ctx.now)) } : s);
+    }
   }
 }
 
@@ -211,8 +307,22 @@ function applyDeadlines(state: LobbyState, now: number): LobbyState {
  * The next time a `tick` would change something, or null if nothing is pending.
  * The server schedules an alarm for this moment.
  */
+function rateContext(state: LobbyState, now: number): RateContext {
+  return {
+    now,
+    hostId: state.hostId,
+    presentIds: state.players.map((p) => p.id),
+    connectedIds: state.players.filter((p) => p.connected).map((p) => p.id),
+  };
+}
+
 export function nextDeadline(state: LobbyState): number | null {
   const times: number[] = [];
+  if (state.game) {
+    const connected = state.players.filter((p) => p.connected).map((p) => p.id);
+    const t = rateDeadline(state.game, connected);
+    if (t !== null) times.push(t);
+  }
   for (const p of state.players) {
     if (p.connected || p.disconnectedAt === undefined) continue;
     times.push(p.disconnectedAt + SEAT_TIMEOUT_MS);
@@ -229,6 +339,12 @@ export function projectLobby(state: LobbyState, viewerId: string): LobbyView {
     you: viewerId,
     hostId: state.hostId,
     gameType: state.gameType,
+    // Only the host sees a custom seed before the game: anyone else could precompute the draw.
+    rateSettings:
+      viewerId === state.hostId || !state.rateSettings.seed
+        ? state.rateSettings
+        : { ...state.rateSettings, seed: HIDDEN_SEED },
+    game: state.game ? projectRate(state.game, viewerId) : null,
     players: state.players.map((p) => ({
       id: p.id,
       name: p.name,
