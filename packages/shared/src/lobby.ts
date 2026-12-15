@@ -32,10 +32,10 @@ export const MAX_PLAYERS = 12;
 /** Placeholder non-hosts see instead of a custom seed. */
 export const HIDDEN_SEED = '••••••';
 export const NAME_MAX_LENGTH = 20;
-/** How long a disconnected host keeps the crown before it passes on. */
-export const HOST_GRACE_MS = 30_000;
 /** How long a disconnected player's seat is held before they are removed. */
-export const SEAT_TIMEOUT_MS = 10 * 60_000;
+export const SEAT_TIMEOUT_MS = 10_000;
+/** How long a disconnected host keeps the crown before it passes on (same as the seat today). */
+export const HOST_GRACE_MS = SEAT_TIMEOUT_MS;
 /** A lobby nobody is connected to is deleted after this long without activity. */
 export const LOBBY_IDLE_MS = 15 * 60_000;
 

@@ -163,12 +163,16 @@ describe('tick: host grace and seat expiry', () => {
     expect(at(s, 50_000 + HOST_GRACE_MS).hostId).toBe('b');
   });
 
-  it('does not hand over if nobody else is online', () => {
+  it('removes away players after 10 seconds, the host included', () => {
+    expect(SEAT_TIMEOUT_MS).toBe(10_000);
     let s = disconnectAt(threePlayers(), 'b', 50_000);
     s = disconnectAt(s, 'c', 50_000);
     s = disconnectAt(s, 'a', 50_000);
-    expect(at(s, 50_000 + HOST_GRACE_MS).hostId).toBe('a');
     expect(nextDeadline(s)).toBe(50_000 + SEAT_TIMEOUT_MS);
+    expect(at(s, 50_000 + SEAT_TIMEOUT_MS - 1).hostId).toBe('a');
+    const gone = at(s, 50_000 + SEAT_TIMEOUT_MS);
+    expect(gone.players).toEqual([]);
+    expect(gone.hostId).toBeNull();
   });
 
   it('removes players whose seat timed out', () => {
