@@ -35,4 +35,14 @@ test('albums and YouTube playlists load, and a playlist that is too short is tur
   for (const p of [sam, riley]) {
     await expect(p.page.getByText('Song 1 of 3', { exact: true })).toBeVisible();
   }
+
+  // It was remembered, with its author: next game it's one tap, no link needed.
+  await sam.page.getByRole('button', { name: 'End game' }).click();
+  await sam.page.getByRole('button', { name: 'Start game' }).click();
+  const recent = sam.page.getByRole('list', { name: 'Recent playlists' });
+  await expect(recent.getByText('by Aux Royale tests · YouTube Music')).toBeVisible();
+  await recent.getByRole('button', { name: /Fixture Tube Mix/ }).click();
+  await expect(sam.page.getByText('Song 1 of 3', { exact: true })).toBeVisible();
+  // Only the player who brought it remembers it.
+  expect(await riley.page.evaluate(() => localStorage.getItem('aux:playlists'))).toBeNull();
 });

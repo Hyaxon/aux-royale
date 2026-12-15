@@ -6,6 +6,8 @@ import {
   removePlaylist,
   renamePlaylist,
   savePlaylist,
+  playlistByline,
+  toSavable,
   useSavedPlaylists,
   type SavedPlaylist,
 } from '../profile';
@@ -18,8 +20,8 @@ export function MyPlaylists({ onImported }: { onImported?: () => void }) {
       <div>
         <h2 id="my-playlists">Your playlists</h2>
         <p className="muted small">
-          Saved on this device only. No account needed. They show up first when it’s your turn to
-          bring the music.
+          Every playlist you play is remembered here, on this device only. No account needed. Pick
+          one again when it’s your turn to bring the music.
         </p>
       </div>
       {saved.length > 0 && (
@@ -65,9 +67,7 @@ function SavedRow({ playlist }: { playlist: SavedPlaylist }) {
         <>
           <div className="track-text grow">
             <p className="track-title">{playlist.name}</p>
-            <p className="muted small">
-              {playlist.source === 'spotify' ? 'Spotify' : 'YouTube Music'}
-            </p>
+            <p className="muted small">{playlistByline(playlist)}</p>
           </div>
           <button
             className="btn ghost tiny"
@@ -120,14 +120,7 @@ function AddPlaylist() {
         error?: { message?: string };
       };
       if (!body.playlist) throw new Error(body.error?.message ?? 'Couldn’t load that playlist.');
-      const { source, id, kind, name, artworkUrl } = body.playlist;
-      savePlaylist({
-        source,
-        id,
-        ...(kind === 'album' && { kind: 'album' as const }),
-        name,
-        ...(artworkUrl && { artworkUrl }),
-      });
+      savePlaylist(toSavable(body.playlist));
       setUrl('');
     } catch (err) {
       setError((err as Error).message || 'Couldn’t load that playlist.');

@@ -21,7 +21,13 @@ import { PlayerAvatar } from './PlayerAvatar';
 import { Scoreboard } from './Scoreboard';
 import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
 import { SavedArt } from '../pages/MyPlaylists';
-import { isSaved, playlistUrl, savePlaylist, useSavedPlaylists } from '../profile';
+import {
+  playlistByline,
+  playlistUrl,
+  savePlaylist,
+  toSavable,
+  useSavedPlaylists,
+} from '../profile';
 import { SongPlayer } from '../player/SongPlayer';
 
 interface Props {
@@ -42,6 +48,7 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
     phase.kind === 'playing' || phase.kind === 'reveal'
       ? game.rounds.find((r) => r.index === phase.index)
       : undefined;
+  useRememberMyPlaylist(game.entries[lobby.you]);
 
   return (
     <div className={phase.kind === 'results' ? 'game' : 'game with-side'}>
@@ -103,6 +110,22 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
 }
 
 /** Scoreboard rows: standings order, plus what everyone's doing in this phase. */
+/**
+ * Remember every playlist of yours that loads, so next time it's one tap away. This lives above
+ * the picker because a single-playlist game starts the moment the playlist loads. Views arrive
+ * with every server message, so save once per playlist, not once per render.
+ */
+function useRememberMyPlaylist(entry: PlaylistEntryView | undefined) {
+  const ready = entry?.status === 'ready' ? entry.playlist : null;
+  const savedKey = useRef<string | null>(null);
+  useEffect(() => {
+    const key = ready && `${ready.source}:${ready.id}`;
+    if (!ready || key === savedKey.current) return;
+    savedKey.current = key;
+    savePlaylist(toSavable(ready));
+  }, [ready]);
+}
+
 function rateScoreRows(
   lobby: LobbyView,
   game: RateGameView,
@@ -195,31 +218,17 @@ function PlaylistForm({
   const [url, setUrl] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const saved = useSavedPlaylists();
+  const ready = entry?.status === 'ready' ? entry.playlist : null;
 
-  if (entry?.status === 'ready' && !editing) {
-    const p = entry.playlist;
-    const alreadySaved = isSaved(saved, p);
+  if (ready && !editing) {
     return (
       <section className="card">
         <h2>{title}</h2>
-        <PlaylistChip playlist={p} />
+        <PlaylistChip playlist={ready} />
+        <p className="muted small">Saved to your recent playlists on this device.</p>
         <div className="row">
-          <button
-            className="btn"
-            disabled={alreadySaved}
-            onClick={() =>
-              savePlaylist({
-                source: p.source,
-                id: p.id,
-                ...(p.kind === 'album' && { kind: 'album' as const }),
-                name: p.name,
-                ...(p.artworkUrl && { artworkUrl: p.artworkUrl }),
-              })
-            }
-          >
-            {alreadySaved ? 'Saved to your playlists' : 'Save to your playlists'}
-          </button>
           <button className="btn ghost" onClick={() => setEditing(true)}>
             Use a different playlist
           </button>
@@ -248,8 +257,13 @@ function PlaylistForm({
       <h2>{title}</h2>
       <p className="muted">{blurb}</p>
       {saved.length > 0 && (
-        <ul className="saved-list" aria-label="Your saved playlists">
-          {saved.map((p) => (
+        <h3 className="setting-label" id="recent-playlists">
+          Recent playlists
+        </h3>
+      )}
+      {saved.length > 0 && (
+        <ul className="saved-list" aria-labelledby="recent-playlists">
+          {(showAll ? saved : saved.slice(0, RECENT_SHOWN)).map((p) => (
             <li key={`${p.source}:${p.id}`}>
               <button
                 type="button"
@@ -258,12 +272,20 @@ function PlaylistForm({
                 onClick={() => choose(playlistUrl(p))}
               >
                 <SavedArt playlist={p} />
-                <span className="track-title grow">{p.name}</span>
+                <span className="track-text grow">
+                  <span className="track-title">{p.name}</span>
+                  <span className="muted small">{playlistByline(p)}</span>
+                </span>
                 <span className="muted small">Use</span>
               </button>
             </li>
           ))}
         </ul>
+      )}
+      {saved.length > RECENT_SHOWN && (
+        <button type="button" className="btn ghost tiny" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? 'Show fewer' : `Show all ${saved.length}`}
+        </button>
       )}
       <input
         autoFocus={saved.length === 0}
@@ -340,7 +362,7 @@ function ChoosingSingle({
       entry={entry}
       send={send}
       title="Your playlist"
-      blurb="Paste a link to a public Spotify playlist or an album. Songs get drawn from it at random."
+      blurb="Pick a recent one or paste a public Spotify playlist, album or YouTube Music playlist. Songs get drawn from it at random."
     />
   );
 }
@@ -370,7 +392,7 @@ function ChoosingTurns({
           entry={game.entries[lobby.you]}
           send={send}
           title="Your playlist"
-          blurb={`Paste a public Spotify playlist or an album. ${turns} song${turns === 1 ? '' : 's'} from it will come up on your turn${turns === 1 ? '' : 's'}.`}
+          blurb={`Pick a recent one or paste a public Spotify playlist, album or YouTube Music playlist. ${turns} song${turns === 1 ? '' : 's'} from it will come up on your turn${turns === 1 ? '' : 's'}.`}
         />
       )}
       <section className="card">
@@ -887,3 +909,6 @@ function announceRate(game: RateGameView, current: RateRoundView | undefined, na
 function loadingLabel(e: Extract<PlaylistEntryView, { status: 'loading' }>): string {
   return e.need ? `Matching songs… ${e.matched ?? 0}/${e.need}` : 'Loading…';
 }
+
+/** Recent playlists shown on the link screen before "Show all". */
+const RECENT_SHOWN = 5;

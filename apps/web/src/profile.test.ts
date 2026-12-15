@@ -5,11 +5,13 @@ import {
   isSaved,
   loadName,
   MAX_SAVED_PLAYLISTS,
+  playlistByline,
   playlistUrl,
   removePlaylist,
   renamePlaylist,
   savePlaylist,
   saveName,
+  toSavable,
 } from './profile';
 
 const ROAD = { source: 'spotify' as const, id: '1Fh8wz098qGKlPmFZurvTw', name: 'Road Trip' };
@@ -42,6 +44,33 @@ describe('saved playlists', () => {
     expect(isSaved(saved() as never, CHILL)).toBe(true);
     removePlaylist(CHILL);
     expect(saved()).toHaveLength(1);
+  });
+
+  it('remembers the author, refreshing it (and the cover) on replay but keeping a custom name', () => {
+    savePlaylist(
+      toSavable({ ...ROAD, kind: 'playlist', owner: 'Alice', artworkUrl: 'https://i/1' }),
+    );
+    renamePlaylist(ROAD, 'Summer drives');
+    savePlaylist(toSavable({ ...ROAD, owner: 'Alice B', artworkUrl: 'https://i/2' }));
+    expect(saved()).toEqual([
+      { ...ROAD, name: 'Summer drives', owner: 'Alice B', artworkUrl: 'https://i/2' },
+    ]);
+    // A replay that doesn't know the author keeps the one we have.
+    savePlaylist(toSavable(ROAD));
+    expect(saved()[0]).toMatchObject({ owner: 'Alice B' });
+    expect(playlistByline(saved()[0] as typeof ROAD & { owner: string })).toBe(
+      'by Alice B · Spotify',
+    );
+    expect(playlistByline(YT)).toBe('YouTube Music');
+  });
+
+  it('carries the author through a profile code', () => {
+    savePlaylist({ ...CHILL, owner: 'Bob' });
+    savePlaylist(YT);
+    const code = exportProfile();
+    store.clear();
+    importProfile(code);
+    expect(saved()).toEqual([{ ...YT }, { ...CHILL, owner: 'Bob' }]);
   });
 
   it('ignores junk in storage and bad entries', () => {

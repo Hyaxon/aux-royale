@@ -977,6 +977,15 @@ select {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
+h3.setting-label {
+  margin: 0;
+}
+.saved-pick .track-text > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .saved-pick:disabled {
   opacity: 0.5;
   cursor: default;
