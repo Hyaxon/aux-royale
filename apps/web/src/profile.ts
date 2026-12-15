@@ -58,8 +58,10 @@ export function loadAvatar(): Avatar {
   } catch {
     // fall through to a fresh one
   }
+  // Store it quietly: this runs while the lobby renders, and announcing a profile change here
+  // would make other components (the saved playlists list) update mid-render.
   const fresh = randomAvatar(Math.random);
-  saveAvatar(fresh);
+  localStorage.setItem(AVATAR_KEY, JSON.stringify(fresh));
   return fresh;
 }
 export function saveAvatar(avatar: Avatar) {
