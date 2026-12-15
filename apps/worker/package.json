@@ -6,10 +6,10 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "cf-typegen": "wrangler types",
+    "cf-typegen": "wrangler types --env-file .dev.vars.example",
     "pretest": "node -e \"require('fs').mkdirSync('../web/dist',{recursive:true})\"",
     "test": "vitest run",
-    "typecheck": "wrangler types --check && tsc -p tsconfig.json"
+    "typecheck": "wrangler types --env-file .dev.vars.example --check && tsc -p tsconfig.json"
   },
   "dependencies": {
     "@aux-royale/shared": "*"
