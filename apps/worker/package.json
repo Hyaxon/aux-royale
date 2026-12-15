@@ -4,9 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "cf-typegen": "wrangler types",
+    "pretest": "node -e \"require('fs').mkdirSync('../web/dist',{recursive:true})\"",
+    "test": "vitest run",
+    "typecheck": "wrangler types --check && tsc -p tsconfig.json"
   },
   "dependencies": {
     "@song-showdowns/shared": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.1",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.172.1"
   }
 }
