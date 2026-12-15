@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  AWARD_BY_ID,
   parseMusicLink,
   SCORE_MAX,
   SCORE_MIN,
+  type Award,
+  type AwardId,
   type ClientMessage,
   type LobbyView,
   type PlaylistEntryView,
@@ -508,6 +511,10 @@ function Reveal({
           ))}
         </ul>
       )}
+      {round.awards && round.awards.length > 0 && (
+        <AwardChips awards={round.awards} nameOf={nameOf} />
+      )}
+      {game.streaks && <Streaks streaks={game.streaks} nameOf={nameOf} />}
       <Standings game={game} nameOf={nameOf} you={you} compact />
     </section>
   );
@@ -561,6 +568,7 @@ function Results({
         <h2>Final standings</h2>
         <Standings game={game} nameOf={nameOf} you={lobby.you} />
       </section>
+      {game.streaks && <AwardsSummary game={game} nameOf={nameOf} />}
       <section className="card">
         <h2>The songs</h2>
         <ol className="song-results">
@@ -654,5 +662,90 @@ function HeartBurst({ count }: { count: number }) {
         </span>
       ))}
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Consensus bonus awards
+ * --------------------------------------------------------------------------------------------- */
+
+const joinNames = (ids: string[], nameOf: NameOf) => {
+  const names = ids.map(nameOf);
+  return names.length <= 2
+    ? names.join(' & ')
+    : `${names.slice(0, -1).join(', ')} & ${names.at(-1)}`;
+};
+
+function AwardChips({ awards, nameOf }: { awards: Award[]; nameOf: NameOf }) {
+  return (
+    <ul className="award-chips" aria-label="Awards on this song">
+      {awards.map((a, i) => (
+        <li key={`${a.id}-${i}`} className="award-chip" title={AWARD_BY_ID[a.id].description}>
+          <span className="award-name">{AWARD_BY_ID[a.id].name}</span>
+          <span>{joinNames(a.playerIds, nameOf)}</span>
+          <span className="points">+{a.bonus}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Streaks still running, so people can see one building. */
+function Streaks({
+  streaks,
+  nameOf,
+}: {
+  streaks: NonNullable<RateGameView['streaks']>;
+  nameOf: NameOf;
+}) {
+  const pulse = Object.entries(streaks.pulse);
+  if (pulse.length === 0 && streaks.sync.length === 0) return null;
+  return (
+    <p className="streaks muted small">
+      {pulse.map(([id, n]) => (
+        <span key={id}>
+          {AWARD_BY_ID['on-the-pulse'].name}: {nameOf(id)} ×{n}
+        </span>
+      ))}
+      {streaks.sync.map((s) => (
+        <span key={s.ids.join()}>
+          {AWARD_BY_ID['in-sync'].name}: {joinNames(s.ids, nameOf)} ×{s.count}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** Results: every award handed out, with how many times each player won it. */
+function AwardsSummary({ game, nameOf }: { game: RateGameView; nameOf: NameOf }) {
+  const tally = new Map<AwardId, Map<string, number>>();
+  for (const round of game.rounds) {
+    for (const a of round.awards ?? []) {
+      const byPlayer = tally.get(a.id) ?? new Map<string, number>();
+      for (const id of a.playerIds) byPlayer.set(id, (byPlayer.get(id) ?? 0) + 1);
+      tally.set(a.id, byPlayer);
+    }
+  }
+  if (tally.size === 0) return null;
+  return (
+    <section className="card">
+      <h2>Awards</h2>
+      <ul className="awards-summary">
+        {[...tally].map(([id, byPlayer]) => (
+          <li key={id}>
+            <p className="award-name" title={AWARD_BY_ID[id].description}>
+              {AWARD_BY_ID[id].name} <span className="muted small">+{AWARD_BY_ID[id].bonus}</span>
+            </p>
+            <p className="muted small">{AWARD_BY_ID[id].description}</p>
+            <p>
+              {[...byPlayer]
+                .sort(([, a], [, b]) => b - a)
+                .map(([pid, n]) => `${nameOf(pid)}${n > 1 ? ` ×${n}` : ''}`)
+                .join(', ')}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -41,6 +41,7 @@ export const ClientMessage = z.discriminatedUnion('t', [
         turnsPerPlayer: z.number().int(),
         clipSeconds: z.number().int(),
         scoring: z.enum(['consensus', 'top-ratings']),
+        awards: z.boolean(),
         seed: z.string().max(64),
       })
       .partial()
@@ -82,6 +83,7 @@ const LobbyViewSchema = z.object({
     turnsPerPlayer: z.number(),
     clipSeconds: z.number(),
     scoring: z.enum(['consensus', 'top-ratings']),
+    awards: z.boolean(),
     seed: z.string(),
   }),
   whoSettings: z.object({

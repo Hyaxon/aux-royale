@@ -2,6 +2,7 @@ import { parseMusicLink } from '../music/links';
 import type { MusicSource } from '../music/links';
 import type { Playlist, Track } from '../music/types';
 import { createRng, normalizeSeed } from '../rng';
+import { awardBonuses, computeAwards, type Award, type AwardsSummary } from './awards';
 
 /* ------------------------------------------------------------------------------------------------
  * Settings
@@ -46,6 +47,8 @@ export interface RateSettings {
   clipSeconds: number;
   /** Top Ratings only works in turns mode, where every song has an owner. */
   scoring: RateScoring;
+  /** Consensus bonus awards (Hot Take, Bullseye, …). */
+  awards: boolean;
   /** Empty: the server picks a random seed when the game starts. */
   seed: string;
 }
@@ -58,6 +61,7 @@ export const DEFAULT_RATE_SETTINGS: RateSettings = {
   turnsPerPlayer: 3,
   clipSeconds: 30,
   scoring: 'consensus',
+  awards: true,
   seed: '',
 };
 
@@ -96,6 +100,7 @@ export function mergeRateSettings(prev: RateSettings, patch: Partial<RateSetting
     next.scoring = patch.scoring;
   }
   if (next.playlistMode === 'single') next.scoring = 'consensus';
+  if (typeof patch.awards === 'boolean') next.awards = patch.awards;
   if (patch.seed !== undefined)
     next.seed = patch.seed.trim() ? (normalizeSeed(patch.seed) ?? prev.seed) : '';
   return next;
@@ -566,13 +571,31 @@ export interface Standings {
   ranking: string[];
 }
 
-/** Totals over the first `upTo` rounds (defaults to all), for every participant. */
+/** Whether this game hands out Consensus bonus awards. */
+const awardsOn = (game: RateGame) =>
+  game.settings.scoring === 'consensus' && game.settings.awards !== false;
+
+/** Awards over the first `upTo` rounds, or null when the game doesn't use them. */
+export function rateAwards(game: RateGame, upTo = game.rounds.length): AwardsSummary | null {
+  return awardsOn(game) ? computeAwards(game.rounds.slice(0, upTo)) : null;
+}
+
+/**
+ * Totals over the first `upTo` rounds (defaults to all), for every participant, including
+ * award bonuses when they're on.
+ */
 export function consensusTotals(game: RateGame, upTo = game.rounds.length): Record<string, number> {
   const totals = Object.fromEntries(game.participants.map((id) => [id, 0]));
   for (const round of game.rounds.slice(0, upTo)) {
     if (round.skipped) continue;
     for (const [id, pts] of Object.entries(consensusPoints(round))) {
       totals[id] = round1((totals[id] ?? 0) + pts);
+    }
+  }
+  const awards = rateAwards(game, upTo);
+  if (awards) {
+    for (const [id, bonus] of Object.entries(awardBonuses(awards.perRound))) {
+      totals[id] = round1((totals[id] ?? 0) + bonus);
     }
   }
   return totals;
@@ -638,6 +661,8 @@ export interface RateRoundView {
   ratings: Record<string, number> | null;
   mean: number | null;
   points: Record<string, number> | null;
+  /** Consensus bonus awards earned on this song, once revealed (null when awards are off). */
+  awards: Award[] | null;
 }
 
 export type PlaylistEntryView =
@@ -666,6 +691,8 @@ export interface RateGameView {
   /** Running standings over revealed rounds. */
   scores: Record<string, number>;
   ranking: string[];
+  /** Streaks of 2+ still running over revealed songs (null when awards are off). */
+  streaks: AwardsSummary['streaks'] | null;
 }
 
 function revealedCount(game: RateGame): number {
@@ -695,6 +722,7 @@ export function projectRate(game: RateGame, viewerId: string): RateGameView {
   delete (settings as Partial<RateSettings>).seed;
   const { scores, ranking } = standings(game, revealed);
   const single = game.pickerId ? game.entries[game.pickerId] : undefined;
+  const awards = rateAwards(game, revealed);
 
   let number = 0;
   const rounds: RateRoundView[] = [];
@@ -719,6 +747,7 @@ export function projectRate(game: RateGame, viewerId: string): RateGameView {
         : null,
       mean: isRevealed ? roundMean(round) : null,
       points: isRevealed ? roundPoints(game, round) : null,
+      awards: isRevealed && awards ? (awards.perRound[index] ?? []) : null,
     });
   });
 
@@ -736,5 +765,6 @@ export function projectRate(game: RateGame, viewerId: string): RateGameView {
     rounds,
     scores,
     ranking,
+    streaks: awards?.streaks ?? null,
   };
 }
