@@ -25,3 +25,17 @@ describe('migrate', () => {
     expect(migrate(old).game).toBeNull();
   });
 });
+
+describe('migrate: player colours', () => {
+  it('gives players stored before colours existed one each, in seat order', () => {
+    const old = {
+      ...createLobby('ABCD', { now: 1 }),
+      players: [
+        { id: 'a', name: 'Alice', sessionToken: 't', connected: true, joinedAt: 1 },
+        { id: 'b', name: 'Bob', sessionToken: 't', connected: true, joinedAt: 2, color: 'teal' },
+        { id: 'c', name: 'Carol', sessionToken: 't', connected: true, joinedAt: 3 },
+      ],
+    } as unknown as LobbyState;
+    expect(migrate(old).players.map((p) => p.color)).toEqual(['green', 'teal', 'blue']);
+  });
+});

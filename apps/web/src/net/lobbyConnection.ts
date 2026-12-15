@@ -1,4 +1,5 @@
 import {
+  isPlayerColor,
   parseServerMessage,
   PROTOCOL_VERSION,
   type ClientMessage,
@@ -140,12 +141,14 @@ export class LobbyConnection {
     socket.onopen = () => {
       const session = this.loadSession();
       const hostClaim = this.opts.storage.getItem(hostClaimKey(this.opts.code));
+      const color = this.opts.storage.getItem('aux:color');
       this.send({
         t: 'hello',
         protocol: PROTOCOL_VERSION,
         name: this.opts.name,
         ...(session && { session: { playerId: session.playerId, token: session.token } }),
         ...(hostClaim && { hostClaim }),
+        ...(isPlayerColor(color) && { color }),
       });
     };
 

@@ -1,6 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   createLobby,
+  freeColor,
+  isPlayerColor,
   isLobbyIdle,
   nextDeadline,
   parseClientMessage,
@@ -208,7 +210,13 @@ export class Lobby extends DurableObject<Env> {
     } else {
       playerId = crypto.randomUUID();
       sessionToken = crypto.randomUUID();
-      action = { type: 'join', playerId, sessionToken, name: msg.name };
+      action = {
+        type: 'join',
+        playerId,
+        sessionToken,
+        name: msg.name,
+        ...(msg.color && { color: msg.color }),
+      };
     }
 
     let result = reduceLobby(state, action, { now: Date.now() });
@@ -368,6 +376,8 @@ function toAction(
       return { type: 'skip', by };
     case 'rename':
       return { type: 'rename', playerId, name: msg.name };
+    case 'setColor':
+      return { type: 'setColor', playerId, color: msg.color };
     case 'kick':
       return { type: 'kick', by: playerId, target: msg.playerId };
     case 'transferHost':
@@ -389,6 +399,11 @@ export function migrate(stored: LobbyState): LobbyState {
   return {
     ...base,
     ...stored,
+    // Lobbies stored before colours existed: hand them out in seat order.
+    players: (stored.players ?? []).reduce<LobbyState['players']>(
+      (acc, p) => [...acc, { ...p, color: isPlayerColor(p.color) ? p.color : freeColor(acc) }],
+      [],
+    ),
     rateSettings: { ...base.rateSettings, ...stored.rateSettings },
     whoSettings: { ...base.whoSettings, ...stored.whoSettings },
     game,

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   createLobby,
+  freeColor,
+  PLAYER_COLORS,
   HIDDEN_SEED,
   HOST_GRACE_MS,
   isLobbyIdle,
@@ -284,5 +286,23 @@ describe('idle lobbies', () => {
     if (!gone.ok) throw new Error();
     expect(isLobbyIdle(gone.state, 20 + LOBBY_IDLE_MS)).toBe(true);
     expect(nextDeadline(gone.state)).toBe(20 + SEAT_TIMEOUT_MS); // seat expiry comes first
+  });
+});
+
+describe('player colours', () => {
+  it('hands out unused colours in order, honours a preference, and allows sharing', () => {
+    let s = createLobby('ABCD', ctx());
+    s = apply(s, { type: 'join', playerId: 'a', sessionToken: 'ta', name: 'Alice' });
+    s = apply(s, { type: 'join', playerId: 'b', sessionToken: 'tb', name: 'Bob', color: 'green' });
+    s = apply(s, { type: 'join', playerId: 'c', sessionToken: 'tc', name: 'Carol' });
+    expect(s.players.map((p) => p.color)).toEqual(['green', 'green', 'blue']);
+    s = apply(s, { type: 'setColor', playerId: 'a', color: 'pink' });
+    expect(projectLobby(s, 'b').players.map((p) => p.color)).toEqual(['pink', 'green', 'blue']);
+  });
+
+  it('reuses colours once all are taken', () => {
+    const players = PLAYER_COLORS.map((color) => ({ color }));
+    expect(freeColor(players)).toBe(PLAYER_COLORS[0]);
+    expect(freeColor(players.slice(1))).toBe(PLAYER_COLORS[0]);
   });
 });
