@@ -267,7 +267,123 @@ export const EYES: FacePart[] = [
     ),
   },
   { name: 'Cyclops', draw: () => <Eye x={0} y={EY - 1} w={6} h={7.4} /> },
+  // Added later: keep new eyes at the end so saved avatars keep theirs.
+  {
+    name: 'Plain',
+    draw: () => (
+      <>
+        <circle cx={-EX} cy={EY} r={2.7} fill={INK} />
+        <circle cx={EX} cy={EY} r={2.7} fill={INK} />
+      </>
+    ),
+  },
+  {
+    name: 'X X',
+    draw: () => (
+      <>
+        {[-EX, EX].map((x) => (
+          <path
+            key={x}
+            d={`M${x - 3} ${EY - 3} L${x + 3} ${EY + 3} M${x + 3} ${EY - 3} L${x - 3} ${EY + 3}`}
+            {...line}
+          />
+        ))}
+      </>
+    ),
+  },
+  {
+    name: 'Dashes',
+    draw: () => (
+      <>
+        <path d={`M${-EX - 3.5} ${EY} H${-EX + 3.5}`} {...line} />
+        <path d={`M${EX - 3.5} ${EY} H${EX + 3.5}`} {...line} />
+      </>
+    ),
+  },
+  {
+    name: 'Squint',
+    draw: () => (
+      <>
+        <path
+          d={`M${-EX - 3} ${EY - 3.5} L${-EX + 3} ${EY} L${-EX - 3} ${EY + 3.5}`}
+          {...line}
+          strokeLinejoin="round"
+        />
+        <path
+          d={`M${EX + 3} ${EY - 3.5} L${EX - 3} ${EY} L${EX + 3} ${EY + 3.5}`}
+          {...line}
+          strokeLinejoin="round"
+        />
+      </>
+    ),
+  },
+  {
+    name: 'Rings',
+    draw: () => (
+      <>
+        <circle cx={-EX} cy={EY} r={3.6} {...line} strokeWidth={2.3} />
+        <circle cx={EX} cy={EY} r={3.6} {...line} strokeWidth={2.3} />
+      </>
+    ),
+  },
+  {
+    name: 'Hearts',
+    draw: () => (
+      <>
+        {[-EX, EX].map((x) => (
+          <path
+            key={x}
+            d={`M${x} ${EY + 3.6} C${x - 6.5} ${EY - 0.6} ${x - 3.6} ${EY - 5.6} ${x} ${EY - 2.4} C${x + 3.6} ${EY - 5.6} ${x + 6.5} ${EY - 0.6} ${x} ${EY + 3.6} Z`}
+            fill="#e5486b"
+            stroke="#e5486b"
+            strokeWidth={0.8}
+            strokeLinejoin="round"
+          />
+        ))}
+      </>
+    ),
+  },
+  {
+    name: 'Stars',
+    draw: () => (
+      <>
+        {[-EX, EX].map((x) => (
+          <path
+            key={x}
+            d={starPath(x, EY, 4.4, 1.9)}
+            fill={INK}
+            stroke={INK}
+            strokeWidth={1.1}
+            strokeLinejoin="round"
+          />
+        ))}
+      </>
+    ),
+  },
+  {
+    name: 'Side-eye',
+    draw: () => (
+      <>
+        {[-EX, EX].map((x) => (
+          <g key={x}>
+            <circle cx={x + 1.6} cy={EY + 0.6} r={2.4} fill={INK} />
+            <path d={`M${x - 4} ${EY - 1.6} H${x + 4}`} {...line} strokeWidth={2.2} />
+          </g>
+        ))}
+      </>
+    ),
+  },
 ];
+
+/** A five-pointed star centered on (cx, cy). */
+function starPath(cx: number, cy: number, outer: number, inner: number): string {
+  const pts = Array.from({ length: 10 }, (_, i) => {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    return `${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`;
+  });
+  return `M${pts.join(' L')} Z`;
+}
 
 const MY = 8;
 

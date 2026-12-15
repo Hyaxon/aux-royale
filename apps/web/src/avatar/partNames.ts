@@ -3,7 +3,24 @@ import type { PlayerColor } from '@aux-royale/shared';
 /** Part names shown in the avatar builder, in the same order as the 3D parts in render3d.ts. */
 export const PART_NAMES = {
   base: ['Orb', 'Cloud', 'Clover', 'Star', 'Squircle', 'Pill', 'Egg', 'Gumdrop', 'Blob', 'Note'],
-  eyes: ['Ovals', 'Dots', 'Big', 'Happy', 'Sleepy', 'Wink', 'Wide', 'Cyclops'],
+  eyes: [
+    'Ovals',
+    'Dots',
+    'Big',
+    'Happy',
+    'Sleepy',
+    'Wink',
+    'Wide',
+    'Cyclops',
+    'Plain',
+    'X X',
+    'Dashes',
+    'Squint',
+    'Rings',
+    'Hearts',
+    'Stars',
+    'Side-eye',
+  ],
   mouth: ['None', 'Smile', 'Open', 'Oh', 'Cat', 'Smirk'],
   extra: [
     'None',
