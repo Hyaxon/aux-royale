@@ -434,6 +434,9 @@ function Round({
           {round.canRate ? (
             <>
               <h2>Your rating</h2>
+              {round.unscoredId === lobby.you && (
+                <p className="hint">Your pick. Rate it anyway if you like: it won’t score.</p>
+              )}
               <div
                 className="rating-pad"
                 role="radiogroup"
@@ -458,7 +461,7 @@ function Round({
               </div>
             </>
           ) : (
-            <p className="center">This one’s yours. Sit back and see what everyone thinks.</p>
+            <p className="center">You joined after this game started, so sit back and listen.</p>
           )}
           <VoteStatus lobby={lobby} game={game} round={round} nameOf={nameOf} />
         </section>
@@ -499,11 +502,10 @@ function VoteStatus({
 }) {
   const voted = new Set(round.votedIds);
   const present = new Set(lobby.players.map((p) => p.id));
-  const ownerSitsOut = game.settings.scoring === 'top-ratings';
   return (
     <ul className="vote-status" aria-label="Who has voted">
       {game.participants
-        .filter((id) => present.has(id) && !(ownerSitsOut && id === round.ownerId))
+        .filter((id) => present.has(id) && id !== round.unscoredId)
         .map((id) => (
           <li key={id} className={voted.has(id) ? 'done' : ''}>
             <PlayerDot id={id} />
@@ -560,9 +562,17 @@ function Reveal({
           {entries.map(([id, score]) => (
             <li key={id} className={id === you ? 'me' : ''}>
               <PlayerAvatar id={id} />
-              <span className="player-name">{nameOf(id)}</span>
+              <span className="player-name">
+                {nameOf(id)}
+                {id === round.unscoredId && <span className="muted small"> · own pick</span>}
+              </span>
               <span className="score">{score}</span>
-              {!topRatings && <span className="points">+{round.points?.[id] ?? 0}</span>}
+              {!topRatings &&
+                (id === round.unscoredId ? (
+                  <span className="muted small">not scored</span>
+                ) : (
+                  <span className="points">+{round.points?.[id] ?? 0}</span>
+                ))}
             </li>
           ))}
         </ul>
