@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { NAME_MAX_LENGTH } from '@aux-royale/shared';
 import { GameScreen } from '../game/GameScreen';
 import { SettingsPanel } from '../game/SettingsPanel';
+import { WhoScreen } from '../game/WhoScreen';
 import { useLobby } from '../hooks/useLobby';
 import type { ConnectionStatus } from '../net/lobbyConnection';
 import { loadName, saveName } from '../profile';
@@ -95,9 +96,7 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
         {lobby.game.type === 'rate-playlist' ? (
           <GameScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
         ) : (
-          <section className="card center">
-            <p>Who Picked It? needs a newer version of this page. Try reloading.</p>
-          </section>
+          <WhoScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
         )}
       </main>
     );
@@ -106,12 +105,13 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
   const settings = lobby?.rateSettings;
   const canStart =
     !!lobby &&
-    !(
-      settings?.playlistMode === 'single' &&
-      settings.pickerMode === 'player' &&
-      !settings.pickerId
-    ) &&
-    lobby.gameType === 'rate-playlist';
+    (lobby.gameType === 'who-picked'
+      ? lobby.players.length >= 2
+      : !(
+          settings?.playlistMode === 'single' &&
+          settings.pickerMode === 'player' &&
+          !settings.pickerId
+        ));
 
   return (
     <main className="shell">

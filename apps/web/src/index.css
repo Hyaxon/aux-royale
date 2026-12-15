@@ -697,3 +697,149 @@ select {
   color: var(--accent);
   font-size: 1.1rem;
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * Who Picked It?
+ * ------------------------------------------------------------------------------------------- */
+.track-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.track-list.results {
+  max-height: 22rem;
+  overflow-y: auto;
+}
+.track-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: var(--pad-row);
+  border-radius: var(--r-nested);
+}
+.track-row:hover {
+  background: var(--surface-2);
+}
+.track-row img,
+.artwork.placeholder.tiny {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: var(--r-nested-2);
+}
+.track-row .track-title {
+  font-size: 0.95rem;
+}
+.small-btn {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.guess-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.4rem;
+}
+.guess-grid button {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.9rem 0.5rem;
+  border-radius: var(--r-nested);
+  border: 1px solid #3e3e3e;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.guess-grid button:hover {
+  border-color: var(--text);
+}
+.guess-grid button.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.reveal-card {
+  position: relative;
+  overflow: hidden;
+}
+.picker-name {
+  margin: 0 0 0.25rem;
+  font-size: 2rem;
+  font-weight: 800;
+  animation: picker-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+@keyframes picker-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+}
+.miss {
+  min-width: 4ch;
+  text-align: right;
+  color: var(--muted);
+}
+/* An undetected pick gets its own moment: an accent outline that pulses out from the card. */
+.reveal-card.undetected {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  animation: undetected-pulse 1.2s ease-out 2;
+}
+.reveal-card.undetected .picker-name {
+  color: var(--accent);
+  animation:
+    picker-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both,
+    undetected-shake 0.5s 0.45s ease-in-out;
+}
+@keyframes undetected-pulse {
+  0% {
+    box-shadow:
+      inset 0 0 0 2px var(--accent),
+      0 0 0 0 rgb(31 200 90 / 0.45);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 2px var(--accent),
+      0 0 0 8px rgb(31 200 90 / 0);
+  }
+}
+@keyframes undetected-shake {
+  25% {
+    transform: rotate(-3deg);
+  }
+  75% {
+    transform: rotate(3deg);
+  }
+}
+.undetected-note {
+  margin: 0;
+  color: var(--text);
+}
+.undetected-note strong {
+  color: var(--accent);
+}
+.picks-group + .picks-group {
+  margin-top: 0.75rem;
+}
+.picks-owner {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .picker-name,
+  .reveal-card.undetected,
+  .reveal-card.undetected .picker-name {
+    animation: none;
+  }
+}

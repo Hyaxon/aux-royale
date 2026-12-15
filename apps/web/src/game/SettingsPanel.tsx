@@ -4,11 +4,14 @@ import {
   HIDDEN_SEED,
   SONG_COUNT_MAX,
   SONG_COUNT_MIN,
+  PICKS_MAX,
+  PICKS_MIN,
   TURNS_MAX,
   TURNS_MIN,
   type ClientMessage,
   type LobbyView,
   type RateSettings,
+  type WhoSettings,
 } from '@aux-royale/shared';
 
 const clipLabel = (s: number) => (s === 0 ? 'Full' : `${s}s`);
@@ -23,6 +26,10 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
   const s = lobby.rateSettings;
   const update = (rate: Partial<RateSettings>) => send({ t: 'updateSettings', rate });
   const nameOf = (id: string | null) => lobby.players.find((p) => p.id === id)?.name ?? 'someone';
+
+  if (lobby.gameType === 'who-picked') {
+    return <WhoSettingsPanel lobby={lobby} isHost={isHost} send={send} />;
+  }
 
   const turns = s.playlistMode === 'turns';
   const scoringName = s.scoring === 'top-ratings' ? 'Top Ratings' : 'Consensus';
@@ -57,16 +64,7 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
     <section className="card settings">
       <h2>Game settings</h2>
 
-      <Field label="Game">
-        <Segmented
-          value={lobby.gameType}
-          options={[
-            { value: 'rate-playlist', label: 'Rate the Playlist' },
-            { value: 'who-picked', label: 'Who Picked It?', disabled: true, hint: 'Coming soon' },
-          ]}
-          onChange={(gameType) => send({ t: 'updateSettings', gameType })}
-        />
-      </Field>
+      <GamePicker lobby={lobby} send={send} />
 
       <Field label="Playlists">
         <Segmented
@@ -176,6 +174,93 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
         <p className="hint">
           Same seed and playlists, same songs. Leave it empty for a random draw.
         </p>
+      </Field>
+    </section>
+  );
+}
+
+function GamePicker({ lobby, send }: Pick<Props, 'lobby' | 'send'>) {
+  return (
+    <Field label="Game">
+      <Segmented
+        value={lobby.gameType}
+        options={[
+          { value: 'rate-playlist', label: 'Rate the Playlist' },
+          { value: 'who-picked', label: 'Who Picked It?' },
+        ]}
+        onChange={(gameType) => send({ t: 'updateSettings', gameType })}
+      />
+    </Field>
+  );
+}
+
+function WhoSettingsPanel({ lobby, isHost, send }: Props) {
+  const s = lobby.whoSettings;
+  const update = (who: Partial<WhoSettings>) => send({ t: 'updateSettings', who });
+  const range =
+    s.minPlayed === s.picksPerPlayer
+      ? `all ${s.picksPerPlayer}`
+      : `${s.minPlayed} to ${s.picksPerPlayer}`;
+
+  if (!isHost) {
+    return (
+      <section className="card">
+        <h2>Who Picked It?</h2>
+        <p className="muted settings-summary">
+          Everyone secretly picks {s.picksPerPlayer} song{s.picksPerPlayer === 1 ? '' : 's'};{' '}
+          {range} of each player’s get played, {clipLabel(s.clipSeconds).toLowerCase()} clips
+          {s.seed ? ', custom seed' : ''}.
+        </p>
+        <p className="hint">Start thinking of songs nobody would expect from you.</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="card settings">
+      <h2>Game settings</h2>
+      <GamePicker lobby={lobby} send={send} />
+      <p className="hint">
+        Everyone secretly picks songs, then guesses who picked each one. Fool people for points.
+      </p>
+
+      <Field label="Songs per player">
+        <NumberStepper
+          value={s.picksPerPlayer}
+          min={PICKS_MIN}
+          max={PICKS_MAX}
+          label="songs per player"
+          onChange={(picksPerPlayer) => update({ picksPerPlayer })}
+        />
+      </Field>
+
+      <Field label="Fewest played per player">
+        <NumberStepper
+          value={s.minPlayed}
+          min={0}
+          max={s.picksPerPlayer}
+          label="songs played at least"
+          onChange={(minPlayed) => update({ minPlayed })}
+        />
+        <p className="hint">
+          Between {range} of each player’s songs get played, at random, so counting songs won’t give
+          anyone away.
+        </p>
+      </Field>
+
+      <Field label="Clip length">
+        <Segmented
+          value={s.clipSeconds}
+          options={CLIP_SECONDS_OPTIONS.map((c) => ({ value: c, label: clipLabel(c) }))}
+          onChange={(clipSeconds) => update({ clipSeconds })}
+        />
+      </Field>
+
+      <Field label="Seed (optional)">
+        <SeedInput
+          value={s.seed === HIDDEN_SEED ? '' : s.seed}
+          onCommit={(seed) => update({ seed })}
+        />
       </Field>
     </section>
   );
