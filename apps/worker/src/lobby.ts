@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   createLobby,
+  isLobbyIdle,
   nextDeadline,
   parseClientMessage,
   projectLobby,
@@ -244,10 +245,22 @@ export class Lobby extends DurableObject<Env> {
   /** Alarm fires at the next host-grace or seat-expiry deadline. */
   override async alarm(): Promise<void> {
     if (!this.state) return;
+    if (isLobbyIdle(this.state, Date.now())) return this.destroy();
     const result = reduceLobby(this.state, { type: 'tick' }, { now: Date.now() });
     if (!result.ok) return;
     await this.commit(result.state);
     this.broadcast();
+  }
+
+  /** Delete everything so the code can be used again. */
+  private async destroy() {
+    for (const ws of this.ctx.getWebSockets()) {
+      this.send(ws, { t: 'error', code: 'no_such_lobby', message: 'This lobby closed.' });
+      ws.close(CLOSE.NO_LOBBY, 'closed');
+    }
+    this.state = undefined;
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
   }
 
   private async commit(state: LobbyState) {

@@ -3,6 +3,8 @@ import {
   createLobby,
   HIDDEN_SEED,
   HOST_GRACE_MS,
+  isLobbyIdle,
+  LOBBY_IDLE_MS,
   nextDeadline,
   SEAT_TIMEOUT_MS,
   MAX_PLAYERS,
@@ -244,5 +246,36 @@ describe('game settings and lifecycle', () => {
     const phase = r.state.game!.phase;
     expect(phase.kind).toBe('playing');
     if (phase.kind === 'playing') expect(nextDeadline(r.state)).toBe(phase.endsAt);
+  });
+});
+
+describe('idle lobbies', () => {
+  const at = (now: number) => ({ now });
+
+  it('records activity on player actions but not on ticks', () => {
+    let s = createLobby('ABCD', at(0));
+    let r = reduceLobby(s, { type: 'join', playerId: 'a', sessionToken: 't', name: 'A' }, at(500));
+    if (!r.ok) throw new Error();
+    s = r.state;
+    expect(s.lastActiveAt).toBe(500);
+    r = reduceLobby(s, { type: 'tick' }, at(9_000));
+    expect(r.ok && r.state.lastActiveAt).toBe(500);
+  });
+
+  it('counts as idle only when nobody is connected and the limit has passed', () => {
+    let s = createLobby('ABCD', at(0));
+    expect(nextDeadline(s)).toBe(LOBBY_IDLE_MS);
+    expect(isLobbyIdle(s, LOBBY_IDLE_MS - 1)).toBe(false);
+    expect(isLobbyIdle(s, LOBBY_IDLE_MS)).toBe(true);
+
+    const r = reduceLobby(s, { type: 'join', playerId: 'a', sessionToken: 't', name: 'A' }, at(10));
+    if (!r.ok) throw new Error();
+    s = r.state;
+    expect(isLobbyIdle(s, 10 * LOBBY_IDLE_MS)).toBe(false); // someone is here
+
+    const gone = reduceLobby(s, { type: 'disconnect', playerId: 'a' }, at(20));
+    if (!gone.ok) throw new Error();
+    expect(isLobbyIdle(gone.state, 20 + LOBBY_IDLE_MS)).toBe(true);
+    expect(nextDeadline(gone.state)).toBe(20 + SEAT_TIMEOUT_MS); // seat expiry comes first
   });
 });
