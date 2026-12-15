@@ -1,27 +1,32 @@
-# 🎵 Song Showdowns
+# Aux Royale
 
-An online party game for music battles. No sign-in needed: paste a Spotify or YouTube / YouTube Music playlist and play with friends.
+Aux Royale is a browser-based multiplayer music game. Players join a lobby with a short code, with no account required, and play using public Spotify playlists. YouTube Music playlists have limited support.
 
 ## Game modes
 
 ### Rate the Playlist
 
-One playlist, a random draw of songs. Each song plays and everyone rates it **1–10** and can ❤️ it.
+Songs are drawn at random from one or more playlists and played in turn. Each player rates every song from 1 to 10 and can mark favourites.
 
-- **Custom draw size:** choose how many songs to pull from the playlist.
-- **Optional seed:** reproducible random draws.
-- **Scoring variants:**
-  - _Top Ratings_: the highest ratings win.
-  - _Consensus_: points depend on how your vote compares to the rest of the lobby.
+- **Playlist source:** a single player's playlist (chosen by the host, assigned, or picked at random), or turn-based, with each player contributing a playlist.
+- **Configurable draw:** the number of songs, plus an optional seed for reproducible draws.
+- **Scoring:**
+  - _Top Ratings_ (turn-based only): players score by the ratings their songs receive.
+  - _Consensus_: players score by how closely their ratings match the group's, with bonus awards for notable voting patterns.
 
 ### Who Picked It?
 
-The host sets how many songs each player submits. A **random number** of each player's songs gets drawn, so nobody can win by counting. Each song plays and everyone guesses who picked it.
+Each player privately submits a set number of songs via Spotify search or link. A random subset of each player's songs is played, and players guess who submitted each one. Because the subset size varies per player, counting songs doesn't reveal the answer.
 
-## Tech
+## Architecture
 
-React + Vite + TypeScript frontend, Cloudflare Workers + Durable Objects backend (free tier), with a shared pure game engine. See [docs/architecture.md](docs/architecture.md).
+React, Vite and TypeScript on the frontend. Cloudflare Workers and Durable Objects on the backend, within the free tier. A shared, pure TypeScript game engine is used by both. See [docs/architecture.md](docs/architecture.md).
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the agile workflow, branching strategy and PR policy.
+```
+npm install
+npm run dev     # web on :5173, Worker on :8787
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, branching strategy and review policy.

@@ -1,10 +1,10 @@
 # CLAUDE.md
 
-Project: Song Showdowns, an online music party game. Read `docs/architecture.md` and `CONTRIBUTING.md` first.
+Project: Aux Royale, a browser-based multiplayer music game. Read `docs/architecture.md` and `CONTRIBUTING.md` first.
 
 ## Workflow rules (must follow)
 
-- All work is tracked as GitHub issues in milestones (`Sprint N: ...`) and on the "Song Showdowns" project board.
+- All work is tracked as GitHub issues in milestones (`Sprint N: ...`) and on the "Aux Royale" project board.
 - Branch from `develop` as `<type>/<issue#>-<slug>`; PR back into `develop` with `Closes #N`; squash merge.
 - PR titles use Conventional Commits with scope (`engine|worker|web|music|ci|deps|docs`).
 - Move board items: In Progress when starting, In Review when PR opens, Done on merge.
@@ -23,3 +23,8 @@ Project: Song Showdowns, an online music party game. Read `docs/architecture.md`
 - `npm install`: install all workspaces
 - `npm run dev`: web + worker locally
 - `npm run lint` · `npm run typecheck` · `npm test` · `npm run build`
+
+## Writing style
+
+- Professional, neutral product voice in UI copy, docs, issues and PRs: no emojis, novelty names or hype.
+- Sample and test data use plain generic names (Alice, Bob, Carol). Never use the owner's name.

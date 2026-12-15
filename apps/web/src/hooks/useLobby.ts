@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ClientMessage, LobbyView } from '@song-showdowns/shared';
+import type { ClientMessage, LobbyView } from '@aux-royale/shared';
 import { LobbyConnection, type ConnectionStatus } from '../net/lobbyConnection';
 
 export interface LobbyHook {

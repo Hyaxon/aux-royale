@@ -1,4 +1,4 @@
-import { normalizeLobbyCode, PROTOCOL_VERSION } from '@song-showdowns/shared';
+import { normalizeLobbyCode, PROTOCOL_VERSION } from '@aux-royale/shared';
 import { generateLobbyCode } from './codes';
 
 export { Lobby } from './lobby';

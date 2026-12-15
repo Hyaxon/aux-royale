@@ -1,5 +1,5 @@
 {
-  "name": "song-showdowns",
+  "name": "aux-royale",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -10,7 +10,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "concurrently -k -n web,worker -c cyan,magenta \"npm run dev -w @song-showdowns/web\" \"npm run dev -w @song-showdowns/worker\"",
+    "dev": "concurrently -k -n web,worker -c cyan,magenta \"npm run dev -w @aux-royale/web\" \"npm run dev -w @aux-royale/worker\"",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",

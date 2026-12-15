@@ -1,15 +1,15 @@
 import { useState, type FormEvent } from 'react';
-import { NAME_MAX_LENGTH } from '@song-showdowns/shared';
+import { NAME_MAX_LENGTH } from '@aux-royale/shared';
 import { useLobby } from '../hooks/useLobby';
 import type { ConnectionStatus } from '../net/lobbyConnection';
 import { loadName, saveName } from '../profile';
 import { navigate } from '../router';
 
 const CLOSED_MESSAGES: Record<Extract<ConnectionStatus, { kind: 'closed' }>['reason'], string> = {
-  no_such_lobby: "That lobby doesn't exist or has expired.",
-  kicked: 'The host removed you from the lobby.',
-  replaced: 'This lobby is open in another tab.',
-  protocol: 'The game was updated. Please refresh the page.',
+  no_such_lobby: "This lobby doesn't exist anymore.",
+  kicked: 'The host removed you from this lobby.',
+  replaced: "You've got this lobby open in another tab.",
+  protocol: "There's a new version. Refresh to keep playing.",
   left: 'You left the lobby.',
 };
 
@@ -19,7 +19,7 @@ export function LobbyPage({ code }: { code: string }) {
   return <LobbyRoom code={code} name={name} />;
 }
 
-/** Someone opened an invite link without a nickname yet. */
+/** Someone opened an invite link before choosing a name. */
 function NamePrompt({ code, onDone }: { code: string; onDone: (name: string) => void }) {
   const [draft, setDraft] = useState('');
   const submit = (e: FormEvent) => {
@@ -32,7 +32,7 @@ function NamePrompt({ code, onDone }: { code: string; onDone: (name: string) => 
       <form className="card" onSubmit={submit}>
         <h1>Joining {code}</h1>
         <label className="field">
-          <span>Your nickname</span>
+          <span>Your name</span>
           <input
             autoFocus
             value={draft}
@@ -82,7 +82,7 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
           <p className="lobby-code">{code}</p>
         </div>
         <button className="btn" onClick={copyInvite}>
-          {copied ? 'Copied!' : 'Copy invite link'}
+          {copied ? 'Copied' : 'Copy invite link'}
         </button>
       </header>
 
@@ -105,7 +105,7 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
                 {p.name}
                 {p.id === lobby.you && <span className="muted"> (you)</span>}
               </span>
-              {p.isHost && <span className="badge">👑 Host</span>}
+              {p.isHost && <span className="badge">Host</span>}
               {!p.connected && <span className="muted small">away</span>}
               {amHost && p.id !== lobby.you && (
                 <span className="player-actions">
@@ -130,8 +130,8 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
 
       <p className="muted center">
         {amHost
-          ? 'Game setup arrives in the next update. Invite your friends!'
-          : 'Waiting for the host to start a game…'}
+          ? 'Send the code or invite link to get people in.'
+          : 'Hang tight, the host will start the game.'}
       </p>
 
       <button
