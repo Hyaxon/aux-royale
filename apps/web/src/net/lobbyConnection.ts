@@ -1,0 +1,166 @@
+import {
+  parseServerMessage,
+  PROTOCOL_VERSION,
+  type ClientMessage,
+  type ServerMessage,
+} from '@song-showdowns/shared';
+
+export type ConnectionStatus =
+  | { kind: 'connecting'; attempt: number }
+  | { kind: 'open' }
+  | { kind: 'reconnecting'; attempt: number; inMs: number }
+  /** Terminal: we will not reconnect. */
+  | { kind: 'closed'; reason: 'no_such_lobby' | 'kicked' | 'replaced' | 'protocol' | 'left' };
+
+interface StoredSession {
+  playerId: string;
+  token: string;
+}
+
+/** The slice of the browser WebSocket we use, so tests can supply a fake. */
+export interface SocketLike {
+  readonly readyState: number;
+  send(data: string): void;
+  close(code?: number): void;
+  onopen: ((ev: unknown) => void) | null;
+  onmessage: ((ev: { data: unknown }) => void) | null;
+  onclose: ((ev: { code: number }) => void) | null;
+}
+
+export interface LobbyConnectionOptions {
+  code: string;
+  name: string;
+  onMessage: (msg: ServerMessage) => void;
+  onStatus: (status: ConnectionStatus) => void;
+  /** Injected for tests. */
+  createSocket?: (url: string) => SocketLike;
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+  baseUrl?: string;
+  random?: () => number;
+  schedule?: (fn: () => void, ms: number) => unknown;
+}
+
+const TERMINAL_CLOSE: Record<number, Extract<ConnectionStatus, { kind: 'closed' }>['reason']> = {
+  4404: 'no_such_lobby',
+  4001: 'kicked',
+  4002: 'replaced',
+  4400: 'protocol',
+};
+const BASE_DELAY_MS = 500;
+const MAX_DELAY_MS = 15_000;
+
+export const sessionKey = (code: string) => `ss:session:${code}`;
+
+/** Exponential backoff with "full jitter". */
+export function backoffDelay(attempt: number, random: () => number): number {
+  const cap = Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** attempt);
+  return Math.round(cap / 2 + (random() * cap) / 2);
+}
+
+/**
+ * A lobby WebSocket that survives flaky mobile connections: it stores the seat's session token
+ * per lobby and keeps reconnecting with backoff until the server says the seat is gone.
+ */
+export class LobbyConnection {
+  private socket: SocketLike | null = null;
+  private attempt = 0;
+  private stopped = false;
+  private readonly opts: Required<Omit<LobbyConnectionOptions, 'baseUrl'>> & { baseUrl: string };
+
+  constructor(options: LobbyConnectionOptions) {
+    this.opts = {
+      createSocket: (url) => new WebSocket(url) as unknown as SocketLike,
+      storage: globalThis.localStorage,
+      baseUrl: globalThis.location
+        ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`
+        : '',
+      random: Math.random,
+      schedule: (fn, ms) => setTimeout(fn, ms),
+      ...options,
+    };
+  }
+
+  connect(): void {
+    this.stopped = false;
+    this.open();
+  }
+
+  send(msg: ClientMessage): boolean {
+    if (this.socket?.readyState !== 1) return false;
+    this.socket.send(JSON.stringify(msg));
+    return true;
+  }
+
+  /** Leave the lobby for good: frees the seat and forgets the session. */
+  leave(): void {
+    this.send({ t: 'leave' });
+    this.stop('left');
+  }
+
+  private stop(reason: Extract<ConnectionStatus, { kind: 'closed' }>['reason']) {
+    this.stopped = true;
+    if (reason !== 'replaced') this.opts.storage.removeItem(sessionKey(this.opts.code));
+    try {
+      this.socket?.close(1000);
+    } catch {
+      /* already closed */
+    }
+    this.socket = null;
+    this.opts.onStatus({ kind: 'closed', reason });
+  }
+
+  private open() {
+    const { code, baseUrl, createSocket, onStatus } = this.opts;
+    onStatus({ kind: 'connecting', attempt: this.attempt });
+    const socket = createSocket(`${baseUrl}/api/lobby/${code}/ws`);
+    this.socket = socket;
+
+    socket.onopen = () => {
+      const session = this.loadSession();
+      this.send({
+        t: 'hello',
+        protocol: PROTOCOL_VERSION,
+        name: this.opts.name,
+        ...(session && { session: { playerId: session.playerId, token: session.token } }),
+      });
+    };
+
+    socket.onmessage = (ev) => {
+      if (typeof ev.data !== 'string') return;
+      const parsed = parseServerMessage(ev.data);
+      if (!parsed.ok) return;
+      const msg = parsed.message;
+      if (msg.t === 'welcome') {
+        this.attempt = 0;
+        this.saveSession({ playerId: msg.playerId, token: msg.sessionToken });
+        onStatus({ kind: 'open' });
+      }
+      this.opts.onMessage(msg);
+    };
+
+    socket.onclose = (ev) => {
+      if (socket !== this.socket || this.stopped) return;
+      const terminal = TERMINAL_CLOSE[ev.code];
+      if (terminal) return this.stop(terminal);
+      const inMs = backoffDelay(this.attempt, this.opts.random);
+      this.attempt += 1;
+      onStatus({ kind: 'reconnecting', attempt: this.attempt, inMs });
+      this.opts.schedule(() => {
+        if (!this.stopped) this.open();
+      }, inMs);
+    };
+  }
+
+  private loadSession(): StoredSession | null {
+    try {
+      const raw = this.opts.storage.getItem(sessionKey(this.opts.code));
+      return raw ? (JSON.parse(raw) as StoredSession) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private saveSession(session: StoredSession) {
+    this.opts.storage.setItem(sessionKey(this.opts.code), JSON.stringify(session));
+  }
+}

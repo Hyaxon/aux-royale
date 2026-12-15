@@ -1,5 +1,11 @@
-import { SELF } from 'cloudflare:test';
-import { normalizeLobbyCode, type ServerMessage } from '@song-showdowns/shared';
+import { env, runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test';
+import {
+  HOST_GRACE_MS,
+  normalizeLobbyCode,
+  type LobbyState,
+  type ServerMessage,
+} from '@song-showdowns/shared';
+import type { Lobby } from '../src/lobby';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const BASE = 'https://example.com';
@@ -143,5 +149,34 @@ describe('Lobby durable object', () => {
     const after = await a.next();
     if (after.t !== 'lobby') throw new Error('expected lobby update');
     expect(after.lobby.players.map((p) => p.name)).toEqual(['Alice']);
+  });
+});
+
+describe('host migration', () => {
+  it('schedules an alarm when the host drops and hands over after the grace period', async () => {
+    const code = await createLobby();
+    const a = await join(code, 'Alice');
+    const b = await join(code, 'Bob');
+    await a.next();
+    a.close();
+    const away = await b.next();
+    if (away.t !== 'lobby') throw new Error('expected lobby update');
+    expect(away.lobby.hostId).toBe(a.welcome.playerId);
+
+    const stub = env.LOBBY.get(env.LOBBY.idFromName(code));
+    await runInDurableObject(stub, async (instance: Lobby, state) => {
+      expect(await state.storage.getAlarm()).not.toBeNull();
+      // Pretend the grace period has passed.
+      const s = (await state.storage.get<LobbyState>('lobby'))!;
+      const host = s.players.find((p) => p.id === s.hostId)!;
+      host.disconnectedAt = host.disconnectedAt! - HOST_GRACE_MS;
+      await state.storage.put('lobby', s);
+      (instance as unknown as { state: LobbyState }).state = s;
+    });
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+
+    const handedOver = await b.next();
+    if (handedOver.t !== 'lobby') throw new Error('expected lobby update');
+    expect(handedOver.lobby.hostId).toBe(b.welcome.playerId);
   });
 });

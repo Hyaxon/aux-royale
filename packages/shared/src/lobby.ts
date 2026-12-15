@@ -2,6 +2,10 @@ import { GAME_TYPES, type GameType } from './constants';
 
 export const MAX_PLAYERS = 12;
 export const NAME_MAX_LENGTH = 20;
+/** How long a disconnected host keeps the crown before it passes on. */
+export const HOST_GRACE_MS = 30_000;
+/** How long a disconnected player's seat is held before they are removed. */
+export const SEAT_TIMEOUT_MS = 10 * 60_000;
 
 export interface Player {
   id: string;
@@ -30,7 +34,9 @@ export type LobbyAction =
   | { type: 'leave'; playerId: string }
   | { type: 'rename'; playerId: string; name: string }
   | { type: 'kick'; by: string; target: string }
-  | { type: 'transferHost'; by: string; target: string };
+  | { type: 'transferHost'; by: string; target: string }
+  /** Time passed: apply host hand-off and seat expiry deadlines. */
+  | { type: 'tick' };
 
 export type LobbyErrorCode =
   'lobby_full' | 'invalid_name' | 'name_taken' | 'not_host' | 'no_such_player' | 'invalid_target';
@@ -169,7 +175,44 @@ export function reduceLobby(
           : { ...state, hostId: action.target },
       );
     }
+
+    case 'tick':
+      return ok(applyDeadlines(state, ctx.now));
   }
+}
+
+function applyDeadlines(state: LobbyState, now: number): LobbyState {
+  let s = state;
+  for (const p of state.players) {
+    if (
+      !p.connected &&
+      p.disconnectedAt !== undefined &&
+      now - p.disconnectedAt >= SEAT_TIMEOUT_MS
+    ) {
+      s = removePlayer(s, p.id);
+    }
+  }
+  const host = s.players.find((p) => p.id === s.hostId);
+  if (host && !host.connected && now - (host.disconnectedAt ?? now) >= HOST_GRACE_MS) {
+    const successor = s.players.find((p) => p.connected && p.id !== host.id);
+    if (successor) s = { ...s, hostId: successor.id };
+  }
+  return s;
+}
+
+/**
+ * The next time a `tick` would change something, or null if nothing is pending.
+ * The server schedules an alarm for this moment.
+ */
+export function nextDeadline(state: LobbyState): number | null {
+  const times: number[] = [];
+  for (const p of state.players) {
+    if (p.connected || p.disconnectedAt === undefined) continue;
+    times.push(p.disconnectedAt + SEAT_TIMEOUT_MS);
+    const someoneElseOnline = state.players.some((o) => o.connected && o.id !== p.id);
+    if (p.id === state.hostId && someoneElseOnline) times.push(p.disconnectedAt + HOST_GRACE_MS);
+  }
+  return times.length ? Math.min(...times) : null;
 }
 
 /** Per-player view: strips secrets such as session tokens. */

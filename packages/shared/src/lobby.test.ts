@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   createLobby,
+  HOST_GRACE_MS,
+  nextDeadline,
+  SEAT_TIMEOUT_MS,
   MAX_PLAYERS,
   normalizeName,
   projectLobby,
@@ -125,5 +128,43 @@ describe('projectLobby', () => {
     expect(JSON.stringify(view)).not.toContain('tok-');
     expect(view.you).toBe('b');
     expect(view.players.map((p) => p.isHost)).toEqual([true, false, false]);
+  });
+});
+
+describe('tick: host grace and seat expiry', () => {
+  const at = (s: LobbyState, now: number) => {
+    const r = reduceLobby(s, { type: 'tick' }, { now });
+    if (!r.ok) throw new Error(r.error.code);
+    return r.state;
+  };
+  const disconnectAt = (s: LobbyState, id: string, now: number) => {
+    const r = reduceLobby(s, { type: 'disconnect', playerId: id }, { now });
+    if (!r.ok) throw new Error(r.error.code);
+    return r.state;
+  };
+
+  it('keeps the host during the grace period, then hands over', () => {
+    const s = disconnectAt(threePlayers(), 'a', 50_000);
+    expect(nextDeadline(s)).toBe(50_000 + HOST_GRACE_MS);
+    expect(at(s, 50_000 + HOST_GRACE_MS - 1).hostId).toBe('a');
+    expect(at(s, 50_000 + HOST_GRACE_MS).hostId).toBe('b');
+  });
+
+  it('does not hand over if nobody else is online', () => {
+    let s = disconnectAt(threePlayers(), 'b', 50_000);
+    s = disconnectAt(s, 'c', 50_000);
+    s = disconnectAt(s, 'a', 50_000);
+    expect(at(s, 50_000 + HOST_GRACE_MS).hostId).toBe('a');
+    expect(nextDeadline(s)).toBe(50_000 + SEAT_TIMEOUT_MS);
+  });
+
+  it('removes players whose seat timed out', () => {
+    const s = disconnectAt(threePlayers(), 'c', 50_000);
+    expect(at(s, 50_000 + SEAT_TIMEOUT_MS - 1).players).toHaveLength(3);
+    expect(at(s, 50_000 + SEAT_TIMEOUT_MS).players.map((p) => p.id)).toEqual(['a', 'b']);
+  });
+
+  it('has no deadline when everyone is connected', () => {
+    expect(nextDeadline(threePlayers())).toBeNull();
   });
 });
