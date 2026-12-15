@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   createLobby,
+  nextDeadline,
   parseClientMessage,
   projectLobby,
   PROTOCOL_VERSION,
@@ -156,9 +157,21 @@ export class Lobby extends DurableObject<Env> {
     this.broadcast(ws);
   }
 
+  /** Alarm fires at the next host-grace or seat-expiry deadline. */
+  override async alarm(): Promise<void> {
+    if (!this.state) return;
+    const result = reduceLobby(this.state, { type: 'tick' }, { now: Date.now() });
+    if (!result.ok) return;
+    await this.commit(result.state);
+    this.broadcast();
+  }
+
   private async commit(state: LobbyState) {
     this.state = state;
     await this.ctx.storage.put(STORAGE_KEY, state);
+    const deadline = nextDeadline(state);
+    if (deadline === null) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(deadline);
   }
 
   private playerOf(ws: WebSocket): string | undefined {
