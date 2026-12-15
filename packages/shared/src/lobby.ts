@@ -13,6 +13,19 @@ import {
   type RateGameView,
   type RateSettings,
 } from './games/rate';
+import {
+  DEFAULT_WHO_SETTINGS,
+  mergeWhoSettings,
+  projectWho,
+  reduceWho,
+  startWhoGame,
+  tickWho,
+  whoDeadline,
+  type WhoAction,
+  type WhoGame,
+  type WhoGameView,
+  type WhoSettings,
+} from './games/who';
 
 export const MAX_PLAYERS = 12;
 /** Placeholder non-hosts see instead of a custom seed. */
@@ -42,8 +55,9 @@ export interface LobbyState {
   players: Player[];
   gameType: GameType;
   rateSettings: RateSettings;
+  whoSettings: WhoSettings;
   /** The game in progress (or finished, showing results); null in the lobby. */
-  game: RateGame | null;
+  game: RateGame | WhoGame | null;
 }
 
 export type LobbyAction =
@@ -61,12 +75,14 @@ export type LobbyAction =
       by: string;
       gameType?: GameType;
       rate?: Partial<RateSettings>;
+      who?: Partial<WhoSettings>;
     }
   /** `generatedSeed` comes from the server's CSPRNG; used if the host didn't set a seed. */
   | { type: 'startGame'; by: string; generatedSeed: string }
   /** Host: abandon the game or leave the results screen. */
   | { type: 'endGame'; by: string }
   | RateAction
+  | WhoAction
   /** Time passed: apply host hand-off, seat expiry and game deadlines. */
   | { type: 'tick' };
 
@@ -98,7 +114,8 @@ export interface LobbyView {
   hostId: string | null;
   gameType: GameType;
   rateSettings: RateSettings;
-  game: RateGameView | null;
+  whoSettings: WhoSettings;
+  game: RateGameView | WhoGameView | null;
   players: { id: string; name: string; connected: boolean; isHost: boolean }[];
 }
 
@@ -110,6 +127,7 @@ export function createLobby(code: string, ctx: ReducerContext): LobbyState {
     players: [],
     gameType: GAME_TYPES[0],
     rateSettings: DEFAULT_RATE_SETTINGS,
+    whoSettings: DEFAULT_WHO_SETTINGS,
     game: null,
   };
 }
@@ -240,6 +258,9 @@ export function reduceLobby(
         rateSettings: action.rate
           ? mergeRateSettings(state.rateSettings, action.rate)
           : state.rateSettings,
+        whoSettings: action.who
+          ? mergeWhoSettings(state.whoSettings, action.who)
+          : state.whoSettings,
       });
     }
 
@@ -248,14 +269,15 @@ export function reduceLobby(
       if (state.game && state.game.phase.kind !== 'results') {
         return fail('game_error', 'A game is already running.');
       }
-      if (state.gameType !== 'rate-playlist') {
-        return fail('game_error', 'Who Picked It? is coming soon.');
-      }
-      const started = startRateGame(state.rateSettings, {
-        hostId: action.by,
-        presentIds: state.players.map((p) => p.id),
-        generatedSeed: action.generatedSeed,
-      });
+      const presentIds = state.players.map((p) => p.id);
+      const started =
+        state.gameType === 'who-picked'
+          ? startWhoGame(state.whoSettings, { presentIds, generatedSeed: action.generatedSeed })
+          : startRateGame(state.rateSettings, {
+              hostId: action.by,
+              presentIds,
+              generatedSeed: action.generatedSeed,
+            });
       if (!started.ok) return fail('game_error', started.message);
       return ok({ ...state, game: started.game });
     }
@@ -269,17 +291,40 @@ export function reduceLobby(
     case 'playlistLoaded':
     case 'playlistFailed':
     case 'rate':
-    case 'heart':
+    case 'heart': {
+      if (state.game?.type !== 'rate-playlist') return fail('game_error', 'No game is running.');
+      const result = reduceRate(state.game, action, rateContext(state, ctx.now));
+      if (!result.ok) return fail('game_error', result.message);
+      return ok({ ...state, game: result.game });
+    }
+
+    case 'addPick':
+    case 'removePick':
+    case 'lockIn':
+    case 'vote': {
+      if (state.game?.type !== 'who-picked') return fail('game_error', 'No game is running.');
+      const result = reduceWho(state.game, action, rateContext(state, ctx.now));
+      if (!result.ok) return fail('game_error', result.message);
+      return ok({ ...state, game: result.game });
+    }
+
     case 'skip': {
       if (!state.game) return fail('game_error', 'No game is running.');
-      const result = reduceRate(state.game, action, rateContext(state, ctx.now));
+      const gctx = rateContext(state, ctx.now);
+      const result =
+        state.game.type === 'who-picked'
+          ? reduceWho(state.game, action, gctx)
+          : reduceRate(state.game, action, gctx);
       if (!result.ok) return fail('game_error', result.message);
       return ok({ ...state, game: result.game });
     }
 
     case 'tick': {
       const s = applyDeadlines(state, ctx.now);
-      return ok(s.game ? { ...s, game: tickRate(s.game, rateContext(s, ctx.now)) } : s);
+      if (!s.game) return ok(s);
+      const gctx = rateContext(s, ctx.now);
+      const game = s.game.type === 'who-picked' ? tickWho(s.game, gctx) : tickRate(s.game, gctx);
+      return ok({ ...s, game });
     }
   }
 }
@@ -320,7 +365,10 @@ export function nextDeadline(state: LobbyState): number | null {
   const times: number[] = [];
   if (state.game) {
     const connected = state.players.filter((p) => p.connected).map((p) => p.id);
-    const t = rateDeadline(state.game, connected);
+    const t =
+      state.game.type === 'who-picked'
+        ? whoDeadline(state.game, connected)
+        : rateDeadline(state.game, connected);
     if (t !== null) times.push(t);
   }
   for (const p of state.players) {
@@ -344,7 +392,15 @@ export function projectLobby(state: LobbyState, viewerId: string): LobbyView {
       viewerId === state.hostId || !state.rateSettings.seed
         ? state.rateSettings
         : { ...state.rateSettings, seed: HIDDEN_SEED },
-    game: state.game ? projectRate(state.game, viewerId) : null,
+    whoSettings:
+      viewerId === state.hostId || !state.whoSettings.seed
+        ? state.whoSettings
+        : { ...state.whoSettings, seed: HIDDEN_SEED },
+    game: !state.game
+      ? null
+      : state.game.type === 'who-picked'
+        ? projectWho(state.game, viewerId)
+        : projectRate(state.game, viewerId),
     players: state.players.map((p) => ({
       id: p.id,
       name: p.name,

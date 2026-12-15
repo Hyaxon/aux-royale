@@ -198,14 +198,25 @@ describe('game settings and lifecycle', () => {
       'game_error',
     );
     expect(applyErr(s, { type: 'startGame', by: 'a', generatedSeed: 'x' })).toBe('game_error');
-    expect(projectLobby(s, 'b').game?.pickerId).toBe('a');
+    const view = projectLobby(s, 'b').game;
+    expect(view?.type === 'rate-playlist' && view.pickerId).toBe('a');
     s = apply(s, { type: 'endGame', by: 'a' });
     expect(s.game).toBeNull();
   });
 
-  it('does not start Who Picked It? yet', () => {
-    const s = apply(threePlayers(), { type: 'updateSettings', by: 'a', gameType: 'who-picked' });
-    expect(applyErr(s, { type: 'startGame', by: 'a', generatedSeed: 'x' })).toBe('game_error');
+  it('starts Who Picked It? and routes its actions to that game only', () => {
+    let s = apply(threePlayers(), {
+      type: 'updateSettings',
+      by: 'a',
+      gameType: 'who-picked',
+      who: { picksPerPlayer: 2, seed: 'shh' },
+    });
+    expect(projectLobby(s, 'b').whoSettings.seed).toBe(HIDDEN_SEED);
+    s = apply(s, { type: 'startGame', by: 'a', generatedSeed: 'x' });
+    expect(s.game?.type).toBe('who-picked');
+    expect(s.game?.phase.kind).toBe('submitting');
+    expect(applyErr(s, { type: 'rate', by: 'a', index: 0, score: 5 })).toBe('game_error');
+    expect(applyErr(s, { type: 'skip', by: 'a' })).toBe('game_error'); // nobody has picked yet
   });
 
   it('includes game deadlines in nextDeadline', () => {

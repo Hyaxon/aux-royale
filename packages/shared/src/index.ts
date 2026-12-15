@@ -10,3 +10,4 @@ export * from './music/links';
 export * from './music/types';
 export * from './rng';
 export * from './games/rate';
+export * from './games/who';
