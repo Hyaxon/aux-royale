@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Move an issue on the "Song Showdowns" project board (2-3 cheap GraphQL calls).
+# Move an issue on the "Aux Royale" project board (2-3 cheap GraphQL calls).
 # Usage: scripts/board.sh <issue-number> "Todo|In Progress|In Review|Done"
 set -euo pipefail
 ISSUE="$1"; STATUS="$2"
-OWNER=Hyaxon; REPO=song-showdowns
+OWNER=Hyaxon; REPO=aux-royale
 PROJECT_ID=PVT_kwHOBn3dac4Bv5Uu
 FIELD_ID=PVTSSF_lAHOBn3dac4Bv5Uuzht3w-g
 case "$STATUS" in

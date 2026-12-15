@@ -4,7 +4,7 @@ import {
   normalizeLobbyCode,
   type LobbyState,
   type ServerMessage,
-} from '@song-showdowns/shared';
+} from '@aux-royale/shared';
 import type { Lobby } from '../src/lobby';
 import { afterEach, describe, expect, it } from 'vitest';
 

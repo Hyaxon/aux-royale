@@ -11,7 +11,7 @@ import {
   type LobbyState,
   type ProtocolErrorCode,
   type ServerMessage,
-} from '@song-showdowns/shared';
+} from '@aux-royale/shared';
 
 /** Survives hibernation via serializeAttachment. */
 interface Attachment {

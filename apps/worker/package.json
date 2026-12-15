@@ -1,5 +1,5 @@
 {
-  "name": "@song-showdowns/worker",
+  "name": "@aux-royale/worker",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
     "typecheck": "wrangler types --check && tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@song-showdowns/shared": "*"
+    "@aux-royale/shared": "*"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.11.1",

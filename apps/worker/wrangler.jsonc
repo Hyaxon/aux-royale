@@ -1,6 +1,6 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "song-showdowns",
+  "name": "aux-royale",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   // The React build is served as static assets; /api/* always hits the Worker first.

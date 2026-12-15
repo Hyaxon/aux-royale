@@ -1,4 +1,4 @@
-# 🎵 Song Showdowns
+# 🎵 Aux Royale
 
 An online party game for music battles. No sign-in needed: paste a Spotify or YouTube / YouTube Music playlist and play with friends.
 

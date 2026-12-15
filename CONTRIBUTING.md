@@ -1,6 +1,6 @@
 # Contributing & Workflow
 
-Song Showdowns is built with a lightweight **Scrum-style agile process** run entirely on GitHub.
+Aux Royale is built with a lightweight **Scrum-style agile process** run entirely on GitHub.
 
 ## Planning
 
@@ -8,7 +8,7 @@ Song Showdowns is built with a lightweight **Scrum-style agile process** run ent
 | ------------------- | -------------------------------------------------------------------------------------- |
 | Product backlog     | GitHub Issues (label `type:*`, `area:*`)                                               |
 | Sprint              | GitHub Milestone (`Sprint N: <goal>`), ~1 week                                         |
-| Board               | GitHub Project "Song Showdowns" (Todo → In Progress → In Review → Done)                |
+| Board               | GitHub Project "Aux Royale" (Todo → In Progress → In Review → Done)                    |
 | Estimate            | `size:S` (≤½ day) · `size:M` (~1 day) · `size:L` (2–3 days, consider splitting)        |
 | Definition of Ready | User story + acceptance criteria + no open `needs-input` questions                     |
 | Definition of Done  | Acceptance criteria met, tests added, CI green, docs updated, PR merged into `develop` |
