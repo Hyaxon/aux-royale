@@ -996,3 +996,11 @@ select {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* Every control shows where keyboard focus is (mouse clicks don't trigger :focus-visible). */
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}

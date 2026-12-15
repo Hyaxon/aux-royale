@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import {
   CLIP_SECONDS_OPTIONS,
   HIDDEN_SEED,
@@ -22,14 +23,26 @@ interface Props {
   send: (msg: ClientMessage) => void;
 }
 
-export function SettingsPanel({ lobby, isHost, send }: Props) {
+/**
+ * The host's panel keeps one frame (and the game picker) mounted across game types, so keyboard
+ * focus stays on the picker when switching games.
+ */
+export function SettingsPanel(props: Props) {
+  const Panel = props.lobby.gameType === 'who-picked' ? WhoSettingsPanel : RateSettingsPanel;
+  if (!props.isHost) return <Panel {...props} />;
+  return (
+    <section className="card settings">
+      <h2>Game settings</h2>
+      <GamePicker lobby={props.lobby} send={props.send} />
+      <Panel {...props} />
+    </section>
+  );
+}
+
+function RateSettingsPanel({ lobby, isHost, send }: Props) {
   const s = lobby.rateSettings;
   const update = (rate: Partial<RateSettings>) => send({ t: 'updateSettings', rate });
   const nameOf = (id: string | null) => lobby.players.find((p) => p.id === id)?.name ?? 'someone';
-
-  if (lobby.gameType === 'who-picked') {
-    return <WhoSettingsPanel lobby={lobby} isHost={isHost} send={send} />;
-  }
 
   const turns = s.playlistMode === 'turns';
   const scoringName = s.scoring === 'top-ratings' ? 'Top Ratings' : 'Consensus';
@@ -63,13 +76,10 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
   }
 
   return (
-    <section className="card settings">
-      <h2>Game settings</h2>
-
-      <GamePicker lobby={lobby} send={send} />
-
+    <>
       <Field label="Playlists">
         <Segmented
+          label="Playlists"
           value={s.playlistMode}
           options={[
             { value: 'single', label: 'One playlist' },
@@ -98,6 +108,7 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
         <>
           <Field label="Whose playlist">
             <Segmented
+              label="Whose playlist"
               value={s.pickerMode}
               options={[
                 { value: 'host', label: 'Mine' },
@@ -136,6 +147,7 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
 
       <Field label="Clip length">
         <Segmented
+          label="Clip length"
           value={s.clipSeconds}
           options={CLIP_SECONDS_OPTIONS.map((c) => ({ value: c, label: clipLabel(c) }))}
           onChange={(clipSeconds) => update({ clipSeconds })}
@@ -149,6 +161,7 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
 
       <Field label="Scoring">
         <Segmented
+          label="Scoring"
           value={s.scoring}
           options={[
             { value: 'consensus', label: 'Consensus' },
@@ -171,6 +184,7 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
       {s.scoring === 'consensus' && (
         <Field label="Bonus awards">
           <Segmented
+            label="Bonus awards"
             value={s.awards ? 'on' : 'off'}
             options={[
               { value: 'on', label: 'On' },
@@ -194,7 +208,7 @@ export function SettingsPanel({ lobby, isHost, send }: Props) {
           Same seed and playlists, same songs. Leave it empty for a random draw.
         </p>
       </Field>
-    </section>
+    </>
   );
 }
 
@@ -202,6 +216,7 @@ function GamePicker({ lobby, send }: Pick<Props, 'lobby' | 'send'>) {
   return (
     <Field label="Game">
       <Segmented
+        label="Game"
         value={lobby.gameType}
         options={[
           { value: 'rate-playlist', label: 'Rate the Playlist' },
@@ -236,9 +251,7 @@ function WhoSettingsPanel({ lobby, isHost, send }: Props) {
   }
 
   return (
-    <section className="card settings">
-      <h2>Game settings</h2>
-      <GamePicker lobby={lobby} send={send} />
+    <>
       <p className="hint">
         Everyone secretly picks songs, then guesses who picked each one. Fool people for points.
       </p>
@@ -269,6 +282,7 @@ function WhoSettingsPanel({ lobby, isHost, send }: Props) {
 
       <Field label="Clip length">
         <Segmented
+          label="Clip length"
           value={s.clipSeconds}
           options={CLIP_SECONDS_OPTIONS.map((c) => ({ value: c, label: clipLabel(c) }))}
           onChange={(clipSeconds) => update({ clipSeconds })}
@@ -281,7 +295,7 @@ function WhoSettingsPanel({ lobby, isHost, send }: Props) {
           onCommit={(seed) => update({ seed })}
         />
       </Field>
-    </section>
+    </>
   );
 }
 
@@ -302,22 +316,30 @@ interface Option<T> {
 }
 
 function Segmented<T extends string | number>({
+  label,
   value,
   options,
   onChange,
 }: {
+  /** Accessible name for the group (usually the field label). */
+  label: string;
   value: T;
   options: Option<T>[];
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="segmented" role="radiogroup">
-      {options.map((o) => (
+    <div className="segmented" role="radiogroup" aria-label={label} onKeyDown={radioGroupKeys}>
+      {options.map((o, i) => (
         <button
           key={String(o.value)}
           type="button"
           role="radio"
           aria-checked={o.value === value}
+          tabIndex={rovingTabIndex(
+            o.value === value,
+            options.some((x) => x.value === value && !x.disabled),
+            i === options.findIndex((x) => !x.disabled),
+          )}
           className={o.value === value ? 'on' : ''}
           disabled={o.disabled}
           title={o.hint}

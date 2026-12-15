@@ -12,6 +12,7 @@ import {
   type RateGameView,
   type RateRoundView,
 } from '@aux-royale/shared';
+import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { useNow } from '../hooks/useNow';
 import { SavedArt } from '../pages/MyPlaylists';
 import { isSaved, playlistUrl, savePlaylist, useSavedPlaylists } from '../profile';
@@ -38,6 +39,7 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
 
   return (
     <div className="game">
+      <Announce text={announceRate(game, current, nameOf)} />
       <GameHeader game={game} current={current} nameOf={nameOf} you={lobby.you} />
       {phase.kind === 'choosing' &&
         (game.pickerId ? (
@@ -430,7 +432,12 @@ function Round({
           {round.canRate ? (
             <>
               <h2>Your rating</h2>
-              <div className="rating-pad" role="radiogroup" aria-label="Rating from 1 to 10">
+              <div
+                className="rating-pad"
+                role="radiogroup"
+                aria-label="Rating from 1 to 10"
+                onKeyDown={radioGroupKeys}
+              >
                 {Array.from({ length: SCORE_MAX - SCORE_MIN + 1 }, (_, i) => i + SCORE_MIN).map(
                   (n) => (
                     <button
@@ -438,6 +445,7 @@ function Round({
                       type="button"
                       role="radio"
                       aria-checked={myScore === n}
+                      tabIndex={rovingTabIndex(myScore === n, myScore != null, n === SCORE_MIN)}
                       className={myScore === n ? 'on' : ''}
                       onClick={() => send({ t: 'rate', index: round.index, score: n })}
                     >
@@ -793,4 +801,39 @@ function AwardsSummary({ game, nameOf }: { game: RateGameView; nameOf: NameOf })
       </ul>
     </section>
   );
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Screen-reader announcements
+ * --------------------------------------------------------------------------------------------- */
+
+/** A polite live region: screen readers read it out whenever the text changes. */
+export function Announce({ text }: { text: string }) {
+  return (
+    <p className="sr-only" role="status" aria-live="polite">
+      {text}
+    </p>
+  );
+}
+
+const byline = (track: { title: string; artists: string[] }) =>
+  track.artists.length ? `${track.title} by ${track.artists.join(', ')}` : track.title;
+
+function announceRate(game: RateGameView, current: RateRoundView | undefined, nameOf: NameOf) {
+  const phase = game.phase;
+  if (phase.kind === 'playing' && current) {
+    return `Song ${current.number} of ${game.totalRounds}: ${byline(current.track)}.`;
+  }
+  if (phase.kind === 'reveal' && current) {
+    const awards = (current.awards ?? [])
+      .map((a) => `${AWARD_BY_ID[a.id].name}: ${a.playerIds.map(nameOf).join(' and ')}`)
+      .join('. ');
+    const mean = current.mean == null ? 'No ratings.' : `Average ${current.mean.toFixed(1)}.`;
+    return `Ratings are in. ${mean}${awards ? ` ${awards}.` : ''}`;
+  }
+  if (phase.kind === 'results' && game.ranking[0]) {
+    const top = nameOf(game.ranking[0]);
+    return `Game over. ${top === 'You' ? 'You win' : `${top} wins`}.`;
+  }
+  return '';
 }
