@@ -61,3 +61,12 @@ develop ────●──●──●──●──●───●───
 | Release PRs `develop → main`                                                                                                | Repository owner                            |
 
 As the project matures, the balance shifts toward owner approval.
+
+## Branch protection
+
+| Branch    | Protection                                                                                                                                                                                                                                         |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`    | Repository **ruleset**: no direct pushes (admins included), no force pushes or deletion. Changes only through a PR with CI passing, branch up to date, and code-owner (`@Hyaxon`) approval. Admins may bypass the approval only when merging a PR. |
+| `develop` | Branch protection: CI must pass and the branch must be up to date before merging. No force pushes or deletion.                                                                                                                                     |
+
+Agents push over SSH (`git@github-agents:...`) and never push to `main` directly.
