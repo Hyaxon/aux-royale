@@ -34,7 +34,11 @@ React, Vite and TypeScript on the frontend. Cloudflare Workers and Durable Objec
 
 ```
 npm install
+cp apps/worker/.dev.vars.example apps/worker/.dev.vars   # then add your Spotify app keys
+node scripts/check-spotify.mjs "<public playlist link>"   # optional: verify the keys
 npm run dev     # web on :5173, Worker on :8787
 ```
+
+Spotify keys come from a free app at [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) (Web API). The app owner needs Spotify Premium.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, branching strategy and review policy.

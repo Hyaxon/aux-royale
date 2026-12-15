@@ -1,5 +1,6 @@
 import { normalizeLobbyCode, PROTOCOL_VERSION } from '@aux-royale/shared';
 import { generateLobbyCode } from './codes';
+import { handlePlaylist } from './music/playlistRoute';
 
 export { Lobby } from './lobby';
 
@@ -24,11 +25,16 @@ async function createLobby(env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url);
 
     if (url.pathname === '/api/health') {
       return json({ ok: true, protocol: PROTOCOL_VERSION });
+    }
+
+    if (url.pathname === '/api/playlist') {
+      if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, { status: 405 });
+      return handlePlaylist(request, env, ctx);
     }
 
     if (url.pathname === '/api/lobby') {
