@@ -1,9 +1,8 @@
-export const PROTOCOL_VERSION = 1;
+export * from './constants';
+export * from './lobby';
+export * from './protocol';
 
-export const GAME_TYPES = ['rate-playlist', 'who-picked'] as const;
-export type GameType = (typeof GAME_TYPES)[number];
-
-/** Clamp an integer into an inclusive range. Small pure helper to prove the toolchain. */
+/** Clamp an integer into an inclusive range. */
 export function clampInt(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.trunc(value)));
 }
