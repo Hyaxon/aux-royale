@@ -120,7 +120,6 @@ function rateScoreRows(
     }
     if (phase.kind === 'playing' && current) {
       if (current.votedIds.includes(id)) return { label: 'Voted', tone: 'done' };
-      if (id === current.unscoredId) return { label: 'Own pick', tone: 'idle' };
       return { label: 'Deciding', tone: 'waiting' };
     }
     return undefined;
@@ -484,7 +483,10 @@ function Round({
             <>
               <h2>Your rating</h2>
               {round.unscoredId === lobby.you && (
-                <p className="hint">Your pick. Rate it anyway if you like: it won’t score.</p>
+                <p className="hint">
+                  {turns ? 'Your pick' : 'Your playlist'}. Rate it anyway if you like: it won’t
+                  score.
+                </p>
               )}
               <div
                 className="rating-pad"
@@ -584,7 +586,12 @@ function Reveal({
               <PlayerAvatar id={id} />
               <span className="player-name">
                 {nameOf(id)}
-                {id === round.unscoredId && <span className="muted small"> · own pick</span>}
+                {id === round.unscoredId && (
+                  <span className="muted small">
+                    {' '}
+                    · {game.settings.playlistMode === 'turns' ? 'own pick' : 'picked the playlist'}
+                  </span>
+                )}
               </span>
               <span className="score">{score}</span>
               {!topRatings &&

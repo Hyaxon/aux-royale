@@ -130,19 +130,34 @@ describe('bonuses in the game', () => {
     type: 'rate-playlist',
     settings: { ...DEFAULT_RATE_SETTINGS, awards },
     seed: 's',
-    pickerId: 'alice',
-    participants: ['alice', 'bob', 'carol'],
+    // Dave picked the playlist; his songs' ratings wouldn't score, so he sits these out.
+    pickerId: 'dave',
+    participants: ['alice', 'bob', 'carol', 'dave'],
     entries: {},
-    order: ['alice'],
-    rounds,
+    order: ['dave'],
+    rounds: rounds.map((r) => ({ ...r, ownerId: 'dave' })),
     phase: { kind: 'results' },
   });
 
   it('adds award bonuses to Consensus totals, and only when awards are on', () => {
     // 7, 7, 7 → each 10 points + Bullseye 1 + Cluster 1 = 12.
     const rounds = [round({ alice: 7, bob: 7, carol: 7 })];
-    expect(consensusTotals(game(true, rounds))).toEqual({ alice: 12, bob: 12, carol: 12 });
-    expect(consensusTotals(game(false, rounds))).toEqual({ alice: 10, bob: 10, carol: 10 });
+    expect(consensusTotals(game(true, rounds))).toEqual({ alice: 12, bob: 12, carol: 12, dave: 0 });
+    expect(consensusTotals(game(false, rounds))).toEqual({
+      alice: 10,
+      bob: 10,
+      carol: 10,
+      dave: 0,
+    });
+  });
+
+  it('never scores the picker’s own ratings in a single-playlist game', () => {
+    // Dave rates 1 on his own playlist's song: no points, no Hot Take, and the mean stays 7.
+    const rounds = [round({ alice: 7, bob: 7, carol: 7, dave: 1 })];
+    expect(consensusTotals(game(true, rounds))).toEqual({ alice: 12, bob: 12, carol: 12, dave: 0 });
+    const view = projectRate(game(true, rounds), 'alice');
+    expect(view.rounds[0]!.mean).toBe(7);
+    expect(view.rounds[0]!.unscoredId).toBe('dave');
   });
 
   it('lists awards per round in the view once revealed', () => {

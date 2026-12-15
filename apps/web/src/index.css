@@ -1137,12 +1137,6 @@ summary:focus-visible {
 .scoreboard .delta {
   color: var(--muted);
   font-size: 0.75rem;
-  animation: chip-in 0.3s ease-out;
-}
-@media (prefers-reduced-motion: reduce) {
-  .scoreboard .delta {
-    animation: none;
-  }
 }
 
 /* Phones and narrow windows: a compact strip of chips above the song. */

@@ -4,8 +4,8 @@ import {
   consensusPoints,
   consensusTotals,
   DEFAULT_RATE_SETTINGS,
-  MIN_LISTEN_MS,
   mergeRateSettings,
+  pendingVoters,
   projectRate,
   rateDeadline,
   reduceRate,
@@ -78,6 +78,13 @@ function load(game: RateGame, by: string, pl: Playlist, now = 0, over: Partial<R
 /** A single-mode game that is playing song 0, started at t=0. */
 function playing(n = 3): RateGame {
   return load(start(), 'alice', playlist(n));
+}
+/** Let the current song play out to its reveal. */
+function toReveal(g: RateGame): RateGame {
+  if (g.phase.kind !== 'playing') throw new Error('expected playing');
+  const next = tickRate(g, ctx(g.phase.endsAt));
+  expect(next.phase.kind).toBe('reveal');
+  return next;
 }
 /** A turns-mode game with everyone's playlist loaded. */
 function turns(settings: Partial<RateSettings> = {}, sizes = [10, 10, 10]): RateGame {
@@ -235,28 +242,26 @@ describe('rating rounds', () => {
     expect(r.rounds[0]!.ratings.bob).toEqual({ score: 7, heart: false });
   });
 
-  it('waits for the minimum listen time even if everyone voted quickly', () => {
+  it('plays the whole clip even once everyone has voted, so votes can still change', () => {
     let g = playing();
     for (const by of players) g = act(g, { type: 'rate', by, index: 0, score: 6 }, 3_000);
-    expect(g.phase.kind).toBe('playing');
-    expect(rateDeadline(g, players)).toBe(START_LEAD_MS + MIN_LISTEN_MS);
-    expect(tickRate(g, ctx(START_LEAD_MS + MIN_LISTEN_MS)).phase.kind).toBe('reveal');
+    const p = g.phase;
+    if (p.kind !== 'playing') throw new Error('expected playing');
+    expect(rateDeadline(g)).toBe(p.endsAt);
+    g = act(g, { type: 'rate', by: 'bob', index: 0, score: 9 }, p.endsAt - 1);
+    expect(g.rounds[0]!.ratings.bob?.score).toBe(9);
+    expect(tickRate(g, ctx(p.endsAt - 1)).phase.kind).toBe('playing');
+    expect(tickRate(g, ctx(p.endsAt)).phase).toEqual({
+      kind: 'reveal',
+      index: 0,
+      until: p.endsAt + REVEAL_MS,
+    });
   });
 
-  it('reveals immediately when the last vote arrives after the minimum listen time', () => {
-    let g = playing();
-    const late = START_LEAD_MS + MIN_LISTEN_MS + 1;
-    for (const by of players) g = act(g, { type: 'rate', by, index: 0, score: 6 }, late);
-    expect(g.phase).toEqual({ kind: 'reveal', index: 0, until: late + REVEAL_MS });
-  });
-
-  it('ignores disconnected players when deciding if everyone voted', () => {
-    let g = playing();
-    const late = START_LEAD_MS + MIN_LISTEN_MS + 1;
-    const online = { connectedIds: ['alice', 'bob'] };
-    g = act(g, { type: 'rate', by: 'alice', index: 0, score: 6 }, late, online);
-    g = act(g, { type: 'rate', by: 'bob', index: 0, score: 6 }, late, online);
-    expect(g.phase.kind).toBe('reveal');
+  it('expects everyone to vote, the song’s owner included', () => {
+    const g = playing();
+    expect(pendingVoters(g, players)).toEqual(players);
+    expect(pendingVoters(g, ['alice', 'bob'])).toEqual(['alice', 'bob']);
   });
 
   it('reveals when time runs out, then moves on, then shows results', () => {
@@ -377,7 +382,7 @@ describe('turns mode', () => {
   });
 
   describe('Top Ratings', () => {
-    it('lets you rate your own song for fun, without waiting for you to', () => {
+    it('lets you rate your own song for fun, but it never scores', () => {
       let g = turns();
       const owner = g.rounds[0]!.ownerId;
       const others = players.filter((id) => id !== owner);
@@ -385,9 +390,8 @@ describe('turns mode', () => {
       expect(projectRate(g, owner).rounds[0]!.unscoredId).toBe(owner);
       g = act(g, { type: 'rate', by: owner, index: 0, score: 10 });
       expect(g.rounds[0]!.ratings[owner]?.score).toBe(10);
-      const late = START_LEAD_MS + MIN_LISTEN_MS + 1;
-      for (const by of others) g = act(g, { type: 'rate', by, index: 0, score: 7 }, late);
-      expect(g.phase.kind).toBe('reveal');
+      for (const by of others) g = act(g, { type: 'rate', by, index: 0, score: 7 });
+      g = toReveal(g);
       // The owner's 10 doesn't lift their score.
       expect(roundPoints(g, g.rounds[0]!)).toEqual({ [owner]: 7 });
     });
@@ -456,9 +460,20 @@ describe('consensus scoring', () => {
 
   it('totals over revealed rounds for every participant', () => {
     let g = playing(2);
-    g = act(g, { type: 'rate', by: 'alice', index: 0, score: 8 });
-    g = act(g, { type: 'rate', by: 'bob', index: 0, score: 6 });
-    expect(consensusTotals(g)).toEqual({ alice: 8, bob: 8, carol: 0 }); // mean 7, each 1 away
+    g = act(g, { type: 'rate', by: 'bob', index: 0, score: 8 });
+    g = act(g, { type: 'rate', by: 'carol', index: 0, score: 6 });
+    // Mean 7, each 1 away. Alice picked the playlist, so her own rating wouldn't score anyway.
+    expect(consensusTotals(g)).toEqual({ alice: 0, bob: 8, carol: 8 });
+  });
+
+  it('never scores the picker in a single-playlist game, nor lets them move the mean', () => {
+    let g = playing(2);
+    g = act(g, { type: 'rate', by: 'alice', index: 0, score: 1 });
+    g = act(g, { type: 'rate', by: 'bob', index: 0, score: 8 });
+    g = act(g, { type: 'rate', by: 'carol', index: 0, score: 6 });
+    g = toReveal(g);
+    expect(roundPoints(g, g.rounds[0]!)).toEqual({ bob: 8, carol: 8 });
+    expect(projectRate(g, 'bob').rounds[0]!.mean).toBe(7);
   });
 
   it('in turns mode, scores nothing for rating your own song and leaves it out of the mean', () => {
@@ -467,8 +482,8 @@ describe('consensus scoring', () => {
     const [x, y] = players.filter((id) => id !== owner);
     g = act(g, { type: 'rate', by: owner, index: 0, score: 1 });
     g = act(g, { type: 'rate', by: x!, index: 0, score: 8 });
-    g = act(g, { type: 'rate', by: y!, index: 0, score: 6 }, START_LEAD_MS + MIN_LISTEN_MS + 1);
-    expect(g.phase.kind).toBe('reveal');
+    g = act(g, { type: 'rate', by: y!, index: 0, score: 6 });
+    g = toReveal(g);
     // Mean of the others is 7; the owner's 1 neither scores nor drags the mean down.
     expect(roundPoints(g, g.rounds[0]!)).toEqual({ [x!]: 8, [y!]: 8 });
     const view = projectRate(g, x!).rounds[0]!;

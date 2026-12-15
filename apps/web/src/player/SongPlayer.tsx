@@ -67,7 +67,10 @@ export function SongPlayer({ track, startsAt, endsAt, serverNow, active }: Props
   const started = useRef(false);
   useEffect(() => {
     if (!controller || !active) return;
+    // Start once per round. If this effect runs again mid-song, leave playback alone: calling
+    // play() and seeking again would make the audio skip.
     const start = () => {
+      if (started.current) return;
       const lateBy = Math.max(0, serverNow() - startsAt);
       safely(() => controller.play());
       if (lateBy > 1000) safely(() => controller.seek(lateBy / 1000));

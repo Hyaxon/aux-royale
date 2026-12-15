@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { FIXTURE_PLAYLIST, gather, newPlayer, standings, type Player } from './helpers';
 
-test('three players complete a game of Rate the Playlist', async ({ browser }) => {
+test('four players complete a game of Rate the Playlist', async ({ browser }) => {
   const sam = await newPlayer(browser, 'Sam');
   const riley = await newPlayer(browser, 'Riley');
   const jordan = await newPlayer(browser, 'Jordan');
-  const players = [sam, riley, jordan];
-  await gather(sam, [riley, jordan]);
+  const alex = await newPlayer(browser, 'Alex');
+  const players = [sam, riley, jordan, alex];
+  await gather(sam, [riley, jordan, alex]);
 
   // Host: three songs from the host's playlist, Consensus scoring with awards (the defaults).
   await sam.page.getByLabel('Number of songs').fill('3');
@@ -16,11 +17,12 @@ test('three players complete a game of Rate the Playlist', async ({ browser }) =
   await sam.page.getByLabel('Playlist link').fill(FIXTURE_PLAYLIST);
   await sam.page.getByRole('button', { name: 'Use this playlist' }).click();
 
-  // Ratings per song, in player order: Sam, Riley, Jordan.
+  // Ratings per song, in player order: Sam, Riley, Jordan, Alex. It's Sam's playlist, so Sam's
+  // ratings show but never score or move the average.
   const plan = [
-    [7, 7, 7], // everyone agrees: Bullseye and Cluster for all
-    [2, 8, 9], // Sam's Hot Take
-    [9, 6, 5], // Hot Take again; Riley & Jordan In Sync three songs running
+    [1, 7, 7, 7], // the others agree: Bullseye and Cluster for all three
+    [5, 2, 8, 9], // Riley's Hot Take
+    [5, 9, 6, 5], // Riley's Hot Take again; Jordan & Alex In Sync three songs running
   ];
   for (const [song, scores] of plan.entries()) {
     for (const p of players) {
@@ -29,25 +31,31 @@ test('three players complete a game of Rate the Playlist', async ({ browser }) =
     for (const [i, p] of players.entries()) {
       await rate(p, scores[i]!);
     }
-    // Everyone has rated, so the reveal comes straight away.
+    // The song plays out in full even once everyone has rated; the host skips ahead.
+    await expect(sam.page.locator('.scoreboard li.is-done')).toHaveCount(4);
+    await expect(sam.page.getByRole('heading', { name: 'Your rating' })).toBeVisible();
+    await sam.page.getByRole('button', { name: 'Skip to reveal' }).click();
     for (const p of players) {
       await expect(p.page.getByRole('heading', { name: 'Ratings' })).toBeVisible();
     }
+    await expect(sam.page.locator('.reveal-list li.me')).toContainText('not scored');
     if (song === 1) await expect(sam.page.locator('.award-chip')).toContainText(['Hot Take']);
     await sam.page.getByRole('button', { name: 'Next song' }).click();
   }
 
   // Worked out by hand: closeness points (10 − 2 × distance from the average) plus awards.
   const expected = [
-    ['Riley', '29.4'],
-    ['Jordan', '25.4'],
-    ['You', '22.6'],
+    ['Jordan', '29.4'],
+    ['Alex', '25.4'],
+    ['Riley', '22.6'],
+    ['You', '0'],
   ];
   expect(await standings(sam.page)).toEqual(expected);
   expect(await standings(riley.page)).toEqual([
-    ['You', '29.4'],
-    ['Jordan', '25.4'],
-    ['Sam', '22.6'],
+    ['Jordan', '29.4'],
+    ['Alex', '25.4'],
+    ['You', '22.6'],
+    ['Sam', '0'],
   ]);
   await expect(jordan.page.getByRole('heading', { name: 'Awards' })).toBeVisible();
 
