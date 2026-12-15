@@ -26,5 +26,5 @@ Project: Aux Royale, a browser-based multiplayer music game. Read `docs/architec
 
 ## Writing style
 
-- Professional, neutral product voice in UI copy, docs, issues and PRs: no emojis, novelty names or hype.
+- Relaxed, friendly voice with a little personality in UI copy and docs; clear and plain in issues and PRs. Not generic corporate, but no emoji spam, novelty names or hype.
 - Sample and test data use plain generic names (Alice, Bob, Carol). Never use the owner's name.
