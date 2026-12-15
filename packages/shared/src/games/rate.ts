@@ -349,10 +349,22 @@ function afterReveal(game: RateGame, ctx: RateContext): RateGame {
   return playFrom(game, game.phase.index + 1, ctx);
 }
 
-/** Whether `playerId` may rate round `index` (in Top Ratings you don't rate your own song). */
+/**
+ * In turns mode every song has an owner. The owner may still rate it, but that rating is just for
+ * show: it doesn't count towards the average, points or awards, and nobody waits for it (scoring
+ * your own pick would be voting for yourself). In single mode the songs belong to the group.
+ */
+export const ownRatingUnscored = (settings: Pick<RateSettings, 'playlistMode'>) =>
+  settings.playlistMode === 'turns';
+
+/** The player whose rating of this round doesn't score (its owner, in turns mode). */
+export function unscoredRater(game: RateGame, round: RateRound): string | undefined {
+  return ownRatingUnscored(game.settings) ? round.ownerId : undefined;
+}
+
+/** Whether `playerId` may rate round `index`. */
 function canRate(game: RateGame, index: number, playerId: string): boolean {
-  if (!game.participants.includes(playerId)) return false;
-  return !(game.settings.scoring === 'top-ratings' && game.rounds[index]?.ownerId === playerId);
+  return game.participants.includes(playerId) && index < game.rounds.length;
 }
 
 /** Connected participants who still need to rate the current song. */
@@ -362,7 +374,10 @@ export function pendingVoters(game: RateGame, connectedIds: string[]): string[] 
   const round = game.rounds[index]!;
   return game.participants.filter(
     (id) =>
-      connectedIds.includes(id) && canRate(game, index, id) && round.ratings[id]?.score == null,
+      connectedIds.includes(id) &&
+      canRate(game, index, id) &&
+      id !== unscoredRater(game, round) &&
+      round.ratings[id]?.score == null,
   );
 }
 
@@ -461,9 +476,6 @@ export function reduceRate(game: RateGame, action: RateAction, ctx: RateContext)
         return ok(withRating(game, action.index, action.by, { heart: action.on }));
       }
       if (p.kind !== 'playing') return fail('Voting for this song has closed.');
-      if (!canRate(game, action.index, action.by)) {
-        return fail('This one’s yours. Sit back and see what everyone thinks.');
-      }
       if (!Number.isInteger(action.score) || action.score < SCORE_MIN || action.score > SCORE_MAX) {
         return fail(`Ratings go from ${SCORE_MIN} to ${SCORE_MAX}.`);
       }
@@ -531,22 +543,24 @@ const scoresOf = (round: RateRound, except?: string) =>
     .filter(([id, r]) => r.score != null && id !== except)
     .map(([, r]) => r.score as number);
 
-/** Mean of the submitted ratings for a round, or null if nobody rated it. */
-export function roundMean(round: RateRound): number | null {
-  return mean(scoresOf(round));
+/** Mean of the submitted ratings for a round (leaving out `except`), or null if nobody rated it. */
+export function roundMean(round: RateRound, except?: string): number | null {
+  return mean(scoresOf(round, except));
 }
 
 /**
  * Consensus: the closer your rating is to the group's mean, the more points you get.
  * points = max(0, 10 − 2 × |yours − mean|), so matching the mean exactly scores 10 and
- * being 5 or more away scores 0. Players who didn't rate score 0 for that song.
+ * being 5 or more away scores 0. Players who didn't rate score 0 for that song, and so does
+ * `except` (a song's owner in turns mode), whose rating is left out of the mean too.
  */
-export function consensusPoints(round: RateRound): Record<string, number> {
-  const m = roundMean(round);
+export function consensusPoints(round: RateRound, except?: string): Record<string, number> {
+  const m = roundMean(round, except);
   const out: Record<string, number> = {};
   if (m == null) return out;
   for (const [id, r] of Object.entries(round.ratings)) {
-    if (r.score != null) out[id] = round1(Math.max(0, 10 - 2 * Math.abs(r.score - m)));
+    if (r.score != null && id !== except)
+      out[id] = round1(Math.max(0, 10 - 2 * Math.abs(r.score - m)));
   }
   return out;
 }
@@ -561,7 +575,9 @@ export function topRatingPoints(round: RateRound): Record<string, number> {
 }
 
 export function roundPoints(game: RateGame, round: RateRound): Record<string, number> {
-  return game.settings.scoring === 'top-ratings' ? topRatingPoints(round) : consensusPoints(round);
+  return game.settings.scoring === 'top-ratings'
+    ? topRatingPoints(round)
+    : consensusPoints(round, unscoredRater(game, round));
 }
 
 export interface Standings {
@@ -577,7 +593,9 @@ const awardsOn = (game: RateGame) =>
 
 /** Awards over the first `upTo` rounds, or null when the game doesn't use them. */
 export function rateAwards(game: RateGame, upTo = game.rounds.length): AwardsSummary | null {
-  return awardsOn(game) ? computeAwards(game.rounds.slice(0, upTo)) : null;
+  if (!awardsOn(game)) return null;
+  const sitter = ownRatingUnscored(game.settings) ? (r: RateRound) => r.ownerId : undefined;
+  return computeAwards(game.rounds.slice(0, upTo), sitter);
 }
 
 /**
@@ -588,7 +606,7 @@ export function consensusTotals(game: RateGame, upTo = game.rounds.length): Reco
   const totals = Object.fromEntries(game.participants.map((id) => [id, 0]));
   for (const round of game.rounds.slice(0, upTo)) {
     if (round.skipped) continue;
-    for (const [id, pts] of Object.entries(consensusPoints(round))) {
+    for (const [id, pts] of Object.entries(consensusPoints(round, unscoredRater(game, round)))) {
       totals[id] = round1((totals[id] ?? 0) + pts);
     }
   }
@@ -655,8 +673,10 @@ export interface RateRoundView {
   /** Hearts are cosmetic and shown live. */
   heartIds: string[];
   mine: Rating | null;
-  /** Whether the viewer can rate this one (not their own song in Top Ratings). */
+  /** Whether the viewer can rate this one. */
   canRate: boolean;
+  /** Whose rating of this song doesn't score (its owner in turns mode), if anyone's. */
+  unscoredId: string | null;
   /** Revealed after the song: everyone's rating, the mean and the points. */
   ratings: Record<string, number> | null;
   mean: number | null;
@@ -740,12 +760,13 @@ export function projectRate(game: RateGame, viewerId: string): RateGameView {
       heartIds: entries.filter(([, r]) => r.heart).map(([id]) => id),
       mine: round.ratings[viewerId] ?? null,
       canRate: canRate(game, index, viewerId),
+      unscoredId: unscoredRater(game, round) ?? null,
       ratings: isRevealed
         ? Object.fromEntries(
             entries.filter(([, r]) => r.score != null).map(([id, r]) => [id, r.score as number]),
           )
         : null,
-      mean: isRevealed ? roundMean(round) : null,
+      mean: isRevealed ? roundMean(round, unscoredRater(game, round)) : null,
       points: isRevealed ? roundPoints(game, round) : null,
       awards: isRevealed && awards ? (awards.perRound[index] ?? []) : null,
     });

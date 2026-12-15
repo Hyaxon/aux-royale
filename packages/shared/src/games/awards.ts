@@ -114,9 +114,14 @@ export interface AwardsSummary {
 
 /**
  * Walk the rounds in order, tracking streaks, and apply every rule to every song.
- * A song you don't rate breaks your streaks.
+ * A song you don't rate breaks your streaks, except one you sit out (your own pick in turns
+ * mode, where your rating doesn't score): that pauses them. `sitter` names who sits out each
+ * round, if anyone; their rating is ignored.
  */
-export function computeAwards(rounds: RateRound[]): AwardsSummary {
+export function computeAwards(
+  rounds: RateRound[],
+  sitter?: (round: RateRound) => string | undefined,
+): AwardsSummary {
   let pulse = new Map<string, number>();
   let sync = new Map<string, number>();
   const perRound: Award[][] = [];
@@ -126,24 +131,30 @@ export function computeAwards(rounds: RateRound[]): AwardsSummary {
       perRound.push([]);
       continue;
     }
+    const out = sitter?.(round);
     const scores = Object.entries(round.ratings)
-      .filter(([, r]) => r.score != null)
+      .filter(([id, r]) => r.score != null && id !== out)
       .map(([id, r]) => [id, r.score as number] as [string, number]);
+    // Streaks of whoever sits out carry over untouched.
+    const paused = (m: Map<string, number>, isTheirs: (key: string) => boolean) =>
+      new Map(out ? [...m].filter(([key]) => isTheirs(key)) : []);
+    const pausedPulse = paused(pulse, (id) => id === out);
+    const pausedSync = paused(sync, (key) => key.split('|').includes(out!));
     if (scores.length === 0) {
-      pulse = new Map();
-      sync = new Map();
+      pulse = pausedPulse;
+      sync = pausedSync;
       perRound.push([]);
       continue;
     }
     const mean = scores.reduce((a, [, s]) => a + s, 0) / scores.length;
 
-    const nextPulse = new Map<string, number>();
+    const nextPulse = new Map<string, number>(pausedPulse);
     if (scores.length >= AWARD_MIN_RATERS) {
       for (const [id, s] of scores) {
         if (Math.abs(s - mean) <= 1) nextPulse.set(id, (pulse.get(id) ?? 0) + 1);
       }
     }
-    const nextSync = new Map<string, number>();
+    const nextSync = new Map<string, number>(pausedSync);
     for (let i = 0; i < scores.length; i++) {
       for (let j = i + 1; j < scores.length; j++) {
         const [a, sa] = scores[i]!;

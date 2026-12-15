@@ -95,6 +95,27 @@ describe('streak awards', () => {
     expect(missed?.playerIds ?? []).not.toContain('alice');
   });
 
+  it('pauses the streaks of whoever sits out a song (their own pick), and ignores their rating', () => {
+    const rounds = songs(
+      { alice: 6, bob: 6, carol: 6, dave: 6 },
+      { alice: 6, bob: 6, carol: 6, dave: 6 },
+      { alice: 1, bob: 6, carol: 6, dave: 6 }, // Alice's own song: her 1 doesn't count
+      { alice: 6, bob: 6, carol: 6, dave: 6 },
+    ).map((r, i) => ({ ...r, ownerId: i === 2 ? 'alice' : 'bob' }));
+    const sitter = (r: RateRound) => (r.ownerId === 'alice' ? 'alice' : undefined);
+    const { perRound } = computeAwards(rounds, sitter);
+    // No Hot Take for Alice's unscored 1, and the others' Bullseye stands.
+    expect(perRound[2]!.some((a) => a.playerIds.includes('alice'))).toBe(false);
+    expect(perRound[2]!.find((a) => a.id === 'bullseye')?.playerIds).toEqual([
+      'bob',
+      'carol',
+      'dave',
+    ]);
+    // Alice's pulse streak was paused at 2 on her own song, so it completes on the fourth.
+    const pulse = perRound[3]!.find((a) => a.id === 'on-the-pulse')?.playerIds;
+    expect(pulse).toContain('alice');
+  });
+
   it('shows streaks of two or more as still running', () => {
     const { streaks } = computeAwards(
       songs({ alice: 6, bob: 6, carol: 6 }, { alice: 6, bob: 6, carol: 6 }),
