@@ -1,3 +1,4 @@
+import { DEFAULT_RATE_SETTINGS } from '@aux-royale/shared';
 import { describe, expect, it } from 'vitest';
 import {
   backoffDelay,
@@ -34,7 +35,15 @@ class FakeSocket {
   }
 }
 
-const lobby = { code: 'ABCDE', you: 'p1', hostId: 'p1', gameType: 'rate-playlist', players: [] };
+const lobby = {
+  code: 'ABCDE',
+  you: 'p1',
+  hostId: 'p1',
+  gameType: 'rate-playlist',
+  rateSettings: DEFAULT_RATE_SETTINGS,
+  game: null,
+  players: [],
+};
 const welcome = { t: 'welcome', protocol: 1, playerId: 'p1', sessionToken: 'tok', lobby };
 
 function setup() {
