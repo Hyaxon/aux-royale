@@ -3,7 +3,7 @@
  * index into a list of artwork the client draws; the body takes the player's color.
  * The web app's part lists must have exactly these lengths (a test checks).
  */
-export const AVATAR_PARTS = { base: 10, eyes: 9, mouth: 8, extra: 12 } as const;
+export const AVATAR_PARTS = { base: 10, eyes: 8, mouth: 6, extra: 15 } as const;
 export type AvatarPart = keyof typeof AVATAR_PARTS;
 export type Avatar = Record<AvatarPart, number>;
 export const AVATAR_PART_NAMES = Object.keys(AVATAR_PARTS) as AvatarPart[];
@@ -31,7 +31,7 @@ export function defaultAvatar(n: number): Avatar {
   return {
     base: (n * 3) % AVATAR_PARTS.base,
     eyes: (n * 2) % AVATAR_PARTS.eyes,
-    mouth: 1 + (n % (AVATAR_PARTS.mouth - 1)),
+    mouth: n % 3 === 0 ? 1 : 0,
     extra: 0,
   };
 }
