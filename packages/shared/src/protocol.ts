@@ -4,7 +4,13 @@ import type { RateGameView } from './games/rate';
 import type { LobbyErrorCode, LobbyView } from './lobby';
 
 /** Hard cap on an incoming WebSocket frame, checked before JSON parsing. */
+/** Limit for messages from players; keeps a misbehaving client from flooding a lobby. */
 export const MAX_MESSAGE_BYTES = 4096;
+/**
+ * Limit for messages from the server. Lobby updates grow with every song played (tracks,
+ * artwork, ratings), so they need far more room than player messages.
+ */
+export const MAX_SERVER_MESSAGE_BYTES = 1024 * 1024;
 
 const id = z.string().min(1).max(64);
 
@@ -87,8 +93,8 @@ export type ProtocolErrorCode =
 
 export type ParseResult<T> = { ok: true; message: T } | { ok: false; error: string };
 
-function parseWith<T>(schema: z.ZodType<T>, raw: string): ParseResult<T> {
-  if (raw.length > MAX_MESSAGE_BYTES) return { ok: false, error: 'Message too large.' };
+function parseWith<T>(schema: z.ZodType<T>, raw: string, maxLength: number): ParseResult<T> {
+  if (raw.length > maxLength) return { ok: false, error: 'Message too large.' };
   let data: unknown;
   try {
     data = JSON.parse(raw);
@@ -101,5 +107,6 @@ function parseWith<T>(schema: z.ZodType<T>, raw: string): ParseResult<T> {
     : { ok: false, error: 'Message does not match the protocol.' };
 }
 
-export const parseClientMessage = (raw: string) => parseWith(ClientMessage, raw);
-export const parseServerMessage = (raw: string) => parseWith(ServerMessage, raw);
+export const parseClientMessage = (raw: string) => parseWith(ClientMessage, raw, MAX_MESSAGE_BYTES);
+export const parseServerMessage = (raw: string) =>
+  parseWith(ServerMessage, raw, MAX_SERVER_MESSAGE_BYTES);
