@@ -1,6 +1,6 @@
 # Aux Royale
 
-Aux Royale is a browser-based multiplayer music game. Players join a lobby with a short code, with no account required, and play using public Spotify playlists. YouTube Music playlists have limited support.
+Pass the aux and let the group decide. Aux Royale is a multiplayer music game in the browser: start a lobby, share the code, and play with public Spotify playlists. Nobody needs an account. YouTube Music playlists work too, with fewer features.
 
 ## Game modes
 
