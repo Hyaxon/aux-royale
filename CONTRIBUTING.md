@@ -50,7 +50,8 @@ develop ────●──●──●──●──●───●───
   Scopes: `engine`, `worker`, `web`, `music`, `ci`, `deps`, `docs`.
 - One issue per PR. PR body must contain `Closes #<issue>`.
 - Keep PRs small (aim for < 400 changed lines excluding lockfiles).
-- CI (lint, typecheck, test, build) must pass before merging.
+- CI (lint, typecheck, test, build, and the end-to-end games) must pass before merging.
+- `npm run e2e` runs the end-to-end games locally: three browsers play each game against `wrangler dev`, with Spotify replaced by fixed test data (`MUSIC_FIXTURES=1`). It uses the Chrome you already have.
 
 ## Review & merge policy
 
