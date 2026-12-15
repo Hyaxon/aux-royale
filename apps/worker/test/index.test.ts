@@ -1,6 +1,7 @@
 import { env, runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test';
 import {
   HOST_GRACE_MS,
+  LOBBY_IDLE_MS,
   normalizeLobbyCode,
   type LobbyState,
   type ServerMessage,
@@ -295,5 +296,46 @@ describe('Rate the Playlist over the socket', () => {
     expect(await until(host, (m) => m.t === 'error')).toMatchObject({
       message: expect.stringMatching(/Nobody/),
     });
+  });
+});
+
+describe('idle cleanup', () => {
+  it('deletes a lobby nobody has been in for a while, and the code works again', async () => {
+    const { code } = await createLobbyWithClaim();
+    const stub = env.LOBBY.get(env.LOBBY.idFromName(code));
+    await runInDurableObject(stub, async (instance: Lobby, state) => {
+      expect(await state.storage.getAlarm()).not.toBeNull();
+      // Pretend nothing has happened for longer than the idle limit.
+      const s = (await state.storage.get<LobbyState>('lobby'))!;
+      s.lastActiveAt -= LOBBY_IDLE_MS;
+      await state.storage.put('lobby', s);
+      (instance as unknown as { state: LobbyState }).state = s;
+    });
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    await runInDurableObject(stub, async (_instance: Lobby, state) => {
+      expect(await state.storage.get('lobby')).toBeUndefined();
+      expect(await state.storage.getAlarm()).toBeNull();
+    });
+    // Joining now fails like any unknown code…
+    const ws = await connect(code);
+    const msg = await ws.next();
+    expect(msg).toMatchObject({ t: 'error', code: 'no_such_lobby' });
+    // …and the same code can be handed out again.
+    expect(await stub.initialize(code)).toEqual(expect.any(String));
+  });
+
+  it('keeps a lobby while someone is connected', async () => {
+    const { code, hostClaim } = await createLobbyWithClaim();
+    const host = await join(code, 'Alice', undefined, hostClaim);
+    const stub = env.LOBBY.get(env.LOBBY.idFromName(code));
+    await runInDurableObject(stub, async (instance: Lobby) => {
+      const s = (instance as unknown as { state: LobbyState }).state;
+      s.lastActiveAt -= LOBBY_IDLE_MS * 2;
+    });
+    await runDurableObjectAlarm(stub);
+    await runInDurableObject(stub, async (_i: Lobby, state) => {
+      expect(await state.storage.get('lobby')).toBeDefined();
+    });
+    host.close();
   });
 });

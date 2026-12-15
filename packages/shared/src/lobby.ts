@@ -35,6 +35,8 @@ export const NAME_MAX_LENGTH = 20;
 export const HOST_GRACE_MS = 30_000;
 /** How long a disconnected player's seat is held before they are removed. */
 export const SEAT_TIMEOUT_MS = 10 * 60_000;
+/** A lobby nobody is connected to is deleted after this long without activity. */
+export const LOBBY_IDLE_MS = 15 * 60_000;
 
 export interface Player {
   id: string;
@@ -50,6 +52,8 @@ export interface Player {
 export interface LobbyState {
   code: string;
   createdAt: number;
+  /** Time of the last player action (joins, leaves, ratings…); ticks don't count. */
+  lastActiveAt: number;
   hostId: string | null;
   /** Join order is significant: it decides host succession. */
   players: Player[];
@@ -123,6 +127,7 @@ export function createLobby(code: string, ctx: ReducerContext): LobbyState {
   return {
     code,
     createdAt: ctx.now,
+    lastActiveAt: ctx.now,
     hostId: null,
     players: [],
     gameType: GAME_TYPES[0],
@@ -183,6 +188,20 @@ export function reduceLobby(
   action: LobbyAction,
   ctx: ReducerContext,
 ): LobbyResult {
+  const result = reduce(state, action, ctx);
+  if (!result.ok || action.type === 'tick') return result;
+  return { ok: true, state: { ...result.state, lastActiveAt: ctx.now } };
+}
+
+/**
+ * Whether the lobby should be deleted: nobody connected and nothing has happened for
+ * `LOBBY_IDLE_MS`. The server checks this on its alarm.
+ */
+export function isLobbyIdle(state: LobbyState, now: number): boolean {
+  return !state.players.some((p) => p.connected) && now - state.lastActiveAt >= LOBBY_IDLE_MS;
+}
+
+function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): LobbyResult {
   switch (action.type) {
     case 'join': {
       if (state.players.length >= MAX_PLAYERS) {
@@ -363,6 +382,7 @@ function rateContext(state: LobbyState, now: number): RateContext {
 
 export function nextDeadline(state: LobbyState): number | null {
   const times: number[] = [];
+  if (!state.players.some((p) => p.connected)) times.push(state.lastActiveAt + LOBBY_IDLE_MS);
   if (state.game) {
     const connected = state.players.filter((p) => p.connected).map((p) => p.id);
     const t =
