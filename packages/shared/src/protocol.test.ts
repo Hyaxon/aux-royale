@@ -24,6 +24,16 @@ describe('parseServerMessage', () => {
         you: 'a',
         hostId: 'a',
         gameType: 'rate-playlist',
+        rateSettings: {
+          playlistMode: 'single',
+          pickerMode: 'host',
+          pickerId: null,
+          songCount: 10,
+          clipSeconds: 30,
+          scoring: 'consensus',
+          seed: '',
+        },
+        game: null,
         players: [{ id: 'a', name: 'A', connected: true, isHost: true }],
       },
     };

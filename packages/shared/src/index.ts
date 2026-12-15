@@ -9,3 +9,4 @@ export function clampInt(value: number, min: number, max: number): number {
 export * from './music/links';
 export * from './music/types';
 export * from './rng';
+export * from './games/rate';

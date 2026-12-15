@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createLobby,
+  HIDDEN_SEED,
   HOST_GRACE_MS,
   nextDeadline,
   SEAT_TIMEOUT_MS,
@@ -175,5 +176,63 @@ describe('claimHost', () => {
   });
   it('rejects unknown players', () => {
     expect(applyErr(threePlayers(), { type: 'claimHost', playerId: 'zzz' })).toBe('no_such_player');
+  });
+});
+
+describe('game settings and lifecycle', () => {
+  it('lets only the host change settings and hides a custom seed from others', () => {
+    const s = threePlayers();
+    expect(applyErr(s, { type: 'updateSettings', by: 'b', rate: { songCount: 5 } })).toBe(
+      'not_host',
+    );
+    const set = apply(s, { type: 'updateSettings', by: 'a', rate: { songCount: 5, seed: 'abc' } });
+    expect(set.rateSettings.songCount).toBe(5);
+    expect(projectLobby(set, 'a').rateSettings.seed).toBe('abc');
+    expect(projectLobby(set, 'b').rateSettings.seed).toBe(HIDDEN_SEED);
+  });
+
+  it('starts a game, locks settings while it runs, and returns to the lobby on endGame', () => {
+    let s = apply(threePlayers(), { type: 'startGame', by: 'a', generatedSeed: 'gen' });
+    expect(s.game?.phase.kind).toBe('choosing');
+    expect(applyErr(s, { type: 'updateSettings', by: 'a', rate: { songCount: 2 } })).toBe(
+      'game_error',
+    );
+    expect(applyErr(s, { type: 'startGame', by: 'a', generatedSeed: 'x' })).toBe('game_error');
+    expect(projectLobby(s, 'b').game?.pickerId).toBe('a');
+    s = apply(s, { type: 'endGame', by: 'a' });
+    expect(s.game).toBeNull();
+  });
+
+  it('does not start Who Picked It? yet', () => {
+    const s = apply(threePlayers(), { type: 'updateSettings', by: 'a', gameType: 'who-picked' });
+    expect(applyErr(s, { type: 'startGame', by: 'a', generatedSeed: 'x' })).toBe('game_error');
+  });
+
+  it('includes game deadlines in nextDeadline', () => {
+    let s = apply(threePlayers(), { type: 'startGame', by: 'a', generatedSeed: 'gen' });
+    s = apply(s, {
+      type: 'submitPlaylist',
+      by: 'a',
+      url: 'https://open.spotify.com/playlist/1Fh8wz098qGKlPmFZurvTw',
+    });
+    const r = reduceLobby(
+      s,
+      {
+        type: 'playlistLoaded',
+        playlist: {
+          source: 'spotify',
+          id: 'p',
+          name: 'P',
+          totalItems: 1,
+          truncated: false,
+          tracks: [{ source: 'spotify', id: 't', title: 'T', artists: [], durationMs: 1000 }],
+        },
+      },
+      { now: 0 },
+    );
+    if (!r.ok) throw new Error(r.error.message);
+    const phase = r.state.game!.phase;
+    expect(phase.kind).toBe('playing');
+    if (phase.kind === 'playing') expect(nextDeadline(r.state)).toBe(phase.endsAt);
   });
 });

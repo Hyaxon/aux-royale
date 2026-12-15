@@ -1,7 +1,15 @@
-import { parseMusicLink, type PlaylistError, type PlaylistErrorCode } from '@aux-royale/shared';
-import { SpotifyClient } from './spotify';
+import {
+  parseMusicLink,
+  type MusicLink,
+  type Playlist,
+  type PlaylistError,
+  type PlaylistErrorCode,
+} from '@aux-royale/shared';
+import { SpotifyClient, type PlaylistResult } from './spotify';
 
 const CACHE_TTL_SECONDS = 600;
+/** Bump when the cached payload shape changes. */
+const CACHE_VERSION = 'v2';
 const STATUS: Record<PlaylistErrorCode, number> = {
   invalid_link: 400,
   not_found: 404,
@@ -18,44 +26,62 @@ function spotifyClient(env: Env): SpotifyClient | null {
   return spotify;
 }
 
+const failure = (code: PlaylistErrorCode, message: string): PlaylistResult => ({
+  ok: false,
+  error: { code, message },
+});
+
+/**
+ * Load a playlist from a pasted link, with a shared 10-minute cache.
+ * Used by the HTTP route and by lobbies when a game starts.
+ */
+export async function loadPlaylist(
+  env: Env,
+  raw: string,
+  waitUntil?: (p: Promise<unknown>) => void,
+): Promise<PlaylistResult> {
+  const parsed = parseMusicLink(raw);
+  if (!parsed.ok) return failure('invalid_link', parsed.error);
+  const link: MusicLink = parsed.link;
+  if (link.kind !== 'playlist')
+    return failure('invalid_link', 'That’s a track link. Paste a playlist.');
+  if (link.source === 'youtube')
+    return failure('unsupported', 'YouTube playlists are coming soon.');
+
+  const cacheKey = new Request(
+    `https://cache.aux-royale.internal/${CACHE_VERSION}/playlist/spotify/${link.id}`,
+  );
+  const cache = typeof caches === 'undefined' ? null : caches.default;
+  const hit = await cache?.match(cacheKey).catch(() => undefined);
+  if (hit) {
+    const cached = (await hit.json().catch(() => null)) as Playlist | null;
+    if (cached && Array.isArray(cached.tracks)) return { ok: true, playlist: cached };
+  }
+
+  const client = spotifyClient(env);
+  if (!client) return failure('upstream_error', 'Spotify isn’t set up on this server.');
+  const result = await client.getPlaylist(link.id);
+  if (result.ok && cache) {
+    const put = cache
+      .put(
+        cacheKey,
+        Response.json(result.playlist, {
+          headers: { 'cache-control': `public, max-age=${CACHE_TTL_SECONDS}` },
+        }),
+      )
+      .catch(() => {});
+    if (waitUntil) waitUntil(put);
+    else await put;
+  }
+  return result;
+}
+
 const errorResponse = (error: PlaylistError) =>
   Response.json({ error }, { status: STATUS[error.code] });
 
 /** GET /api/playlist?url=<playlist link> */
 export async function handlePlaylist(request: Request, env: Env, ctx: ExecutionContext) {
   const raw = new URL(request.url).searchParams.get('url') ?? '';
-  const parsed = parseMusicLink(raw);
-  if (!parsed.ok) return errorResponse({ code: 'invalid_link', message: parsed.error });
-  const { link } = parsed;
-  if (link.kind !== 'playlist') {
-    return errorResponse({
-      code: 'invalid_link',
-      message: 'That’s a track link. Paste a playlist.',
-    });
-  }
-  if (link.source === 'youtube') {
-    return errorResponse({ code: 'unsupported', message: 'YouTube playlists are coming soon.' });
-  }
-
-  const cacheKey = new Request(`https://cache.aux-royale.internal/playlist/spotify/${link.id}`);
-  const cache = caches.default;
-  const hit = await cache.match(cacheKey);
-  if (hit) return hit;
-
-  const client = spotifyClient(env);
-  if (!client) {
-    return errorResponse({
-      code: 'upstream_error',
-      message: 'Spotify isn’t set up on this server.',
-    });
-  }
-  const result = await client.getPlaylist(link.id);
-  if (!result.ok) return errorResponse(result.error);
-
-  const response = Response.json(
-    { playlist: result.playlist },
-    { headers: { 'cache-control': `public, max-age=${CACHE_TTL_SECONDS}` } },
-  );
-  ctx.waitUntil(cache.put(cacheKey, response.clone()));
-  return response;
+  const result = await loadPlaylist(env, raw, (p) => ctx.waitUntil(p));
+  return result.ok ? Response.json({ playlist: result.playlist }) : errorResponse(result.error);
 }

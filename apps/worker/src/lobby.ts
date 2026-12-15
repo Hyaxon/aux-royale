@@ -6,12 +6,14 @@ import {
   projectLobby,
   PROTOCOL_VERSION,
   reduceLobby,
+  seedFromBytes,
   type ClientMessage,
   type LobbyAction,
   type LobbyState,
   type ProtocolErrorCode,
   type ServerMessage,
 } from '@aux-royale/shared';
+import { loadPlaylist } from './music/playlistRoute';
 
 /** Survives hibernation via serializeAttachment. */
 interface Attachment {
@@ -40,7 +42,9 @@ export class Lobby extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     void ctx.blockConcurrencyWhile(async () => {
-      this.state = await ctx.storage.get<LobbyState>(STORAGE_KEY);
+      const stored = await ctx.storage.get<LobbyState>(STORAGE_KEY);
+      // Fill in fields added after the lobby was stored.
+      this.state = stored && { ...createLobby(stored.code, { now: stored.createdAt }), ...stored };
     });
   }
 
@@ -98,6 +102,30 @@ export class Lobby extends DurableObject<Env> {
       }
     }
     if (action.type === 'leave') ws.close(1000, 'left');
+    this.broadcast();
+
+    const phase = result.state.game?.phase;
+    if (action.type === 'submitPlaylist' && phase?.kind === 'loading') {
+      this.ctx.waitUntil(this.loadGamePlaylist(phase.url));
+    }
+  }
+
+  /** Fetch the chosen playlist, then feed the result back through the reducer. */
+  private async loadGamePlaylist(url: string) {
+    const result = await loadPlaylist(this.env, url).catch((e: unknown) => {
+      console.error('Playlist load crashed', e);
+      return {
+        ok: false as const,
+        error: { code: 'upstream_error' as const, message: 'Couldn’t load that playlist.' },
+      };
+    });
+    if (!this.state) return;
+    const action: LobbyAction = result.ok
+      ? { type: 'playlistLoaded', playlist: result.playlist }
+      : { type: 'playlistFailed', message: result.error.message };
+    const next = reduceLobby(this.state, action, { now: Date.now() });
+    if (!next.ok) return;
+    await this.commit(next.state);
     this.broadcast();
   }
 
@@ -239,7 +267,31 @@ function toAction(
   msg: Exclude<ClientMessage, { t: 'hello' | 'ping' }>,
   playerId: string,
 ): LobbyAction {
+  const by = playerId;
   switch (msg.t) {
+    case 'updateSettings':
+      return {
+        type: 'updateSettings',
+        by,
+        ...(msg.gameType && { gameType: msg.gameType }),
+        ...(msg.rate && { rate: msg.rate }),
+      };
+    case 'startGame':
+      return {
+        type: 'startGame',
+        by,
+        generatedSeed: seedFromBytes(crypto.getRandomValues(new Uint8Array(8))),
+      };
+    case 'endGame':
+      return { type: 'endGame', by };
+    case 'submitPlaylist':
+      return { type: 'submitPlaylist', by, url: msg.url };
+    case 'rate':
+      return { type: 'rate', by, index: msg.index, score: msg.score };
+    case 'heart':
+      return { type: 'heart', by, index: msg.index, on: msg.on };
+    case 'skip':
+      return { type: 'skip', by };
     case 'rename':
       return { type: 'rename', playerId, name: msg.name };
     case 'kick':
