@@ -125,6 +125,53 @@ describe('SpotifyClient.getPlaylist', () => {
   });
 });
 
+describe('SpotifyClient.getAlbum', () => {
+  it('reads an album like a playlist, paging and giving tracks the album cover', async () => {
+    const calls: string[] = [];
+    const t = (n: number) => ({ ...track(n).item, album: undefined });
+    const fetchFn = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url.replace('https://api.spotify.com/v1', ''));
+      if (url.includes('accounts.spotify.com')) {
+        return Response.json({ access_token: 'tok', expires_in: 3600 });
+      }
+      if (url.includes('/tracks?')) {
+        return Response.json({ items: [t(50), t(51), t(1)], next: null });
+      }
+      return Response.json({
+        name: 'Big Album',
+        artists: [{ name: 'Band' }, { name: 'Guest' }],
+        images: [{ url: 'cover', width: 640 }],
+        total_tracks: 53,
+        tracks: { items: Array.from({ length: 50 }, (_, i) => t(i)), next: 'more', total: 53 },
+      });
+    }) as typeof fetch;
+    const client = new SpotifyClient('id', 'secret', fetchFn);
+    const r = await client.getAlbum(PL);
+    if (!r.ok) throw new Error(r.error.message);
+    expect(r.playlist).toMatchObject({
+      kind: 'album',
+      name: 'Big Album',
+      owner: 'Band, Guest',
+      artworkUrl: 'cover',
+      totalItems: 53,
+    });
+    // 52 distinct: the repeated track is dropped.
+    expect(r.playlist.tracks).toHaveLength(52);
+    expect(r.playlist.tracks[0]).toMatchObject({ album: 'Big Album', artworkUrl: 'cover' });
+    expect(calls.filter((c) => c.startsWith('/albums'))).toEqual([
+      `/albums/${PL}`,
+      `/albums/${PL}/tracks?limit=50&offset=50`,
+    ]);
+  });
+
+  it('reports a missing album in plain words', async () => {
+    const client = new SpotifyClient('id', 'secret', fakeSpotify({ status: 404 }).fetchFn);
+    const r = await client.getAlbum(PL);
+    expect(r).toMatchObject({ ok: false, error: { code: 'not_found', message: /album/ } });
+  });
+});
+
 describe('SpotifyClient default fetch', () => {
   it('calls the global fetch without an illegal invocation', async () => {
     const original = globalThis.fetch;
@@ -239,5 +286,15 @@ describe('fixture Spotify (end-to-end tests only)', () => {
     const track = await client.getTrack(search.tracks[0]!.id);
     expect(track.ok && track.track.title).toBe('Night Bus');
     expect((await client.getPlaylist('E2Emissing000000000000')).ok).toBe(false);
+  });
+
+  it('serves albums', async () => {
+    const { fixtureFetch, FIXTURE_ALBUMS } = await import('../src/music/fixtures');
+    const client = new SpotifyClient('e2e', 'e2e', fixtureFetch);
+    const album = await client.getAlbum(Object.keys(FIXTURE_ALBUMS)[0]!);
+    if (!album.ok) throw new Error(album.error.message);
+    expect(album.playlist).toMatchObject({ kind: 'album', name: 'Fixture Sessions' });
+    expect(album.playlist.tracks).toHaveLength(6);
+    expect(album.playlist.tracks.every((t) => t.album === 'Fixture Sessions')).toBe(true);
   });
 });

@@ -36,6 +36,10 @@ export const FIXTURE_PLAYLISTS: Record<string, { name: string; tracks: number[] 
   [id('E2Eplaylist', 3)]: { name: 'Third Wheel', tracks: [0, 2, 4, 6, 8, 10] },
 };
 
+export const FIXTURE_ALBUMS: Record<string, { name: string; tracks: number[] }> = {
+  [id('E2Ealbum', 1)]: { name: 'Fixture Sessions', tracks: [1, 3, 5, 7, 9, 11] },
+};
+
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
 export const fixtureFetch = (input: RequestInfo | URL): Promise<Response> => {
@@ -63,6 +67,21 @@ export const fixtureFetch = (input: RequestInfo | URL): Promise<Response> => {
     if (!p) return Promise.resolve(json({ error: { status: 404 } }, 404));
     return Promise.resolve(
       json({ items: p.tracks.map((i) => ({ item: FIXTURE_TRACKS[i] })), next: null }),
+    );
+  }
+  if ((m = /^\/albums\/([^/]+)$/.exec(path))) {
+    const a = FIXTURE_ALBUMS[m[1]!];
+    if (!a) return Promise.resolve(json({ error: { status: 404 } }, 404));
+    // Album track lists leave out the album itself.
+    const items = a.tracks.map((i) => ({ ...FIXTURE_TRACKS[i]!, album: undefined }));
+    return Promise.resolve(
+      json({
+        name: a.name,
+        artists: [{ name: 'The Examples' }],
+        images: [],
+        total_tracks: items.length,
+        tracks: { items, next: null, total: items.length },
+      }),
     );
   }
   if (path === '/search') {

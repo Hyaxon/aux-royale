@@ -99,3 +99,23 @@ describe('moving a profile', () => {
     expect(importProfile(exportProfile().slice(0, -3))).toMatchObject({ ok: false });
   });
 });
+
+describe('saved albums', () => {
+  const ALBUM = {
+    source: 'spotify' as const,
+    kind: 'album' as const,
+    id: '4aawyAB9vmqN3uQ7FjRGTy',
+    name: 'Album',
+  };
+
+  it('keep their kind through saving, links and profile codes', () => {
+    savePlaylist(ALBUM);
+    savePlaylist(ROAD);
+    expect(saved()[1]).toMatchObject({ kind: 'album' });
+    expect(playlistUrl(ALBUM)).toBe(`https://open.spotify.com/album/${ALBUM.id}`);
+    const code = exportProfile();
+    store.clear();
+    expect(importProfile(code)).toEqual({ ok: true, added: 2 });
+    expect(saved().map((p) => ('kind' in p ? p.kind : undefined))).toEqual([undefined, 'album']);
+  });
+});

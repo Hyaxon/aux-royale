@@ -79,7 +79,7 @@ console.log('wrote docs/screenshots/lobby.png');
 await page.getByLabel('Seed').fill('readme');
 await page.getByLabel('Seed').press('Enter');
 await page.getByRole('button', { name: 'Start game' }).click();
-await page.getByLabel('Playlist link').fill(PLAYLIST);
+await page.getByLabel('Playlist or album link').fill(PLAYLIST);
 await page.getByRole('button', { name: 'Use this playlist' }).click();
 const ratings = [
   [8, 6, 7],

@@ -132,6 +132,65 @@ export class SpotifyClient {
     }
   }
 
+  /**
+   * An album, read like a playlist. Album track lists leave out the album itself, so each track
+   * gets the album's name and cover.
+   */
+  async getAlbum(id: string, maxTracks = MAX_PLAYLIST_TRACKS): Promise<PlaylistResult> {
+    try {
+      type Page = { items?: (SpotifyTrackItem | null)[]; next?: string | null; total?: number };
+      const meta = await this.get<{
+        name: string;
+        artists?: { name: string }[];
+        images?: SpotifyImage[];
+        total_tracks?: number;
+        tracks?: Page;
+      }>(`/albums/${id}`);
+      const album = { name: meta.name, images: meta.images };
+      const totalItems = meta.total_tracks ?? meta.tracks?.total ?? 0;
+      const tracks: Track[] = [];
+      const seen = new Set<string>();
+      const add = (page: Page | undefined) => {
+        for (const t of page?.items ?? []) {
+          const track = t && normalizeTrack({ track: { ...t, album } });
+          if (track && !seen.has(track.id) && tracks.length < maxTracks) {
+            seen.add(track.id);
+            tracks.push(track);
+          }
+        }
+      };
+      add(meta.tracks);
+      let offset = meta.tracks?.items?.length ?? 0;
+      let more = Boolean(meta.tracks?.next);
+      while (more && offset < Math.min(totalItems, maxTracks)) {
+        const page = await this.get<Page>(
+          `/albums/${id}/tracks?limit=${PAGE_SIZE}&offset=${offset}`,
+        );
+        add(page);
+        const n = page.items?.length ?? 0;
+        more = Boolean(page.next) && n > 0;
+        offset += n;
+      }
+      const artists = (meta.artists ?? []).map((a) => a.name).filter(Boolean);
+      return {
+        ok: true,
+        playlist: {
+          source: 'spotify',
+          kind: 'album',
+          id,
+          name: meta.name,
+          ...(artists.length > 0 && { owner: artists.join(', ') }),
+          ...(pickImage(meta.images) && { artworkUrl: pickImage(meta.images) }),
+          totalItems,
+          truncated: totalItems > maxTracks,
+          tracks,
+        },
+      };
+    } catch (e) {
+      return { ok: false, error: toPlaylistError(e, 'album') };
+    }
+  }
+
   /** Track search, best matches first. */
   async searchTracks(query: string, limit = SEARCH_LIMIT): Promise<TracksResult> {
     try {
@@ -198,6 +257,7 @@ export class SpotifyClient {
 
 const NOT_FOUND = {
   playlist: "Couldn't find that playlist. Make sure it's public.",
+  album: "Couldn't find that album.",
   track: "Couldn't find that song.",
   search: "Couldn't search for that.",
 };

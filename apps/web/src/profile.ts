@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import {
   isAvatar,
+  isSongList,
   isPlayerColor,
   randomAvatar,
   type Avatar,
@@ -28,6 +29,8 @@ const LABEL_MAX_LENGTH = 60;
 export interface SavedPlaylist {
   source: MusicSource;
   id: string;
+  /** Spotify albums save like playlists; missing means a playlist. */
+  kind?: 'album';
   /** Title from the service when saved; the player can rename it. */
   name: string;
   artworkUrl?: string;
@@ -72,10 +75,10 @@ export function saveColor(color: PlayerColor) {
   changed();
 }
 
-export const playlistUrl = (p: Pick<SavedPlaylist, 'source' | 'id'>) =>
+export const playlistUrl = (p: Pick<SavedPlaylist, 'source' | 'id' | 'kind'>) =>
   musicLinkUrl(
     p.source === 'spotify'
-      ? { source: 'spotify', kind: 'playlist', id: p.id }
+      ? { source: 'spotify', kind: p.kind === 'album' ? 'album' : 'playlist', id: p.id }
       : { source: 'youtube', kind: 'playlist', id: p.id },
   );
 
@@ -87,14 +90,23 @@ function toSaved(raw: unknown): SavedPlaylist | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   if ((r.source !== 'spotify' && r.source !== 'youtube') || typeof r.id !== 'string') return null;
-  const parsed = parseMusicLink(playlistUrl({ source: r.source, id: r.id }));
-  if (!parsed.ok || parsed.link.kind !== 'playlist') return null;
+  const album = r.source === 'spotify' && r.kind === 'album';
+  const parsed = parseMusicLink(
+    playlistUrl({ source: r.source, id: r.id, ...(album && { kind: 'album' as const }) }),
+  );
+  if (!parsed.ok || !isSongList(parsed.link)) return null;
   const name = cleanLabel(r.name) || 'Untitled playlist';
   const art =
     typeof r.artworkUrl === 'string' && /^https:\/\/[^\s"'<>]+$/.test(r.artworkUrl)
       ? r.artworkUrl
       : undefined;
-  return { source: parsed.link.source, id: parsed.link.id, name, ...(art && { artworkUrl: art }) };
+  return {
+    source: parsed.link.source,
+    id: parsed.link.id,
+    ...(album && { kind: 'album' as const }),
+    name,
+    ...(art && { artworkUrl: art }),
+  };
 }
 
 function readPlaylists(): SavedPlaylist[] {
@@ -185,7 +197,9 @@ const fromBase64Url = (code: string) =>
 
 /** Artwork is left out to keep the code short; it comes back the next time you play the list. */
 export function exportProfile(): string {
-  const playlists = readPlaylists().map((p) => [p.source === 'spotify' ? 's' : 'y', p.id, p.name]);
+  // s = Spotify playlist, a = Spotify album, y = YouTube playlist.
+  const tag = (p: SavedPlaylist) => (p.source === 'youtube' ? 'y' : p.kind === 'album' ? 'a' : 's');
+  const playlists = readPlaylists().map((p) => [tag(p), p.id, p.name]);
   return CODE_PREFIX + toBase64Url(JSON.stringify({ n: loadName(), p: playlists }));
 }
 
@@ -206,7 +220,12 @@ export function importProfile(code: string): ImportResult {
   const incoming = (Array.isArray(data.p) ? data.p : [])
     .map((row: unknown) =>
       Array.isArray(row)
-        ? toSaved({ source: row[0] === 's' ? 'spotify' : 'youtube', id: row[1], name: row[2] })
+        ? toSaved({
+            source: row[0] === 'y' ? 'youtube' : 'spotify',
+            ...(row[0] === 'a' && { kind: 'album' }),
+            id: row[1],
+            name: row[2],
+          })
         : null,
     )
     .filter((p): p is SavedPlaylist => p !== null);

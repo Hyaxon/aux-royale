@@ -23,7 +23,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: `npx wrangler dev --port ${PORT} --var MUSIC_FIXTURES:1`,
+    // Own storage folder, so a running `npm run dev` can't lock the test's lobbies (or see them).
+    command: `npx wrangler dev --port ${PORT} --var MUSIC_FIXTURES:1 --persist-to .wrangler/e2e-state`,
     cwd: '../apps/worker',
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: !process.env.CI,

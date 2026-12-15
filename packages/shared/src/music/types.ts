@@ -14,6 +14,8 @@ export interface Track {
 
 export interface Playlist {
   source: MusicSource;
+  /** Albums load like playlists; this only changes the wording. Missing means playlist. */
+  kind?: 'playlist' | 'album';
   id: string;
   name: string;
   owner?: string;
