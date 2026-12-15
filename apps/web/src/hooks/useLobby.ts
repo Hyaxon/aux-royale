@@ -8,6 +8,8 @@ export interface LobbyHook {
   error: string | null;
   send: (msg: ClientMessage) => void;
   leave: () => void;
+  /** Current time on the server's clock. */
+  serverNow: () => number;
 }
 
 /** Connects to a lobby for as long as the component is mounted. */
@@ -49,5 +51,6 @@ export function useLobby(code: string, name: string | null): LobbyHook {
       conn.current?.send(msg);
     },
     leave: () => conn.current?.leave(),
+    serverNow: () => conn.current?.serverNow() ?? Date.now(),
   };
 }

@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { NAME_MAX_LENGTH } from '@aux-royale/shared';
+import { GameScreen } from '../game/GameScreen';
+import { SettingsPanel } from '../game/SettingsPanel';
 import { useLobby } from '../hooks/useLobby';
 import type { ConnectionStatus } from '../net/lobbyConnection';
 import { loadName, saveName } from '../profile';
@@ -49,8 +51,9 @@ function NamePrompt({ code, onDone }: { code: string; onDone: (name: string) => 
 }
 
 function LobbyRoom({ code, name }: { code: string; name: string }) {
-  const { status, lobby, error, send, leave } = useLobby(code, name);
+  const { status, lobby, error, send, leave, serverNow } = useLobby(code, name);
   const [copied, setCopied] = useState(false);
+  const [soundOn, setSoundOn] = useState(false);
 
   if (status.kind === 'closed') {
     return (
@@ -73,6 +76,32 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   }
+
+  if (lobby?.game) {
+    return (
+      <main className="shell">
+        <ConnectionBanner status={status} />
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        {!soundOn && lobby.game.phase.kind !== 'results' && (
+          // Browsers only allow audio after a tap; this also starts the first song in sync.
+          <button className="btn primary big sound-on" onClick={() => setSoundOn(true)}>
+            Tap to turn on sound
+          </button>
+        )}
+        <GameScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
+      </main>
+    );
+  }
+
+  const settings = lobby?.rateSettings;
+  const canStart =
+    !!lobby &&
+    !(settings?.pickerMode === 'player' && !settings.pickerId) &&
+    lobby.gameType === 'rate-playlist';
 
   return (
     <main className="shell">
@@ -128,11 +157,22 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
         </ul>
       </section>
 
-      <p className="muted center">
-        {amHost
-          ? 'Send the code or invite link to get people in.'
-          : 'Hang tight, the host will start the game.'}
-      </p>
+      {lobby && <SettingsPanel lobby={lobby} isHost={amHost} send={send} />}
+
+      {amHost ? (
+        <button
+          className="btn primary big"
+          disabled={!canStart}
+          onClick={() => {
+            setSoundOn(true);
+            send({ t: 'startGame' });
+          }}
+        >
+          Start game
+        </button>
+      ) : (
+        <p className="muted center">Hang tight, the host will start the game.</p>
+      )}
 
       <button
         className="btn ghost"
