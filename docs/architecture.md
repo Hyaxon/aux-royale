@@ -25,11 +25,11 @@
 
 ### Packages (npm workspaces monorepo)
 
-| Path | What |
-|---|---|
+| Path              | What                                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/shared` | **Pure, transport-agnostic game engine**: state types, protocol messages, reducers, scoring, seeded PRNG. No I/O. Used by both client and server. |
-| `apps/worker` | Cloudflare Worker + `Lobby` Durable Object. Wires WebSockets to the engine; proxies music APIs so secrets stay server-side. |
-| `apps/web` | React SPA. Renders engine state, sends intents, controls the embedded players. |
+| `apps/worker`     | Cloudflare Worker + `Lobby` Durable Object. Wires WebSockets to the engine; proxies music APIs so secrets stay server-side.                       |
+| `apps/web`        | React SPA. Renders engine state, sends intents, controls the embedded players.                                                                    |
 
 Because the engine is a pure reducer `(state, action) -> state`, the transport could later be swapped
 (e.g. P2P/WebRTC) without touching game rules.
@@ -42,15 +42,16 @@ reveal, and the random seed (until the game ends) never reach other browsers.
 
 ## Music sources
 
-| Source | Read playlists | Playback without sign-in |
-|---|---|---|
-| Spotify | Web API, client-credentials flow (secret in Worker) | Spotify Embed iFrame API: 30 s preview when logged out, full track if the listener is logged into Spotify in that browser |
-| YouTube / YouTube Music | YouTube Data API v3 with API key (10k units/day free; playlist pages cost 1 unit) | YouTube IFrame Player API: full track |
+| Source                  | Read playlists                                                                    | Playback without sign-in                                                                                                  |
+| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Spotify                 | Web API, client-credentials flow (secret in Worker)                               | Spotify Embed iFrame API: 30 s preview when logged out, full track if the listener is logged into Spotify in that browser |
+| YouTube / YouTube Music | YouTube Data API v3 with API key (10k units/day free; playlist pages cost 1 unit) | YouTube IFrame Player API: full track                                                                                     |
 
 The host sets a **clip length** (e.g. 30 s / 60 s / full). Spotify tracks are capped at the preview length for logged-out listeners.
 Playlist responses are cached in the Worker (Cache API) to save quota.
 
 Known constraints:
+
 - Spotify restricts some endpoints for new apps (e.g. Spotify-owned editorial/algorithmic playlists may be unreadable). User-created public playlists work.
 - YouTube Music playlist URLs (`music.youtube.com/playlist?list=...`) map onto YouTube playlist IDs.
 
