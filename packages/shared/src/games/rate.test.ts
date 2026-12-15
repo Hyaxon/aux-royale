@@ -14,6 +14,7 @@ import {
   START_LEAD_MS,
   startRateGame,
   tickRate,
+  roundPoints,
   topRatingPoints,
   type RateAction,
   type RateContext,
@@ -376,19 +377,19 @@ describe('turns mode', () => {
   });
 
   describe('Top Ratings', () => {
-    it('does not let you rate your own song, and does not wait for you to', () => {
+    it('lets you rate your own song for fun, without waiting for you to', () => {
       let g = turns();
       const owner = g.rounds[0]!.ownerId;
       const others = players.filter((id) => id !== owner);
-      expect(actErr(g, { type: 'rate', by: owner, index: 0, score: 10 })).toMatch(/yours/);
-      expect(projectRate(g, owner).rounds[0]!.canRate).toBe(false);
-      expect(projectRate(g, others[0]!).rounds[0]!.canRate).toBe(true);
+      expect(projectRate(g, owner).rounds[0]!.canRate).toBe(true);
+      expect(projectRate(g, owner).rounds[0]!.unscoredId).toBe(owner);
+      g = act(g, { type: 'rate', by: owner, index: 0, score: 10 });
+      expect(g.rounds[0]!.ratings[owner]?.score).toBe(10);
       const late = START_LEAD_MS + MIN_LISTEN_MS + 1;
       for (const by of others) g = act(g, { type: 'rate', by, index: 0, score: 7 }, late);
       expect(g.phase.kind).toBe('reveal');
-      // Hearting your own song is fine; hearts are cosmetic.
-      const hearted = act(g, { type: 'heart', by: owner, index: 0, on: true });
-      expect(hearted.rounds[0]!.ratings[owner]).toEqual({ score: null, heart: true });
+      // The owner's 10 doesn't lift their score.
+      expect(roundPoints(g, g.rounds[0]!)).toEqual({ [owner]: 7 });
     });
 
     it('gives the owner the mean of the others’ ratings and nobody else anything', () => {
@@ -460,11 +461,20 @@ describe('consensus scoring', () => {
     expect(consensusTotals(g)).toEqual({ alice: 8, bob: 8, carol: 0 }); // mean 7, each 1 away
   });
 
-  it('works in turns mode too, where everyone rates every song', () => {
+  it('in turns mode, scores nothing for rating your own song and leaves it out of the mean', () => {
     let g = turns({ scoring: 'consensus' });
     const owner = g.rounds[0]!.ownerId;
-    g = act(g, { type: 'rate', by: owner, index: 0, score: 9 });
-    expect(g.rounds[0]!.ratings[owner]?.score).toBe(9);
+    const [x, y] = players.filter((id) => id !== owner);
+    g = act(g, { type: 'rate', by: owner, index: 0, score: 1 });
+    g = act(g, { type: 'rate', by: x!, index: 0, score: 8 });
+    g = act(g, { type: 'rate', by: y!, index: 0, score: 6 }, START_LEAD_MS + MIN_LISTEN_MS + 1);
+    expect(g.phase.kind).toBe('reveal');
+    // Mean of the others is 7; the owner's 1 neither scores nor drags the mean down.
+    expect(roundPoints(g, g.rounds[0]!)).toEqual({ [x!]: 8, [y!]: 8 });
+    const view = projectRate(g, x!).rounds[0]!;
+    expect(view.mean).toBe(7);
+    expect(view.ratings?.[owner]).toBe(1);
+    expect(consensusTotals(g, 1)[owner]).toBe(0);
   });
 });
 
