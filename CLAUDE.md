@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Project: Aux Royale, an online music party game. Read `docs/architecture.md` and `CONTRIBUTING.md` first.
+Project: Aux Royale, a browser-based multiplayer music game. Read `docs/architecture.md` and `CONTRIBUTING.md` first.
 
 ## Workflow rules (must follow)
 
@@ -23,3 +23,8 @@ Project: Aux Royale, an online music party game. Read `docs/architecture.md` and
 - `npm install`: install all workspaces
 - `npm run dev`: web + worker locally
 - `npm run lint` · `npm run typecheck` · `npm test` · `npm run build`
+
+## Writing style
+
+- Professional, neutral product voice in UI copy, docs, issues and PRs: no emojis, novelty names or hype.
+- Sample and test data use plain generic names (Alice, Bob, Carol). Never use the owner's name.
