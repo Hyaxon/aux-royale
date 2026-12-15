@@ -47,13 +47,13 @@ export function HomePage() {
   }
 
   return (
-    <main className="shell">
+    <main className="shell wide home">
       <header className="hero">
         <h1>Aux Royale</h1>
         <p className="muted">Pass the aux. Let the group decide.</p>
       </header>
 
-      <section className="card">
+      <section className="card home-start">
         <label className="field">
           <span>Your name</span>
           <input
@@ -95,7 +95,9 @@ export function HomePage() {
         )}
       </section>
 
-      <MyPlaylists onImported={() => setName((current) => current || loadName())} />
+      <div className="home-playlists">
+        <MyPlaylists onImported={() => setName((current) => current || loadName())} />
+      </div>
 
       <section className="modes">
         <article>

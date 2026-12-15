@@ -14,7 +14,9 @@ import {
 } from '@aux-royale/shared';
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { useNow } from '../hooks/useNow';
-import { PlayerAvatar, PlayerDot } from './PlayerAvatar';
+import { PlayerAvatar } from './PlayerAvatar';
+import { Scoreboard } from './Scoreboard';
+import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
 import { SavedArt } from '../pages/MyPlaylists';
 import { isSaved, playlistUrl, savePlaylist, useSavedPlaylists } from '../profile';
 import { SongPlayer } from '../player/SongPlayer';
@@ -39,52 +41,99 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
       : undefined;
 
   return (
-    <div className="game">
+    <div className={phase.kind === 'results' ? 'game' : 'game with-side'}>
       <Announce text={announceRate(game, current, nameOf)} />
       <GameHeader game={game} current={current} nameOf={nameOf} you={lobby.you} />
-      {phase.kind === 'choosing' &&
-        (game.pickerId ? (
-          <ChoosingSingle lobby={lobby} game={game} send={send} nameOf={nameOf} />
-        ) : (
-          <ChoosingTurns lobby={lobby} game={game} send={send} nameOf={nameOf} />
-        ))}
-      {current && (
-        <Round
-          lobby={lobby}
-          game={game}
-          round={current}
-          send={send}
-          serverNow={serverNow}
+      {phase.kind !== 'results' && (
+        <Scoreboard
+          rows={rateScoreRows(lobby, game, current)}
+          you={lobby.you}
           nameOf={nameOf}
+          note={game.settings.scoring === 'top-ratings' ? 'Average for their picks' : undefined}
         />
       )}
-      {phase.kind === 'results' && <Results lobby={lobby} game={game} nameOf={nameOf} />}
-
-      {isHost && (
-        <div className="host-actions">
-          {(phase.kind === 'playing' || phase.kind === 'reveal') && (
-            <button className="btn" onClick={() => send({ t: 'skip' })}>
-              {phase.kind === 'playing' ? 'Skip to reveal' : 'Next song'}
-            </button>
-          )}
-          {phase.kind === 'results' ? (
-            <>
-              <button className="btn primary" onClick={() => send({ t: 'startGame' })}>
-                Play again
-              </button>
-              <button className="btn" onClick={() => send({ t: 'endGame' })}>
-                Back to lobby
-              </button>
-            </>
+      <div className="game-main">
+        {phase.kind === 'choosing' &&
+          (game.pickerId ? (
+            <ChoosingSingle lobby={lobby} game={game} send={send} nameOf={nameOf} />
           ) : (
-            <button className="btn ghost" onClick={() => send({ t: 'endGame' })}>
-              End game
-            </button>
-          )}
-        </div>
-      )}
+            <ChoosingTurns lobby={lobby} game={game} send={send} nameOf={nameOf} />
+          ))}
+        {current && (
+          <Round
+            lobby={lobby}
+            game={game}
+            round={current}
+            send={send}
+            serverNow={serverNow}
+            nameOf={nameOf}
+          />
+        )}
+        {phase.kind === 'results' && <Results lobby={lobby} game={game} nameOf={nameOf} />}
+
+        {isHost && (
+          <div className="host-actions">
+            {(phase.kind === 'playing' || phase.kind === 'reveal') && (
+              <button className="btn" onClick={() => send({ t: 'skip' })}>
+                {phase.kind === 'playing' ? 'Skip to reveal' : 'Next song'}
+              </button>
+            )}
+            {phase.kind === 'results' ? (
+              <>
+                <button className="btn primary" onClick={() => send({ t: 'startGame' })}>
+                  Play again
+                </button>
+                <button className="btn" onClick={() => send({ t: 'endGame' })}>
+                  Back to lobby
+                </button>
+              </>
+            ) : (
+              <button className="btn ghost" onClick={() => send({ t: 'endGame' })}>
+                End game
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
+}
+
+/** Scoreboard rows: standings order, plus what everyone's doing in this phase. */
+function rateScoreRows(
+  lobby: LobbyView,
+  game: RateGameView,
+  current: RateRoundView | undefined,
+): ScoreRow[] {
+  const phase = game.phase;
+  const topRatings = game.settings.scoring === 'top-ratings';
+  const status = (id: string): PlayerStatus | undefined => {
+    const away = presenceStatus(lobby, id);
+    if (away) return away;
+    if (phase.kind === 'choosing') {
+      const turns = game.settings.playlistMode === 'turns';
+      if (!turns && id !== game.pickerId) return undefined;
+      const entry = game.entries[id];
+      if (entry?.status === 'ready') return { label: 'Ready', tone: 'done' };
+      if (entry?.status === 'loading') return { label: 'Loading', tone: 'waiting' };
+      return { label: 'Choosing', tone: 'waiting' };
+    }
+    if (phase.kind === 'playing' && current) {
+      if (current.votedIds.includes(id)) return { label: 'Voted', tone: 'done' };
+      if (id === current.unscoredId) return { label: 'Own pick', tone: 'idle' };
+      return { label: 'Deciding', tone: 'waiting' };
+    }
+    return undefined;
+  };
+  return game.ranking.map((id) => {
+    const earned = phase.kind === 'reveal' && !topRatings ? current?.points?.[id] : undefined;
+    return {
+      id,
+      score: fmt(game.scores[id] ?? 0),
+      delta: earned ? fmt(earned) : undefined,
+      status: status(id),
+    };
+  });
 }
 
 function GameHeader({
@@ -463,7 +512,6 @@ function Round({
           ) : (
             <p className="center">You joined after this game started, so sit back and listen.</p>
           )}
-          <VoteStatus lobby={lobby} game={game} round={round} nameOf={nameOf} />
         </section>
       ) : (
         <Reveal game={game} round={round} nameOf={nameOf} you={lobby.you} />
@@ -486,34 +534,6 @@ export function ProgressBar({
     <div className="progress" aria-hidden>
       <div style={{ width: `${pct}%` }} />
     </div>
-  );
-}
-
-function VoteStatus({
-  lobby,
-  game,
-  round,
-  nameOf,
-}: {
-  lobby: LobbyView;
-  game: RateGameView;
-  round: RateRoundView;
-  nameOf: NameOf;
-}) {
-  const voted = new Set(round.votedIds);
-  const present = new Set(lobby.players.map((p) => p.id));
-  return (
-    <ul className="vote-status" aria-label="Who has voted">
-      {game.participants
-        .filter((id) => present.has(id) && id !== round.unscoredId)
-        .map((id) => (
-          <li key={id} className={voted.has(id) ? 'done' : ''}>
-            <PlayerDot id={id} />
-            {nameOf(id)}
-            <span className="sr-only">{voted.has(id) ? ' has voted' : ' is still deciding'}</span>
-          </li>
-        ))}
-    </ul>
   );
 }
 
@@ -581,29 +601,15 @@ function Reveal({
         <AwardChips awards={round.awards} nameOf={nameOf} />
       )}
       {game.streaks && <Streaks streaks={game.streaks} nameOf={nameOf} />}
-      <Standings game={game} nameOf={nameOf} you={you} compact />
     </section>
   );
 }
 
-function Standings({
-  game,
-  nameOf,
-  you,
-  compact = false,
-}: {
-  game: RateGameView;
-  nameOf: NameOf;
-  you: string;
-  compact?: boolean;
-}) {
+function Standings({ game, nameOf, you }: { game: RateGameView; nameOf: NameOf; you: string }) {
   const topRatings = game.settings.scoring === 'top-ratings';
   return (
-    <div className={compact ? 'standings compact' : 'standings'}>
-      {compact && <p className="muted small">Standings</p>}
-      {topRatings && !compact && (
-        <p className="hint">Average rating your picks got from everyone else.</p>
-      )}
+    <div className="standings">
+      {topRatings && <p className="hint">Average rating your picks got from everyone else.</p>}
       <ol>
         {game.ranking.map((id, i) => (
           <li key={id} className={id === you ? 'me' : ''}>

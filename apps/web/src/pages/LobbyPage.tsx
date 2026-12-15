@@ -82,7 +82,7 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
 
   if (lobby?.game) {
     return (
-      <main className="shell">
+      <main className="shell wide">
         <ConnectionBanner status={status} />
         {error && (
           <p className="error" role="alert">
@@ -118,7 +118,7 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
         ));
 
   return (
-    <main className="shell">
+    <main className="shell wide lobby">
       <header className="lobby-header">
         <div>
           <p className="muted small">Lobby code</p>
@@ -136,78 +136,86 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
         </p>
       )}
 
-      <section className="card">
-        <h2>
-          Players <span className="muted">({lobby?.players.length ?? 0})</span>
-        </h2>
-        <PlayersProvider players={lobby?.players ?? []}>
-          <ul className="players">
-            {lobby?.players.map((p) => (
-              <li key={p.id} className={p.connected ? '' : 'away'}>
-                <PlayerAvatar id={p.id} />
-                <span className="player-name">
-                  {p.name}
-                  {p.id === lobby.you && <span className="muted"> (you)</span>}
-                </span>
-                {p.isHost && <span className="badge">Host</span>}
-                {!p.connected && <span className="muted small">away</span>}
-                {amHost && p.id !== lobby.you && (
-                  <span className="player-actions">
-                    <button
-                      className="btn tiny"
-                      onClick={() => send({ t: 'transferHost', playerId: p.id })}
-                    >
-                      Make host
-                    </button>
-                    <button
-                      className="btn tiny danger"
-                      onClick={() => send({ t: 'kick', playerId: p.id })}
-                    >
-                      Kick
-                    </button>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </PlayersProvider>
-        {me && (
-          <ColorPicker
-            value={me.color}
-            onPick={(color) => {
-              saveColor(color);
-              send({ t: 'setColor', color });
-            }}
-          />
-        )}
-      </section>
+      <div className="lobby-cols">
+        <div className="lobby-left">
+          <section className="card lobby-players">
+            <h2>
+              Players <span className="muted">({lobby?.players.length ?? 0})</span>
+            </h2>
+            <PlayersProvider players={lobby?.players ?? []}>
+              <ul className="players">
+                {lobby?.players.map((p) => (
+                  <li key={p.id} className={p.connected ? '' : 'away'}>
+                    <PlayerAvatar id={p.id} />
+                    <span className="player-name">
+                      {p.name}
+                      {p.id === lobby.you && <span className="muted"> (you)</span>}
+                    </span>
+                    {p.isHost && <span className="badge">Host</span>}
+                    {!p.connected && <span className="muted small">away</span>}
+                    {amHost && p.id !== lobby.you && (
+                      <span className="player-actions">
+                        <button
+                          className="btn tiny"
+                          onClick={() => send({ t: 'transferHost', playerId: p.id })}
+                        >
+                          Make host
+                        </button>
+                        <button
+                          className="btn tiny danger"
+                          onClick={() => send({ t: 'kick', playerId: p.id })}
+                        >
+                          Kick
+                        </button>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </PlayersProvider>
+            {me && (
+              <ColorPicker
+                value={me.color}
+                onPick={(color) => {
+                  saveColor(color);
+                  send({ t: 'setColor', color });
+                }}
+              />
+            )}
+          </section>
 
-      {lobby && <SettingsPanel lobby={lobby} isHost={amHost} send={send} />}
+          <div className="lobby-actions">
+            {amHost ? (
+              <button
+                className="btn primary big"
+                disabled={!canStart}
+                onClick={() => {
+                  setSoundOn(true);
+                  send({ t: 'startGame' });
+                }}
+              >
+                Start game
+              </button>
+            ) : (
+              <p className="muted center">Hang tight, the host will start the game.</p>
+            )}
 
-      {amHost ? (
-        <button
-          className="btn primary big"
-          disabled={!canStart}
-          onClick={() => {
-            setSoundOn(true);
-            send({ t: 'startGame' });
-          }}
-        >
-          Start game
-        </button>
-      ) : (
-        <p className="muted center">Hang tight, the host will start the game.</p>
-      )}
+            <button
+              className="btn ghost"
+              onClick={() => {
+                leave();
+                navigate('/');
+              }}
+            >
+              Leave lobby
+            </button>
+          </div>
+        </div>
 
-      <button
-        className="btn ghost"
-        onClick={() => {
-          leave();
-          navigate('/');
-        }}
-      >
-        Leave lobby
-      </button>
+        <div className="lobby-side">
+          {lobby && <SettingsPanel lobby={lobby} isHost={amHost} send={send} />}
+        </div>
+      </div>
     </main>
   );
 }
