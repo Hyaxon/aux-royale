@@ -411,7 +411,15 @@ function Round({
   );
 }
 
-function ProgressBar({ now, startsAt, endsAt }: { now: number; startsAt: number; endsAt: number }) {
+export function ProgressBar({
+  now,
+  startsAt,
+  endsAt,
+}: {
+  now: number;
+  startsAt: number;
+  endsAt: number;
+}) {
   const pct = Math.min(100, Math.max(0, ((now - startsAt) / (endsAt - startsAt)) * 100));
   return (
     <div className="progress" aria-hidden>
