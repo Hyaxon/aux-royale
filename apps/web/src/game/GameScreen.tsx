@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AWARD_BY_ID,
+  isSongList,
+  NOT_A_LIST,
   parseMusicLink,
   SCORE_MAX,
   SCORE_MIN,
@@ -205,6 +207,7 @@ function PlaylistForm({
               savePlaylist({
                 source: p.source,
                 id: p.id,
+                ...(p.kind === 'album' && { kind: 'album' as const }),
                 name: p.name,
                 ...(p.artworkUrl && { artworkUrl: p.artworkUrl }),
               })
@@ -229,9 +232,7 @@ function PlaylistForm({
     e.preventDefault();
     const parsed = parseMusicLink(url);
     if (!parsed.ok) return setLocalError(parsed.error);
-    if (parsed.link.kind !== 'playlist') {
-      return setLocalError('That’s a track link. Paste a playlist.');
-    }
+    if (!isSongList(parsed.link)) return setLocalError(NOT_A_LIST);
     choose(url);
   };
   const loading = entry?.status === 'loading';
@@ -263,7 +264,7 @@ function PlaylistForm({
         autoFocus={saved.length === 0}
         value={url}
         placeholder="https://open.spotify.com/playlist/…"
-        aria-label="Playlist link"
+        aria-label="Playlist or album link"
         onChange={(e) => setUrl(e.target.value)}
       />
       <button className="btn primary big" type="submit" disabled={!url.trim() || loading}>
@@ -331,7 +332,7 @@ function ChoosingSingle({
       entry={entry}
       send={send}
       title="Your playlist"
-      blurb="Paste a link to a public Spotify playlist. Songs get drawn from it at random."
+      blurb="Paste a link to a public Spotify playlist or an album. Songs get drawn from it at random."
     />
   );
 }
@@ -361,7 +362,7 @@ function ChoosingTurns({
           entry={game.entries[lobby.you]}
           send={send}
           title="Your playlist"
-          blurb={`Paste a public Spotify playlist. ${turns} song${turns === 1 ? '' : 's'} from it will come up on your turn${turns === 1 ? '' : 's'}.`}
+          blurb={`Paste a public Spotify playlist or an album. ${turns} song${turns === 1 ? '' : 's'} from it will come up on your turn${turns === 1 ? '' : 's'}.`}
         />
       )}
       <section className="card">

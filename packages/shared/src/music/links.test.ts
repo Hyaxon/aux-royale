@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { musicLinkUrl, parseMusicLink } from './links';
+import { isSongList, musicLinkUrl, parseMusicLink } from './links';
 
 const SP = '1Fh8wz098qGKlPmFZurvTw';
 const YT = 'PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI';
@@ -14,6 +14,23 @@ const err = (raw: string) => {
   if (r.ok) throw new Error(`${raw} should fail`);
   return r.error;
 };
+
+describe('parseMusicLink: Spotify albums', () => {
+  it.each([
+    `https://open.spotify.com/album/${SP}?si=abc`,
+    `https://open.spotify.com/intl-fr/album/${SP}`,
+    `spotify:album:${SP}`,
+  ])('album: %s', (raw) => {
+    expect(ok(raw)).toEqual({ source: 'spotify', kind: 'album', id: SP });
+  });
+
+  it('counts albums and playlists as song lists, but not tracks', () => {
+    expect(isSongList(ok(`spotify:album:${SP}`))).toBe(true);
+    expect(isSongList(ok(`spotify:playlist:${SP}`))).toBe(true);
+    expect(isSongList(ok(`spotify:track:${SP}`))).toBe(false);
+    expect(musicLinkUrl(ok(`spotify:album:${SP}`))).toBe(`https://open.spotify.com/album/${SP}`);
+  });
+});
 
 describe('parseMusicLink: Spotify', () => {
   it.each([
@@ -34,8 +51,8 @@ describe('parseMusicLink: Spotify', () => {
     },
   );
 
-  it('rejects albums, broken ids and short links with a helpful message', () => {
-    expect(err(`https://open.spotify.com/album/${SP}`)).toMatch(/playlist or a track/);
+  it('rejects artists, broken ids and short links with a helpful message', () => {
+    expect(err(`https://open.spotify.com/artist/${SP}`)).toMatch(/playlist, album or song/);
     expect(err('https://open.spotify.com/playlist/abc')).toMatch(/broken/);
     expect(err('https://spotify.link/AbCdEf')).toMatch(/full link/);
   });

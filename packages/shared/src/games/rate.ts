@@ -1,4 +1,4 @@
-import { parseMusicLink } from '../music/links';
+import { isSongList, NOT_A_LIST, parseMusicLink } from '../music/links';
 import type { MusicSource } from '../music/links';
 import type { Playlist, Track } from '../music/types';
 import { createRng, normalizeSeed } from '../rng';
@@ -143,6 +143,7 @@ export type RatePhase =
 
 export interface PlaylistSummary {
   source: MusicSource;
+  kind?: 'playlist' | 'album';
   id: string;
   name: string;
   owner?: string;
@@ -248,10 +249,26 @@ export function startRateGame(
  * Setting up: playlists
  * --------------------------------------------------------------------------------------------- */
 
+/** Songs a player's playlist must have: the whole game (one playlist) or their turns. */
+export function songsNeeded(game: RateGame): number {
+  return game.pickerId ? game.settings.songCount : game.settings.turnsPerPlayer;
+}
+
+function tooShort(game: RateGame, p: Playlist): string {
+  const what = p.kind === 'album' ? 'album' : 'playlist';
+  const have = p.tracks.length;
+  if (have === 0) return `That ${what} has no playable songs.`;
+  const need = songsNeeded(game);
+  const songs = (n: number) => `${n} song${n === 1 ? '' : 's'}`;
+  const ask = game.pickerId ? 'fewer songs' : 'fewer turns';
+  return `This ${what} has ${songs(have)}, but the game needs ${need}. Pick a longer one, or ask the host for ${ask} next time.`;
+}
+
 function summarize(p: Playlist): PlaylistSummary {
-  const { source, id, name, owner, artworkUrl } = p;
+  const { source, kind, id, name, owner, artworkUrl } = p;
   return {
     source,
+    ...(kind === 'album' && { kind }),
     id,
     name,
     ...(owner && { owner }),
@@ -428,7 +445,7 @@ export function reduceRate(game: RateGame, action: RateAction, ctx: RateContext)
       }
       const parsed = parseMusicLink(action.url);
       if (!parsed.ok) return fail(parsed.error);
-      if (parsed.link.kind !== 'playlist') return fail('That’s a track link. Paste a playlist.');
+      if (!isSongList(parsed.link)) return fail(NOT_A_LIST);
       const entries: Record<string, PlaylistEntry> = {
         ...game.entries,
         [action.by]: { status: 'loading', url: action.url },
@@ -444,8 +461,8 @@ export function reduceRate(game: RateGame, action: RateAction, ctx: RateContext)
       let next: PlaylistEntry;
       if (action.type === 'playlistFailed') {
         next = { status: 'error', url: action.url, error: action.message };
-      } else if (action.playlist.tracks.length === 0) {
-        next = { status: 'error', url: action.url, error: 'That playlist has no playable songs.' };
+      } else if (action.playlist.tracks.length < songsNeeded(game)) {
+        next = { status: 'error', url: action.url, error: tooShort(game, action.playlist) };
       } else {
         const want = game.pickerId
           ? game.settings.songCount

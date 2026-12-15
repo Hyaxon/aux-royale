@@ -1,8 +1,10 @@
 export type MusicSource = 'spotify' | 'youtube';
 
 export type MusicLink =
-  | { source: 'spotify'; kind: 'playlist' | 'track'; id: string }
+  | { source: 'spotify'; kind: SpotifyKind; id: string }
   | { source: 'youtube'; kind: 'playlist'; id: string };
+
+type SpotifyKind = 'playlist' | 'album' | 'track';
 
 export type LinkResult = { ok: true; link: MusicLink } | { ok: false; error: string };
 
@@ -18,7 +20,15 @@ const YOUTUBE_HOSTS = new Set([
 ]);
 
 const fail = (error: string): LinkResult => ({ ok: false, error });
-const UNSUPPORTED = 'Paste a Spotify or YouTube Music playlist link.';
+const UNSUPPORTED = 'Paste a Spotify playlist or album link, or a YouTube Music playlist.';
+
+/** Links that hold a list of songs (what a playlist field accepts). */
+export function isSongList(link: MusicLink): boolean {
+  return link.kind === 'playlist' || link.kind === 'album';
+}
+
+/** Error for a single-song link pasted where a list of songs is needed. */
+export const NOT_A_LIST = 'That’s a song link. Paste a playlist or album.';
 
 /**
  * Parse anything a player might paste: share links (with tracking params), locale-prefixed
@@ -29,8 +39,8 @@ export function parseMusicLink(raw: string): LinkResult {
   const input = raw.trim();
   if (!input) return fail(UNSUPPORTED);
 
-  const uri = /^spotify:(playlist|track):([A-Za-z0-9]+)$/.exec(input);
-  if (uri) return spotify(uri[1] as 'playlist' | 'track', uri[2]!);
+  const uri = /^spotify:(playlist|album|track):([A-Za-z0-9]+)$/.exec(input);
+  if (uri) return spotify(uri[1] as SpotifyKind, uri[2]!);
 
   let url: URL;
   try {
@@ -45,13 +55,13 @@ export function parseMusicLink(raw: string): LinkResult {
   }
 
   if (SPOTIFY_HOSTS.has(host)) {
-    // Paths look like /playlist/ID, /intl-de/track/ID, /embed/playlist/ID
+    // Paths look like /playlist/ID, /album/ID, /intl-de/track/ID, /embed/playlist/ID
     const parts = url.pathname.split('/').filter(Boolean);
-    const i = parts.findIndex((p) => p === 'playlist' || p === 'track');
+    const i = parts.findIndex((p) => p === 'playlist' || p === 'album' || p === 'track');
     if (i === -1 || !parts[i + 1]) {
-      return fail('That Spotify link isn’t a playlist or a track.');
+      return fail('That Spotify link isn’t a playlist, album or song.');
     }
-    return spotify(parts[i] as 'playlist' | 'track', parts[i + 1]!);
+    return spotify(parts[i] as SpotifyKind, parts[i + 1]!);
   }
 
   if (YOUTUBE_HOSTS.has(host)) {
@@ -71,7 +81,7 @@ export function parseMusicLink(raw: string): LinkResult {
   return fail(UNSUPPORTED);
 }
 
-function spotify(kind: 'playlist' | 'track', id: string): LinkResult {
+function spotify(kind: SpotifyKind, id: string): LinkResult {
   if (!SPOTIFY_ID.test(id)) return fail('That Spotify link looks broken.');
   return { ok: true, link: { source: 'spotify', kind, id } };
 }

@@ -1,4 +1,6 @@
 import {
+  isSongList,
+  NOT_A_LIST,
   parseMusicLink,
   type Playlist,
   type PlaylistError,
@@ -30,7 +32,7 @@ export const errorResponse = (error: PlaylistError) =>
 export const NOT_CONFIGURED = 'Spotify isn’t set up on this server.';
 
 /**
- * Load a playlist from a pasted link, with a shared 10-minute cache.
+ * Load a playlist or album from a pasted link, with a shared 10-minute cache.
  * Used by the HTTP route and by lobbies when a game starts.
  */
 export async function loadPlaylist(
@@ -41,19 +43,18 @@ export async function loadPlaylist(
   const parsed = parseMusicLink(raw);
   if (!parsed.ok) return failure('invalid_link', parsed.error);
   const link = parsed.link;
-  if (link.kind !== 'playlist') {
-    return failure('invalid_link', 'That’s a track link. Paste a playlist.');
-  }
+  if (!isSongList(link)) return failure('invalid_link', NOT_A_LIST);
   if (link.source === 'youtube')
     return failure('unsupported', 'YouTube playlists are coming soon.');
 
-  const key = `/${CACHE_VERSION}/playlist/spotify/${link.id}`;
+  const key = `/${CACHE_VERSION}/${link.kind}/spotify/${link.id}`;
   const cached = await cacheGet<Playlist>(key);
   if (cached && Array.isArray(cached.tracks)) return { ok: true, playlist: cached };
 
   const client = spotifyClient(env);
   if (!client) return failure('upstream_error', NOT_CONFIGURED);
-  const result = await client.getPlaylist(link.id);
+  const result =
+    link.kind === 'album' ? await client.getAlbum(link.id) : await client.getPlaylist(link.id);
   if (result.ok) {
     const put = cachePut(key, result.playlist, CACHE_TTL_SECONDS);
     if (waitUntil) waitUntil(put);
@@ -62,7 +63,7 @@ export async function loadPlaylist(
   return result;
 }
 
-/** GET /api/playlist?url=<playlist link> */
+/** GET /api/playlist?url=<playlist or album link> */
 export async function handlePlaylist(request: Request, env: Env, ctx: ExecutionContext) {
   const raw = new URL(request.url).searchParams.get('url') ?? '';
   const result = await loadPlaylist(env, raw, (p) => ctx.waitUntil(p));

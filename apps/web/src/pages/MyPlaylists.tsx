@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { parseMusicLink, type Playlist } from '@aux-royale/shared';
+import { isSongList, NOT_A_LIST, parseMusicLink, type Playlist } from '@aux-royale/shared';
 import {
   exportProfile,
   importProfile,
@@ -110,7 +110,7 @@ function AddPlaylist() {
     e.preventDefault();
     const parsed = parseMusicLink(url);
     if (!parsed.ok) return setError(parsed.error);
-    if (parsed.link.kind !== 'playlist') return setError('That’s a song link. Paste a playlist.');
+    if (!isSongList(parsed.link)) return setError(NOT_A_LIST);
     setBusy(true);
     setError(null);
     try {
@@ -120,8 +120,14 @@ function AddPlaylist() {
         error?: { message?: string };
       };
       if (!body.playlist) throw new Error(body.error?.message ?? 'Couldn’t load that playlist.');
-      const { source, id, name, artworkUrl } = body.playlist;
-      savePlaylist({ source, id, name, ...(artworkUrl && { artworkUrl }) });
+      const { source, id, kind, name, artworkUrl } = body.playlist;
+      savePlaylist({
+        source,
+        id,
+        ...(kind === 'album' && { kind: 'album' as const }),
+        name,
+        ...(artworkUrl && { artworkUrl }),
+      });
       setUrl('');
     } catch (err) {
       setError((err as Error).message || 'Couldn’t load that playlist.');
@@ -135,8 +141,8 @@ function AddPlaylist() {
       <div className="row">
         <input
           value={url}
-          placeholder="Playlist link"
-          aria-label="Playlist link to save"
+          placeholder="Playlist or album link"
+          aria-label="Playlist or album link to save"
           onChange={(e) => setUrl(e.target.value)}
         />
         <button className="btn" type="submit" disabled={!url.trim() || busy}>

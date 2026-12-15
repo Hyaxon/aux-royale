@@ -77,9 +77,9 @@ function load(game: RateGame, by: string, pl: Playlist, now = 0, over: Partial<R
   const g = act(game, { type: 'submitPlaylist', by, url }, now, over);
   return act(g, { type: 'playlistLoaded', playerId: by, url, playlist: pl }, now, over);
 }
-/** A single-mode game that is playing song 0, started at t=0. */
+/** A single-mode game of min(n, 3) songs, playing song 0, started at t=0. */
 function playing(n = 3): RateGame {
-  return load(start(), 'alice', playlist(n));
+  return load(start({ songCount: Math.min(n, 3) }), 'alice', playlist(n));
 }
 /** Let the current song play out to its reveal. */
 function toReveal(g: RateGame): RateGame {
@@ -209,6 +209,28 @@ describe('single mode: choosing a playlist', () => {
     expect(load(failed, 'alice', playlist(5)).phase.kind).toBe('playing');
   });
 
+  it('rejects a playlist with fewer songs than the game needs, in plain words', () => {
+    // One playlist: needs the song count (3 here).
+    const short = load(start(), 'alice', playlist(2));
+    expect(short.phase.kind).toBe('choosing');
+    expect(short.entries.alice).toMatchObject({
+      status: 'error',
+      error:
+        'This playlist has 2 songs, but the game needs 3. Pick a longer one, or ask the host for fewer songs next time.',
+    });
+    expect(load(start(), 'alice', playlist(3)).phase.kind).toBe('playing');
+    // Albums say so.
+    const album = load(start(), 'alice', { ...playlist(1), kind: 'album' });
+    expect(album.entries.alice).toMatchObject({ error: /^This album has 1 song, but/ });
+    // Turns mode: needs the turns per player.
+    const turns = start({ playlistMode: 'turns', turnsPerPlayer: 3 });
+    expect(load(turns, 'bob', playlist(2)).entries.bob).toMatchObject({
+      status: 'error',
+      error: /needs 3\. .*fewer turns/,
+    });
+    expect(load(turns, 'bob', playlist(3)).entries.bob).toMatchObject({ status: 'ready' });
+  });
+
   it('ignores a result for a link the player has since replaced', () => {
     let g = act(start(), { type: 'submitPlaylist', by: 'alice', url: PL_URL });
     g = act(g, { type: 'submitPlaylist', by: 'alice', url: `${PL_URL}?v=2` });
@@ -229,10 +251,6 @@ describe('single mode: choosing a playlist', () => {
       startsAt: START_LEAD_MS,
       endsAt: START_LEAD_MS + 30_000,
     });
-  });
-
-  it('plays every song when the playlist is shorter than the draw', () => {
-    expect(playing(2).rounds).toHaveLength(2);
   });
 
   it('hands picking to the host if the picker leaves', () => {
@@ -335,12 +353,6 @@ describe('turns mode', () => {
     const ids = g.rounds.map((r) => r.track.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toHaveLength(5); // only five distinct songs exist
-  });
-
-  it('gives a player with a short playlist fewer turns', () => {
-    const g = turns({ turnsPerPlayer: 3 }, [10, 1, 10]);
-    const count = (id: string) => g.rounds.filter((r) => r.ownerId === id).length;
-    expect([count('alice'), count('bob'), count('carol')]).toEqual([3, 1, 3]);
   });
 
   it('lets the host start without players who are not ready', () => {

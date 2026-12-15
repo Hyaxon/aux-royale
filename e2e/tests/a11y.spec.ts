@@ -29,7 +29,7 @@ test('main screens pass an automated accessibility audit', async ({ browser }) =
   await host.page.getByLabel('Number of songs').press('Enter');
   await host.page.getByRole('button', { name: 'Start game' }).click();
   await audit(host.page, 'choosing a playlist');
-  await host.page.getByLabel('Playlist link').fill(FIXTURE_PLAYLIST);
+  await host.page.getByLabel('Playlist or album link').fill(FIXTURE_PLAYLIST);
   await host.page.getByRole('button', { name: 'Use this playlist' }).click();
   await expect(host.page.getByRole('radiogroup', { name: /Rating/ })).toBeVisible();
   await audit(host.page, 'rating a song');

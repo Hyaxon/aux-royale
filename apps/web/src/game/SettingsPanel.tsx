@@ -68,7 +68,7 @@ function RateSettingsPanel({ lobby, isHost, send }: Props) {
         </p>
         {turns && (
           <p className="hint">
-            Have a public Spotify playlist link ready for when the game starts.
+            Have a public Spotify playlist or album link ready for when the game starts.
           </p>
         )}
       </section>
