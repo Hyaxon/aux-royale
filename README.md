@@ -2,6 +2,14 @@
 
 Pass the aux and let the group decide. Aux Royale is a multiplayer music game in the browser: start a lobby, share the code, and play with public Spotify playlists. Nobody needs an account. YouTube Music playlists work too, with fewer features.
 
+<p>
+  <img src="docs/screenshots/home.png" alt="Home screen: pick a name, start a lobby or join one by code" width="280">
+  &nbsp;
+  <img src="docs/screenshots/lobby.png" alt="Lobby room: lobby code, invite link and the live player list" width="280">
+</p>
+
+<sub>Current build. Regenerate with <code>npm run screenshots</code> while <code>npm run dev</code> is running.</sub>
+
 ## Game modes
 
 ### Rate the Playlist
