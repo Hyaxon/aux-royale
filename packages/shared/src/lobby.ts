@@ -1,3 +1,4 @@
+import { defaultAvatar, isAvatar, type Avatar } from './avatar';
 import { GAME_TYPES, type GameType } from './constants';
 import {
   DEFAULT_RATE_SETTINGS,
@@ -66,6 +67,8 @@ export interface Player {
   name: string;
   /** Shown next to the name for everyone. Players may share a color. */
   color: PlayerColor;
+  /** Built from preset parts; the body takes `color`. */
+  avatar: Avatar;
   /** Secret used to resume this player's seat after a disconnect. Never sent to other clients. */
   sessionToken: string;
   connected: boolean;
@@ -90,12 +93,20 @@ export interface LobbyState {
 }
 
 export type LobbyAction =
-  | { type: 'join'; playerId: string; sessionToken: string; name: string; color?: PlayerColor }
+  | {
+      type: 'join';
+      playerId: string;
+      sessionToken: string;
+      name: string;
+      color?: PlayerColor;
+      avatar?: Avatar;
+    }
   | { type: 'reconnect'; playerId: string }
   | { type: 'disconnect'; playerId: string }
   | { type: 'leave'; playerId: string }
   | { type: 'rename'; playerId: string; name: string }
   | { type: 'setColor'; playerId: string; color: PlayerColor }
+  | { type: 'setAvatar'; playerId: string; avatar: Avatar }
   | { type: 'kick'; by: string; target: string }
   | { type: 'transferHost'; by: string; target: string }
   /** Server-only: the lobby's creator proved it with their host claim. */
@@ -150,6 +161,7 @@ export interface LobbyView {
     id: string;
     name: string;
     color: PlayerColor;
+    avatar: Avatar;
     connected: boolean;
     isHost: boolean;
   }[];
@@ -256,6 +268,10 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
         id: action.playerId,
         name,
         color: action.color ?? freeColor(state.players),
+        avatar:
+          action.avatar && isAvatar(action.avatar)
+            ? action.avatar
+            : defaultAvatar(state.players.length),
         sessionToken: action.sessionToken,
         connected: true,
         joinedAt: ctx.now,
@@ -296,6 +312,12 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
     case 'setColor': {
       if (!findPlayer(state, action.playerId)) return fail('no_such_player', 'Unknown player.');
       return ok(updatePlayer(state, action.playerId, { color: action.color }));
+    }
+
+    case 'setAvatar': {
+      if (!findPlayer(state, action.playerId)) return fail('no_such_player', 'Unknown player.');
+      if (!isAvatar(action.avatar)) return fail('invalid_target', 'That avatar isn’t available.');
+      return ok(updatePlayer(state, action.playerId, { avatar: action.avatar }));
     }
 
     case 'kick':
@@ -470,6 +492,7 @@ export function projectLobby(state: LobbyState, viewerId: string): LobbyView {
       id: p.id,
       name: p.name,
       color: p.color,
+      avatar: p.avatar,
       connected: p.connected,
       isHost: p.id === state.hostId,
     })),

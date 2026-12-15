@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import {
+  isAvatar,
   isPlayerColor,
+  randomAvatar,
+  type Avatar,
   musicLinkUrl,
   NAME_MAX_LENGTH,
   normalizeName,
@@ -38,6 +41,25 @@ export function saveName(raw: string): string | null {
     changed();
   }
   return name;
+}
+
+const AVATAR_KEY = 'aux:avatar';
+
+/** This device's avatar, sent when joining. A random one is made (and kept) on first visit. */
+export function loadAvatar(): Avatar {
+  try {
+    const a: unknown = JSON.parse(localStorage.getItem(AVATAR_KEY) ?? 'null');
+    if (isAvatar(a)) return a;
+  } catch {
+    // fall through to a fresh one
+  }
+  const fresh = randomAvatar(Math.random);
+  saveAvatar(fresh);
+  return fresh;
+}
+export function saveAvatar(avatar: Avatar) {
+  localStorage.setItem(AVATAR_KEY, JSON.stringify(avatar));
+  changed();
 }
 
 /** Preferred player color, sent when joining a lobby. */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isAvatar } from './avatar';
 import {
   createLobby,
   freeColor,
@@ -304,5 +305,29 @@ describe('player colors', () => {
     const players = PLAYER_COLORS.map((color) => ({ color }));
     expect(freeColor(players)).toBe(PLAYER_COLORS[0]);
     expect(freeColor(players.slice(1))).toBe(PLAYER_COLORS[0]);
+  });
+});
+
+describe('player avatars', () => {
+  it('keeps a valid avatar from joining, gives others a default, and lets players change theirs', () => {
+    const mine = { base: 3, eyes: 2, mouth: 1, extra: 4 };
+    let s = createLobby('ABCD', ctx());
+    s = apply(s, { type: 'join', playerId: 'a', sessionToken: 'ta', name: 'Alice', avatar: mine });
+    s = apply(s, {
+      type: 'join',
+      playerId: 'b',
+      sessionToken: 'tb',
+      name: 'Bob',
+      avatar: { base: 99, eyes: 0, mouth: 0, extra: 0 },
+    });
+    expect(s.players[0]!.avatar).toEqual(mine);
+    expect(isAvatar(s.players[1]!.avatar)).toBe(true);
+    s = apply(s, { type: 'setAvatar', playerId: 'b', avatar: mine });
+    expect(projectLobby(s, 'a').players[1]!.avatar).toEqual(mine);
+    applyErr(s, {
+      type: 'setAvatar',
+      playerId: 'b',
+      avatar: { base: -1, eyes: 0, mouth: 0, extra: 0 },
+    });
   });
 });

@@ -1,7 +1,9 @@
 import {
+  isAvatar,
   isPlayerColor,
   parseServerMessage,
   PROTOCOL_VERSION,
+  type Avatar,
   type ClientMessage,
   type ServerMessage,
 } from '@aux-royale/shared';
@@ -142,6 +144,7 @@ export class LobbyConnection {
       const session = this.loadSession();
       const hostClaim = this.opts.storage.getItem(hostClaimKey(this.opts.code));
       const color = this.opts.storage.getItem('aux:color');
+      const avatar = readAvatar(this.opts.storage.getItem('aux:avatar'));
       this.send({
         t: 'hello',
         protocol: PROTOCOL_VERSION,
@@ -149,6 +152,7 @@ export class LobbyConnection {
         ...(session && { session: { playerId: session.playerId, token: session.token } }),
         ...(hostClaim && { hostClaim }),
         ...(isPlayerColor(color) && { color }),
+        ...(avatar && { avatar }),
       });
     };
 
@@ -215,5 +219,15 @@ export class LobbyConnection {
 
   private saveSession(session: StoredSession) {
     this.opts.storage.setItem(sessionKey(this.opts.code), JSON.stringify(session));
+  }
+}
+
+/** The saved avatar, if it's valid (bad or old data is simply not sent). */
+function readAvatar(raw: string | null): Avatar | undefined {
+  try {
+    const a: unknown = raw ? JSON.parse(raw) : undefined;
+    return isAvatar(a) ? a : undefined;
+  } catch {
+    return undefined;
   }
 }

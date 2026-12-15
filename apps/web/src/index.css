@@ -1016,6 +1016,9 @@ summary:focus-visible {
 /* ---------------------------------------------------------------------------------------------
  * Player colors. Bright enough on the dark surfaces, with black initials on top.
  * ------------------------------------------------------------------------------------------- */
+.avatar-art {
+  display: block;
+}
 .c-green {
   --player: #1fc85a;
 }
@@ -1414,4 +1417,69 @@ summary:focus-visible {
   .nl-mean {
     transition: none;
   }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Avatars drawn from parts, and the builder in the lobby.
+ * ------------------------------------------------------------------------------------------- */
+.avatar.has-art {
+  width: 2rem;
+  height: 2rem;
+  margin: -0.2rem 0;
+  background: none;
+  border-radius: 0;
+}
+.avatar.has-art::before {
+  content: none;
+}
+.avatar-builder {
+  display: grid;
+  gap: 0.75rem;
+}
+.builder-title {
+  margin: 0;
+  font-weight: 600;
+}
+.builder-top {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.builder-preview {
+  width: 7.5rem;
+  height: 7.5rem;
+  flex-shrink: 0;
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+}
+.builder-side {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  flex: 1;
+  min-width: 12rem;
+}
+.builder-side .field {
+  margin: 0;
+}
+.builder-grid {
+  --pad-tile: 2px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+  gap: 0.4rem;
+}
+.builder-grid button {
+  aspect-ratio: 1;
+  padding: var(--pad-tile);
+  border: 2px solid transparent;
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.builder-grid button:hover {
+  border-color: var(--muted);
+}
+.builder-grid button.on {
+  border-color: var(--accent);
 }

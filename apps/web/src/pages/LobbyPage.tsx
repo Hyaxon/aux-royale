@@ -7,7 +7,8 @@ import { SettingsPanel } from '../game/SettingsPanel';
 import { WhoScreen } from '../game/WhoScreen';
 import { useLobby } from '../hooks/useLobby';
 import type { ConnectionStatus } from '../net/lobbyConnection';
-import { loadName, saveColor, saveName } from '../profile';
+import { loadAvatar, loadName, saveAvatar, saveColor, saveName } from '../profile';
+import { AvatarBuilder } from '../avatar/AvatarBuilder';
 import { navigate } from '../router';
 
 const CLOSED_MESSAGES: Record<Extract<ConnectionStatus, { kind: 'closed' }>['reason'], string> = {
@@ -54,6 +55,8 @@ function NamePrompt({ code, onDone }: { code: string; onDone: (name: string) => 
 }
 
 function LobbyRoom({ code, name }: { code: string; name: string }) {
+  // Read (or make) the saved avatar before connecting, so the server gets it when we join.
+  const [avatar, setAvatar] = useState(loadAvatar);
   const { status, lobby, error, send, leave, serverNow } = useLobby(code, name);
   const [copied, setCopied] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
@@ -174,13 +177,27 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
               </ul>
             </PlayersProvider>
             {me && (
-              <ColorPicker
-                value={me.color}
-                onPick={(color) => {
-                  saveColor(color);
-                  send({ t: 'setColor', color });
-                }}
-              />
+              <div className="field">
+                <h3 className="muted small builder-title">Your look</h3>
+                <AvatarBuilder
+                  avatar={avatar}
+                  color={me.color}
+                  onChange={(next) => {
+                    setAvatar(next);
+                    saveAvatar(next);
+                    send({ t: 'setAvatar', avatar: next });
+                  }}
+                  colorPicker={
+                    <ColorPicker
+                      value={me.color}
+                      onPick={(color) => {
+                        saveColor(color);
+                        send({ t: 'setColor', color });
+                      }}
+                    />
+                  }
+                />
+              </div>
             )}
           </section>
 

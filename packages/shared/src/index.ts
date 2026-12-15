@@ -12,3 +12,4 @@ export * from './rng';
 export * from './games/awards';
 export * from './games/rate';
 export * from './games/who';
+export * from './avatar';
