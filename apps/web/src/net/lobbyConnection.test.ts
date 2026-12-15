@@ -146,4 +146,21 @@ describe('LobbyConnection', () => {
     sockets[0]!.serverSend(welcome);
     expect(store.has(hostClaimKey('ABCDE'))).toBe(false);
   });
+
+  it('estimates the server clock offset from pings', () => {
+    const { conn, sockets, timers } = setup();
+    conn.connect();
+    sockets[0]!.serverOpen();
+    sockets[0]!.serverSend(welcome);
+    const ping = sockets[0]!.sent.at(-1) as { t: string; clientTime: number };
+    expect(ping.t).toBe('ping');
+    // Server clock is 5s ahead; reply arrives immediately.
+    sockets[0]!.serverSend({
+      t: 'pong',
+      clientTime: ping.clientTime,
+      serverTime: ping.clientTime + 5000,
+    });
+    expect(Math.abs(conn.serverNow() - (Date.now() + 5000))).toBeLessThan(50);
+    expect(timers.at(-1)!.ms).toBe(250); // next ping scheduled
+  });
 });

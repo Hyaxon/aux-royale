@@ -66,6 +66,10 @@ export function backoffDelay(attempt: number, random: () => number): number {
 export class LobbyConnection {
   private socket: SocketLike | null = null;
   private attempt = 0;
+  /** serverTime ≈ Date.now() + clockOffset, from the lowest-latency ping so far. */
+  private clockOffset = 0;
+  private bestRtt = Infinity;
+  private pingsLeft = 0;
   private stopped = false;
   private readonly opts: Required<Omit<LobbyConnectionOptions, 'baseUrl'>> & { baseUrl: string };
 
@@ -80,6 +84,11 @@ export class LobbyConnection {
       schedule: (fn, ms) => setTimeout(fn, ms),
       ...options,
     };
+  }
+
+  /** Current time on the server's clock (ms since epoch). */
+  serverNow(): number {
+    return Date.now() + this.clockOffset;
   }
 
   connect(): void {
@@ -145,8 +154,15 @@ export class LobbyConnection {
       const parsed = parseServerMessage(ev.data);
       if (!parsed.ok) return;
       const msg = parsed.message;
+      if (msg.t === 'pong') {
+        this.onPong(msg.clientTime, msg.serverTime);
+        return;
+      }
       if (msg.t === 'welcome') {
         this.attempt = 0;
+        this.bestRtt = Infinity;
+        this.pingsLeft = 5;
+        this.ping();
         this.saveSession({ playerId: msg.playerId, token: msg.sessionToken });
         this.opts.storage.removeItem(hostClaimKey(this.opts.code)); // single use
         onStatus({ kind: 'open' });
@@ -165,6 +181,21 @@ export class LobbyConnection {
         if (!this.stopped) this.open();
       }, inMs);
     };
+  }
+
+  private ping() {
+    this.send({ t: 'ping', clientTime: Date.now() });
+  }
+
+  /** NTP-style estimate: assume the server replied halfway through the round trip. */
+  private onPong(clientTime: number, serverTime: number) {
+    const now = Date.now();
+    const rtt = now - clientTime;
+    if (rtt >= 0 && rtt < this.bestRtt) {
+      this.bestRtt = rtt;
+      this.clockOffset = serverTime - (clientTime + rtt / 2);
+    }
+    if (--this.pingsLeft > 0) this.opts.schedule(() => this.ping(), 250);
   }
 
   private loadSession(): StoredSession | null {
