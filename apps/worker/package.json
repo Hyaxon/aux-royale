@@ -1,0 +1,12 @@
+{
+  "name": "@song-showdowns/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@song-showdowns/shared": "*"
+  }
+}
