@@ -1016,6 +1016,13 @@ summary:focus-visible {
 /* ---------------------------------------------------------------------------------------------
  * Player colors. Bright enough on the dark surfaces, with black initials on top.
  * ------------------------------------------------------------------------------------------- */
+.avatar-art {
+  display: block;
+}
+.avatar-fallback {
+  border-radius: 50%;
+  transform: scale(0.7);
+}
 .c-green {
   --player: #1fc85a;
 }
@@ -1414,4 +1421,58 @@ summary:focus-visible {
   .nl-mean {
     transition: none;
   }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Avatars drawn from parts, and the builder in the lobby.
+ * ------------------------------------------------------------------------------------------- */
+.avatar.has-art {
+  width: 2rem;
+  height: 2rem;
+  margin: -0.2rem 0;
+  background: none;
+  border-radius: 0;
+}
+.avatar.has-art::before {
+  content: none;
+}
+.avatar-builder {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.builder-title {
+  margin: 0;
+  font-weight: 600;
+}
+.builder-preview {
+  width: 8rem;
+  height: 8rem;
+  padding: 0.75rem;
+  flex-shrink: 0;
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+}
+.builder-controls {
+  display: grid;
+  gap: 0.4rem;
+  flex: 1;
+  min-width: 13rem;
+}
+.builder-row {
+  display: grid;
+  grid-template-columns: 4rem auto 1fr auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+.builder-value {
+  text-align: center;
+  font-size: 0.9rem;
+}
+.builder-step {
+  min-width: 2rem;
+}
+.builder-shuffle {
+  justify-self: start;
 }

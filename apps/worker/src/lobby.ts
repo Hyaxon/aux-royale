@@ -1,7 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   createLobby,
+  defaultAvatar,
   freeColor,
+  isAvatar,
   isPlayerColor,
   isLobbyIdle,
   nextDeadline,
@@ -217,6 +219,7 @@ export class Lobby extends DurableObject<Env> {
         sessionToken,
         name: msg.name,
         ...(msg.color && { color: msg.color }),
+        ...(msg.avatar && { avatar: msg.avatar }),
       };
     }
 
@@ -379,6 +382,8 @@ function toAction(
       return { type: 'rename', playerId, name: msg.name };
     case 'setColor':
       return { type: 'setColor', playerId, color: msg.color };
+    case 'setAvatar':
+      return { type: 'setAvatar', playerId, avatar: msg.avatar };
     case 'kick':
       return { type: 'kick', by: playerId, target: msg.playerId };
     case 'transferHost':
@@ -402,7 +407,15 @@ export function migrate(stored: LobbyState): LobbyState {
     ...stored,
     // Lobbies stored before colors existed: hand them out in seat order.
     players: (stored.players ?? []).reduce<LobbyState['players']>(
-      (acc, p) => [...acc, { ...p, color: isPlayerColor(p.color) ? p.color : freeColor(acc) }],
+      (acc, p) => [
+        ...acc,
+        {
+          ...p,
+          color: isPlayerColor(p.color) ? p.color : freeColor(acc),
+          // ...and avatars, the same way.
+          avatar: isAvatar(p.avatar) ? p.avatar : defaultAvatar(acc.length),
+        },
+      ],
       [],
     ),
     // Clip lengths past 30s were retired: anything no longer offered becomes the default.

@@ -3,6 +3,20 @@ import { GAME_TYPES, PROTOCOL_VERSION } from './constants';
 import type { RateGameView } from './games/rate';
 import type { WhoGameView } from './games/who';
 import { PLAYER_COLORS, type LobbyErrorCode, type LobbyView } from './lobby';
+import { AVATAR_PARTS } from './avatar';
+
+const avatarPart = (n: number) =>
+  z
+    .number()
+    .int()
+    .min(0)
+    .max(n - 1);
+export const AvatarSchema = z.object({
+  base: avatarPart(AVATAR_PARTS.base),
+  eyes: avatarPart(AVATAR_PARTS.eyes),
+  mouth: avatarPart(AVATAR_PARTS.mouth),
+  extra: avatarPart(AVATAR_PARTS.extra),
+});
 
 /** Hard cap on an incoming WebSocket frame, checked before JSON parsing. */
 /** Limit for messages from players; keeps a misbehaving client from flooding a lobby. */
@@ -25,8 +39,11 @@ export const ClientMessage = z.discriminatedUnion('t', [
     hostClaim: id.optional(),
     /** Preferred color from the device profile; the server picks one if it's missing. */
     color: z.enum(PLAYER_COLORS).optional(),
+    /** Avatar from the device profile; the server picks one if it's missing. */
+    avatar: AvatarSchema.optional(),
   }),
   z.object({ t: z.literal('setColor'), color: z.enum(PLAYER_COLORS) }),
+  z.object({ t: z.literal('setAvatar'), avatar: AvatarSchema }),
   z.object({ t: z.literal('rename'), name: z.string().max(100) }),
   z.object({ t: z.literal('kick'), playerId: id }),
   z.object({ t: z.literal('transferHost'), playerId: id }),
@@ -102,6 +119,7 @@ const LobbyViewSchema = z.object({
       id: z.string(),
       name: z.string(),
       color: z.enum(PLAYER_COLORS),
+      avatar: AvatarSchema,
       connected: z.boolean(),
       isHost: z.boolean(),
     }),
