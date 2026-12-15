@@ -1,20 +1,10 @@
-import { GAME_TYPES } from '@aux-royale/shared';
-
-const LABELS: Record<(typeof GAME_TYPES)[number], string> = {
-  'rate-playlist': 'Rate the Playlist',
-  'who-picked': 'Who Picked It?',
-};
+import { normalizeLobbyCode } from '@aux-royale/shared';
+import { HomePage } from './pages/HomePage';
+import { LobbyPage } from './pages/LobbyPage';
+import { usePath } from './router';
 
 export function App() {
-  return (
-    <main className="shell">
-      <h1>Aux Royale</h1>
-      <p>Multiplayer music games. No account required.</p>
-      <ul>
-        {GAME_TYPES.map((g) => (
-          <li key={g}>{LABELS[g]}</li>
-        ))}
-      </ul>
-    </main>
-  );
+  const path = usePath();
+  const code = normalizeLobbyCode(path.slice(1));
+  return code ? <LobbyPage key={code} code={code} /> : <HomePage />;
 }

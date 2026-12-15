@@ -1,0 +1,16 @@
+import { useSyncExternalStore } from 'react';
+
+/** Tiny pushState router: the app only has two routes (`/` and `/:code`). */
+const subscribe = (cb: () => void) => {
+  window.addEventListener('popstate', cb);
+  return () => window.removeEventListener('popstate', cb);
+};
+
+export function usePath(): string {
+  return useSyncExternalStore(subscribe, () => window.location.pathname);
+}
+
+export function navigate(path: string) {
+  window.history.pushState(null, '', path);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
