@@ -1,12 +1,6 @@
 import type { Track } from '../music/types';
 import { createRng, normalizeSeed } from '../rng';
-import {
-  CLIP_SECONDS_OPTIONS,
-  FULL_TRACK_CAP_MS,
-  REVEAL_MS,
-  START_LEAD_MS,
-  type RateContext,
-} from './rate';
+import { CLIP_SECONDS_OPTIONS, clipMs, REVEAL_MS, START_LEAD_MS, type RateContext } from './rate';
 
 /* ------------------------------------------------------------------------------------------------
  * Settings
@@ -172,10 +166,7 @@ function maybeBegin(game: WhoGame, ctx: RateContext): WhoGame {
 function playRound(game: WhoGame, index: number, now: number): WhoGame {
   if (index >= game.rounds.length) return { ...game, phase: { kind: 'results' } };
   const track = game.rounds[index]!.track;
-  const length =
-    game.settings.clipSeconds > 0
-      ? game.settings.clipSeconds * 1000
-      : Math.min(track.durationMs || FULL_TRACK_CAP_MS, FULL_TRACK_CAP_MS);
+  const length = clipMs(game.settings.clipSeconds, track);
   const startsAt = now + START_LEAD_MS;
   return { ...game, phase: { kind: 'playing', index, startsAt, endsAt: startsAt + length } };
 }

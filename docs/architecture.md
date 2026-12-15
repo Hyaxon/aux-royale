@@ -42,18 +42,22 @@ reveal, and the random seed (until the game ends) never reach other browsers.
 
 ## Music sources
 
-| Source                  | Read playlists                                                                    | Playback without sign-in                                                                                                  |
-| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Spotify                 | Web API, client-credentials flow (secret in Worker)                               | Spotify Embed iFrame API: 30 s preview when logged out, full track if the listener is logged into Spotify in that browser |
-| YouTube / YouTube Music | YouTube Data API v3 with API key (10k units/day free; playlist pages cost 1 unit) | YouTube IFrame Player API: full track                                                                                     |
+Playback is always Spotify: songs play in the Spotify Embed iFrame API, which gives everyone a
+30-second preview with no sign-in, in every browser. Clips are 15 or 30 seconds, so the preview
+covers the whole round. (Full songs would need Spotify sign-in, which development-mode apps only
+allow for 5 users; parked in the Later milestone.)
 
-The host sets a **clip length** (e.g. 30 s / 60 s / full). Spotify tracks are capped at the preview length for logged-out listeners.
+| Source                  | Read playlists                                                                    | Playback                                   |
+| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------ |
+| Spotify                 | Web API, client-credentials flow (secret in Worker)                               | Spotify embed (30-second preview)          |
+| YouTube / YouTube Music | YouTube Data API v3 with API key (10k units/day free; playlist pages cost 1 unit) | Matched to Spotify tracks, played as above |
+
 Playlist responses are cached in the Worker (Cache API) to save quota.
 
 Known constraints:
 
 - Spotify restricts some endpoints for new apps (e.g. Spotify-owned editorial/algorithmic playlists may be unreadable). User-created public playlists work.
-- YouTube Music playlist URLs (`music.youtube.com/playlist?list=...`) map onto YouTube playlist IDs.
+- YouTube Music playlist URLs (`music.youtube.com/playlist?list=...`) map onto YouTube playlist IDs. Videos are matched to Spotify tracks by title and artist; songs with no confident match are skipped (#13). Never played in a YouTube player (no ads).
 
 ## Randomness
 

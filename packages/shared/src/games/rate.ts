@@ -8,18 +8,30 @@ import { awardBonuses, computeAwards, type Award, type AwardsSummary } from './a
  * Settings
  * --------------------------------------------------------------------------------------------- */
 
-/** Clip lengths the host can choose; 0 means the whole track. */
-export const CLIP_SECONDS_OPTIONS = [15, 30, 45, 60, 0] as const;
+/**
+ * Clip lengths the host can choose. Songs play as Spotify's 30-second previews, which work for
+ * everyone with no sign-in and in every browser, so clips never run longer than that.
+ */
+export const CLIP_SECONDS_OPTIONS = [15, 30] as const;
+export const DEFAULT_CLIP_SECONDS = 30;
+
+/** A stored or patched clip length, falling back to the default if it's no longer offered. */
+export const normalizeClipSeconds = (s: unknown): number =>
+  (CLIP_SECONDS_OPTIONS as readonly unknown[]).includes(s) ? (s as number) : DEFAULT_CLIP_SECONDS;
+
+/** How long a round plays: the clip length, or the song itself if it's shorter. */
+export function clipMs(clipSeconds: number, track: Track): number {
+  const ms = normalizeClipSeconds(clipSeconds) * 1000;
+  return track.durationMs > 0 ? Math.min(ms, track.durationMs) : ms;
+}
 export const SONG_COUNT_MIN = 1;
 export const SONG_COUNT_MAX = 50;
 export const TURNS_MIN = 1;
 export const TURNS_MAX = 10;
 /** Time between the server scheduling a song and it starting, so every client can load it. */
 export const START_LEAD_MS = 2_500;
-/** Even if everyone has voted, give the song at least this long before revealing. */
+/** How long the reveal shows before the next song starts. */
 export const REVEAL_MS = 8_000;
-/** "Full track" still has an upper bound so one long song can't stall a game. */
-export const FULL_TRACK_CAP_MS = 8 * 60_000;
 export const SCORE_MIN = 1;
 export const SCORE_MAX = 10;
 /**
@@ -313,8 +325,7 @@ function maybeBegin(game: RateGame, ctx: RateContext): RateGame {
  * --------------------------------------------------------------------------------------------- */
 
 function roundDurationMs(settings: RateSettings, track: Track): number {
-  if (settings.clipSeconds > 0) return settings.clipSeconds * 1000;
-  return Math.min(track.durationMs || FULL_TRACK_CAP_MS, FULL_TRACK_CAP_MS);
+  return clipMs(settings.clipSeconds, track);
 }
 
 /**

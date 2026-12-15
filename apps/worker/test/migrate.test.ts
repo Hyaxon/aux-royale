@@ -17,6 +17,23 @@ describe('migrate', () => {
     expect(m.code).toBe('ABCDE');
   });
 
+  it('turns retired clip lengths (45s, 60s, Full) into 30s', () => {
+    const current = createLobby('ABCDE', { now: 1 });
+    const old = {
+      ...current,
+      rateSettings: { ...current.rateSettings, clipSeconds: 0 },
+      whoSettings: { ...current.whoSettings, clipSeconds: 60 },
+    } as LobbyState;
+    const m = migrate(old);
+    expect(m.rateSettings.clipSeconds).toBe(30);
+    expect(m.whoSettings.clipSeconds).toBe(30);
+    const kept = migrate({
+      ...current,
+      rateSettings: { ...current.rateSettings, clipSeconds: 15 },
+    });
+    expect(kept.rateSettings.clipSeconds).toBe(15);
+  });
+
   it('drops a game stored in an older shape', () => {
     const old = {
       ...createLobby('ABCDE', { now: 1 }),

@@ -5,6 +5,7 @@ import {
   isPlayerColor,
   isLobbyIdle,
   nextDeadline,
+  normalizeClipSeconds,
   parseClientMessage,
   projectLobby,
   PROTOCOL_VERSION,
@@ -404,8 +405,17 @@ export function migrate(stored: LobbyState): LobbyState {
       (acc, p) => [...acc, { ...p, color: isPlayerColor(p.color) ? p.color : freeColor(acc) }],
       [],
     ),
-    rateSettings: { ...base.rateSettings, ...stored.rateSettings },
-    whoSettings: { ...base.whoSettings, ...stored.whoSettings },
+    // Clip lengths past 30s were retired: anything no longer offered becomes the default.
+    rateSettings: {
+      ...base.rateSettings,
+      ...stored.rateSettings,
+      clipSeconds: normalizeClipSeconds(stored.rateSettings?.clipSeconds),
+    },
+    whoSettings: {
+      ...base.whoSettings,
+      ...stored.whoSettings,
+      clipSeconds: normalizeClipSeconds(stored.whoSettings?.clipSeconds),
+    },
     game,
   };
 }

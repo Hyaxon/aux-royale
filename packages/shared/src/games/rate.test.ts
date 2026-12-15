@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Playlist, Track } from '../music/types';
 import {
+  clipMs,
   consensusPoints,
   consensusTotals,
   DEFAULT_RATE_SETTINGS,
   mergeRateSettings,
+  normalizeClipSeconds,
   pendingVoters,
   projectRate,
   rateDeadline,
@@ -101,6 +103,15 @@ const round = (ownerId: string, scores: Record<string, number | null>): RateRoun
 });
 
 describe('mergeRateSettings', () => {
+  it('only offers 15s and 30s clips; anything else falls back to 30s', () => {
+    expect(mergeRateSettings(DEFAULT_RATE_SETTINGS, { clipSeconds: 15 }).clipSeconds).toBe(15);
+    expect(mergeRateSettings(DEFAULT_RATE_SETTINGS, { clipSeconds: 60 }).clipSeconds).toBe(30);
+    expect(normalizeClipSeconds(0)).toBe(30);
+    // A song shorter than the clip ends the round when it does.
+    expect(clipMs(30, { ...tracks(1)[0]!, durationMs: 20_000 })).toBe(20_000);
+    expect(clipMs(15, { ...tracks(1)[0]!, durationMs: 200_000 })).toBe(15_000);
+  });
+
   it('clamps and validates every field', () => {
     const s = mergeRateSettings(DEFAULT_RATE_SETTINGS, {
       songCount: 999,
