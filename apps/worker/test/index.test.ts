@@ -339,3 +339,18 @@ describe('idle cleanup', () => {
     host.close();
   });
 });
+
+describe('message limits', () => {
+  it('tells a client that floods the socket to slow down', async () => {
+    const { code, hostClaim } = await createLobbyWithClaim();
+    const a = await join(code, 'Alice', undefined, hostClaim);
+    for (let i = 0; i < 40; i++) a.send({ t: 'ping', clientTime: i });
+    const seen: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      const m = await a.next();
+      seen.push(m.t === 'error' ? m.code : m.t);
+      if (m.t === 'error') break;
+    }
+    expect(seen).toContain('rate_limited');
+  });
+});

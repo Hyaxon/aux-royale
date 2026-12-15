@@ -115,7 +115,12 @@ export const ServerMessage = z.discriminatedUnion('t', [
 export type ServerMessage = z.infer<typeof ServerMessage>;
 
 export type ProtocolErrorCode =
-  LobbyErrorCode | 'bad_message' | 'protocol_mismatch' | 'not_joined' | 'no_such_lobby';
+  | LobbyErrorCode
+  | 'bad_message'
+  | 'protocol_mismatch'
+  | 'not_joined'
+  | 'no_such_lobby'
+  | 'rate_limited';
 
 export type ParseResult<T> = { ok: true; message: T } | { ok: false; error: string };
 

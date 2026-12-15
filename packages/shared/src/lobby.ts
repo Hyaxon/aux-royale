@@ -138,9 +138,20 @@ export function createLobby(code: string, ctx: ReducerContext): LobbyState {
 }
 
 /** Trim and collapse whitespace. Returns null if the name is unusable. */
+/**
+ * Tidy a nickname: Unicode-normalized, no control or invisible formatting characters (zero-width
+ * spaces, right-to-left overrides), no towers of stacked accents, single spaces. Length counts
+ * characters as people see them, not UTF-16 units, so emoji don't eat the budget twice.
+ */
 export function normalizeName(raw: string): string | null {
-  const name = raw.replace(/\s+/g, ' ').trim();
-  if (name.length === 0 || name.length > NAME_MAX_LENGTH) return null;
+  const name = raw
+    .normalize('NFC')
+    .replace(/(?!\u200d)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '') // keep the joiner inside emoji
+    .replace(/(\p{M}{2})\p{M}+/gu, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const length = [...name].length;
+  if (length === 0 || length > NAME_MAX_LENGTH) return null;
   return name;
 }
 

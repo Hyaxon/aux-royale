@@ -16,4 +16,9 @@
   // SQLite-backed Durable Objects are available on the Workers free plan.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby"] }],
   "observability": { "enabled": true },
+  // Per-IP limits (free on every plan). Generous enough for a party sharing one Wi-Fi.
+  "ratelimits": [
+    { "name": "CREATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "MUSIC_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+  ],
 }
