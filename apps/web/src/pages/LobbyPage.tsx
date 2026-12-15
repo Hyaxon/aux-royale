@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { NAME_MAX_LENGTH } from '@aux-royale/shared';
+import { NAME_MAX_LENGTH, PLAYER_COLORS, type PlayerColor } from '@aux-royale/shared';
+import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { GameScreen } from '../game/GameScreen';
+import { PlayerAvatar, PlayersProvider, Swatch } from '../game/PlayerAvatar';
 import { SettingsPanel } from '../game/SettingsPanel';
 import { WhoScreen } from '../game/WhoScreen';
 import { useLobby } from '../hooks/useLobby';
 import type { ConnectionStatus } from '../net/lobbyConnection';
-import { loadName, saveName } from '../profile';
+import { loadName, saveColor, saveName } from '../profile';
 import { navigate } from '../router';
 
 const CLOSED_MESSAGES: Record<Extract<ConnectionStatus, { kind: 'closed' }>['reason'], string> = {
@@ -93,11 +95,13 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
             Tap to turn on sound
           </button>
         )}
-        {lobby.game.type === 'rate-playlist' ? (
-          <GameScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
-        ) : (
-          <WhoScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
-        )}
+        <PlayersProvider players={lobby.players}>
+          {lobby.game.type === 'rate-playlist' ? (
+            <GameScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
+          ) : (
+            <WhoScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
+          )}
+        </PlayersProvider>
       </main>
     );
   }
@@ -136,35 +140,46 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
         <h2>
           Players <span className="muted">({lobby?.players.length ?? 0})</span>
         </h2>
-        <ul className="players">
-          {lobby?.players.map((p) => (
-            <li key={p.id} className={p.connected ? '' : 'away'}>
-              <span className={`dot ${p.connected ? 'on' : 'off'}`} aria-hidden />
-              <span className="player-name">
-                {p.name}
-                {p.id === lobby.you && <span className="muted"> (you)</span>}
-              </span>
-              {p.isHost && <span className="badge">Host</span>}
-              {!p.connected && <span className="muted small">away</span>}
-              {amHost && p.id !== lobby.you && (
-                <span className="player-actions">
-                  <button
-                    className="btn tiny"
-                    onClick={() => send({ t: 'transferHost', playerId: p.id })}
-                  >
-                    Make host
-                  </button>
-                  <button
-                    className="btn tiny danger"
-                    onClick={() => send({ t: 'kick', playerId: p.id })}
-                  >
-                    Kick
-                  </button>
+        <PlayersProvider players={lobby?.players ?? []}>
+          <ul className="players">
+            {lobby?.players.map((p) => (
+              <li key={p.id} className={p.connected ? '' : 'away'}>
+                <PlayerAvatar id={p.id} />
+                <span className="player-name">
+                  {p.name}
+                  {p.id === lobby.you && <span className="muted"> (you)</span>}
                 </span>
-              )}
-            </li>
-          ))}
-        </ul>
+                {p.isHost && <span className="badge">Host</span>}
+                {!p.connected && <span className="muted small">away</span>}
+                {amHost && p.id !== lobby.you && (
+                  <span className="player-actions">
+                    <button
+                      className="btn tiny"
+                      onClick={() => send({ t: 'transferHost', playerId: p.id })}
+                    >
+                      Make host
+                    </button>
+                    <button
+                      className="btn tiny danger"
+                      onClick={() => send({ t: 'kick', playerId: p.id })}
+                    >
+                      Kick
+                    </button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </PlayersProvider>
+        {me && (
+          <ColorPicker
+            value={me.color}
+            onPick={(color) => {
+              saveColor(color);
+              send({ t: 'setColor', color });
+            }}
+          />
+        )}
       </section>
 
       {lobby && <SettingsPanel lobby={lobby} isHost={amHost} send={send} />}
@@ -207,5 +222,48 @@ function ConnectionBanner({ status }: { status: ConnectionStatus }) {
     <p className="banner" role="status">
       {text}
     </p>
+  );
+}
+
+const COLOR_NAMES: Record<PlayerColor, string> = {
+  green: 'Green',
+  blue: 'Blue',
+  orange: 'Orange',
+  pink: 'Pink',
+  purple: 'Purple',
+  yellow: 'Yellow',
+  teal: 'Teal',
+  red: 'Red',
+};
+
+/** Your colour, shown next to your name for everyone. Saved on this device for next time. */
+function ColorPicker({ value, onPick }: { value: PlayerColor; onPick: (c: PlayerColor) => void }) {
+  return (
+    <div className="field">
+      <span id="color-label" className="muted small">
+        Your colour
+      </span>
+      <div
+        className="color-picker"
+        role="radiogroup"
+        aria-labelledby="color-label"
+        onKeyDown={radioGroupKeys}
+      >
+        {PLAYER_COLORS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={c === value}
+            aria-label={COLOR_NAMES[c]}
+            title={COLOR_NAMES[c]}
+            tabIndex={rovingTabIndex(c === value, true, false)}
+            onClick={() => onPick(c)}
+          >
+            <Swatch color={c} />
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

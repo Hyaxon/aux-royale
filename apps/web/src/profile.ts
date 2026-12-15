@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import {
+  isPlayerColor,
   musicLinkUrl,
   NAME_MAX_LENGTH,
   normalizeName,
   parseMusicLink,
   type MusicSource,
+  type PlayerColor,
 } from '@aux-royale/shared';
 
 /*
@@ -13,6 +15,7 @@ import {
  */
 
 const NAME_KEY = 'aux:name';
+export const COLOR_KEY = 'aux:color';
 const PLAYLISTS_KEY = 'aux:playlists';
 /** Fired on this tab when the profile changes (`storage` only fires in other tabs). */
 const CHANGE_EVENT = 'aux:profile';
@@ -35,6 +38,16 @@ export function saveName(raw: string): string | null {
     changed();
   }
   return name;
+}
+
+/** Preferred player colour, sent when joining a lobby. */
+export function loadColor(): PlayerColor | undefined {
+  const c = localStorage.getItem(COLOR_KEY);
+  return isPlayerColor(c) ? c : undefined;
+}
+export function saveColor(color: PlayerColor) {
+  localStorage.setItem(COLOR_KEY, color);
+  changed();
 }
 
 export const playlistUrl = (p: Pick<SavedPlaylist, 'source' | 'id'>) =>

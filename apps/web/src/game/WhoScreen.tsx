@@ -9,6 +9,7 @@ import {
   type WhoRoundView,
 } from '@aux-royale/shared';
 import { useNow } from '../hooks/useNow';
+import { PlayerAvatar, PlayerDot } from './PlayerAvatar';
 import { SongPlayer } from '../player/SongPlayer';
 import { Announce, ProgressBar } from './GameScreen';
 
@@ -289,6 +290,7 @@ function Submitting({
             return (
               <li key={id}>
                 <span className={`dot ${done ? 'on' : ''}`} aria-hidden />
+                <PlayerAvatar id={id} />
                 <span className="player-name">{nameOf(id)}</span>
                 <span className="muted small entry-status">
                   {done ? 'Locked in' : `${game.pickCounts[id] ?? 0} / ${n}`}
@@ -399,7 +401,7 @@ function Round({
                 const done = round.votedIds.includes(id);
                 return (
                   <li key={id} className={done ? 'done' : ''}>
-                    <span className="dot" aria-hidden />
+                    <PlayerDot id={id} />
                     {nameOf(id)}
                     <span className="sr-only">{done ? ' has guessed' : ' is still deciding'}</span>
                   </li>
@@ -455,6 +457,7 @@ function Reveal({
             const right = guess === picker;
             return (
               <li key={voter} className={voter === you ? 'me' : ''}>
+                <PlayerAvatar id={voter} />
                 <span className="player-name">{nameOf(voter)}</span>
                 <span className="muted small">
                   guessed {guess === voter ? 'themselves' : nameOf(guess)}
@@ -488,6 +491,7 @@ function Standings({
         {game.ranking.map((id, i) => (
           <li key={id} className={id === you ? 'me' : ''}>
             <span className="rank">{i + 1}</span>
+            <PlayerAvatar id={id} />
             <span className="player-name">{nameOf(id)}</span>
             <span className="points">{game.scores[id] ?? 0}</span>
           </li>

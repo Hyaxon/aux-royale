@@ -14,6 +14,7 @@ import {
 } from '@aux-royale/shared';
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { useNow } from '../hooks/useNow';
+import { PlayerAvatar, PlayerDot } from './PlayerAvatar';
 import { SavedArt } from '../pages/MyPlaylists';
 import { isSaved, playlistUrl, savePlaylist, useSavedPlaylists } from '../profile';
 import { SongPlayer } from '../player/SongPlayer';
@@ -325,6 +326,7 @@ function ChoosingTurns({
             return (
               <li key={id}>
                 <span className={`dot ${e?.status === 'ready' ? 'on' : ''}`} aria-hidden />
+                <PlayerAvatar id={id} />
                 <span className="player-name">{nameOf(id)}</span>
                 <span className="muted small entry-status">
                   {!e
@@ -504,7 +506,7 @@ function VoteStatus({
         .filter((id) => present.has(id) && !(ownerSitsOut && id === round.ownerId))
         .map((id) => (
           <li key={id} className={voted.has(id) ? 'done' : ''}>
-            <span className="dot" aria-hidden />
+            <PlayerDot id={id} />
             {nameOf(id)}
             <span className="sr-only">{voted.has(id) ? ' has voted' : ' is still deciding'}</span>
           </li>
@@ -557,6 +559,7 @@ function Reveal({
         <ul className="reveal-list">
           {entries.map(([id, score]) => (
             <li key={id} className={id === you ? 'me' : ''}>
+              <PlayerAvatar id={id} />
               <span className="player-name">{nameOf(id)}</span>
               <span className="score">{score}</span>
               {!topRatings && <span className="points">+{round.points?.[id] ?? 0}</span>}
@@ -595,6 +598,7 @@ function Standings({
         {game.ranking.map((id, i) => (
           <li key={id} className={id === you ? 'me' : ''}>
             <span className="rank">{i + 1}</span>
+            <PlayerAvatar id={id} />
             <span className="player-name">{nameOf(id)}</span>
             <span className="points">{fmt(game.scores[id] ?? 0)}</span>
           </li>

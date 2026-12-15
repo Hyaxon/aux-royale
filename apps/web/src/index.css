@@ -1004,3 +1004,76 @@ summary:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * Player colours. Bright enough on the dark surfaces, with black initials on top.
+ * ------------------------------------------------------------------------------------------- */
+.c-green {
+  --player: #1fc85a;
+}
+.c-blue {
+  --player: #5ba4ff;
+}
+.c-orange {
+  --player: #ff9f43;
+}
+.c-pink {
+  --player: #ff7ac0;
+}
+.c-purple {
+  --player: #b39dff;
+}
+.c-yellow {
+  --player: #f5c451;
+}
+.c-teal {
+  --player: #2dd4bf;
+}
+.c-red {
+  --player: #ff7b7b;
+}
+.c-none {
+  --player: #535353;
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: var(--r-nested-2);
+  background: var(--player);
+}
+.avatar::before {
+  content: attr(data-initial);
+  color: #000;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.players li.away .avatar {
+  opacity: 0.4;
+}
+.color-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.color-picker button {
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--r-nested);
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+.color-picker button[aria-checked='true'] {
+  border-color: var(--text);
+}
+.color-picker .avatar {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+.vote-status li.done .dot {
+  background: var(--player);
+}

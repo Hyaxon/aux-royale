@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { GAME_TYPES, PROTOCOL_VERSION } from './constants';
 import type { RateGameView } from './games/rate';
 import type { WhoGameView } from './games/who';
-import type { LobbyErrorCode, LobbyView } from './lobby';
+import { PLAYER_COLORS, type LobbyErrorCode, type LobbyView } from './lobby';
 
 /** Hard cap on an incoming WebSocket frame, checked before JSON parsing. */
 /** Limit for messages from players; keeps a misbehaving client from flooding a lobby. */
@@ -23,7 +23,10 @@ export const ClientMessage = z.discriminatedUnion('t', [
     session: z.object({ playerId: id, token: id }).optional(),
     /** One-time proof that this client created the lobby (from POST /api/lobby). */
     hostClaim: id.optional(),
+    /** Preferred colour from the device profile; the server picks one if it's missing. */
+    color: z.enum(PLAYER_COLORS).optional(),
   }),
+  z.object({ t: z.literal('setColor'), color: z.enum(PLAYER_COLORS) }),
   z.object({ t: z.literal('rename'), name: z.string().max(100) }),
   z.object({ t: z.literal('kick'), playerId: id }),
   z.object({ t: z.literal('transferHost'), playerId: id }),
@@ -95,7 +98,13 @@ const LobbyViewSchema = z.object({
   // The game view is large and produced only by our own server: check the shape loosely.
   game: z.custom<RateGameView | WhoGameView>((v) => typeof v === 'object').nullable(),
   players: z.array(
-    z.object({ id: z.string(), name: z.string(), connected: z.boolean(), isHost: z.boolean() }),
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      color: z.enum(PLAYER_COLORS),
+      connected: z.boolean(),
+      isHost: z.boolean(),
+    }),
   ),
 }) satisfies z.ZodType<LobbyView>;
 

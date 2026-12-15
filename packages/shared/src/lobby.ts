@@ -38,9 +38,34 @@ export const SEAT_TIMEOUT_MS = 10 * 60_000;
 /** A lobby nobody is connected to is deleted after this long without activity. */
 export const LOBBY_IDLE_MS = 15 * 60_000;
 
+/** Player colours, in the order they're handed out. Names, not hex: the client picks the shade. */
+export const PLAYER_COLORS = [
+  'green',
+  'blue',
+  'orange',
+  'pink',
+  'purple',
+  'yellow',
+  'teal',
+  'red',
+] as const;
+export type PlayerColor = (typeof PLAYER_COLORS)[number];
+export const isPlayerColor = (c: unknown): c is PlayerColor =>
+  (PLAYER_COLORS as readonly unknown[]).includes(c);
+
+/** The first colour nobody is using yet (colours repeat once they've all been taken). */
+export function freeColor(players: { color: PlayerColor }[]): PlayerColor {
+  return (
+    PLAYER_COLORS.find((c) => !players.some((p) => p.color === c)) ??
+    PLAYER_COLORS[players.length % PLAYER_COLORS.length]!
+  );
+}
+
 export interface Player {
   id: string;
   name: string;
+  /** Shown next to the name for everyone. Players may share a colour. */
+  color: PlayerColor;
   /** Secret used to resume this player's seat after a disconnect. Never sent to other clients. */
   sessionToken: string;
   connected: boolean;
@@ -65,11 +90,12 @@ export interface LobbyState {
 }
 
 export type LobbyAction =
-  | { type: 'join'; playerId: string; sessionToken: string; name: string }
+  | { type: 'join'; playerId: string; sessionToken: string; name: string; color?: PlayerColor }
   | { type: 'reconnect'; playerId: string }
   | { type: 'disconnect'; playerId: string }
   | { type: 'leave'; playerId: string }
   | { type: 'rename'; playerId: string; name: string }
+  | { type: 'setColor'; playerId: string; color: PlayerColor }
   | { type: 'kick'; by: string; target: string }
   | { type: 'transferHost'; by: string; target: string }
   /** Server-only: the lobby's creator proved it with their host claim. */
@@ -120,7 +146,13 @@ export interface LobbyView {
   rateSettings: RateSettings;
   whoSettings: WhoSettings;
   game: RateGameView | WhoGameView | null;
-  players: { id: string; name: string; connected: boolean; isHost: boolean }[];
+  players: {
+    id: string;
+    name: string;
+    color: PlayerColor;
+    connected: boolean;
+    isHost: boolean;
+  }[];
 }
 
 export function createLobby(code: string, ctx: ReducerContext): LobbyState {
@@ -223,6 +255,7 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
       const player: Player = {
         id: action.playerId,
         name,
+        color: action.color ?? freeColor(state.players),
         sessionToken: action.sessionToken,
         connected: true,
         joinedAt: ctx.now,
@@ -258,6 +291,11 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
       const name = validateName(state, action.name, action.playerId);
       if (typeof name !== 'string') return name;
       return ok(updatePlayer(state, action.playerId, { name }));
+    }
+
+    case 'setColor': {
+      if (!findPlayer(state, action.playerId)) return fail('no_such_player', 'Unknown player.');
+      return ok(updatePlayer(state, action.playerId, { color: action.color }));
     }
 
     case 'kick':
@@ -435,6 +473,7 @@ export function projectLobby(state: LobbyState, viewerId: string): LobbyView {
     players: state.players.map((p) => ({
       id: p.id,
       name: p.name,
+      color: p.color,
       connected: p.connected,
       isHost: p.id === state.hostId,
     })),
