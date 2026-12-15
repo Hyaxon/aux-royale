@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Track } from '../music/types';
-import { MIN_LISTEN_MS, REVEAL_MS, START_LEAD_MS, type RateContext } from './rate';
+import { REVEAL_MS, START_LEAD_MS, type RateContext } from './rate';
 import {
   DEFAULT_WHO_SETTINGS,
   drawRounds,
@@ -183,12 +183,17 @@ describe('guessing', () => {
     expect(actErr(g, { type: 'vote', by: 'bob', index: 1, guessId: 'alice' })).toMatch(/closed/);
   });
 
-  it('reveals once everyone has guessed (after the minimum listen) or time runs out', () => {
+  it('plays the whole clip even once everyone has guessed, then reveals and moves on', () => {
     let g = playing();
-    const late = START_LEAD_MS + MIN_LISTEN_MS;
-    for (const by of players) g = act(g, { type: 'vote', by, index: 0, guessId: 'alice' }, late);
-    expect(g.phase).toEqual({ kind: 'reveal', index: 0, until: late + REVEAL_MS });
-    g = tickWho(g, ctx(late + REVEAL_MS));
+    for (const by of players) g = act(g, { type: 'vote', by, index: 0, guessId: 'alice' }, 3_000);
+    const p = g.phase;
+    if (p.kind !== 'playing') throw new Error('expected playing');
+    g = act(g, { type: 'vote', by: 'bob', index: 0, guessId: 'carol' }, p.endsAt - 1);
+    expect(g.rounds[0]!.votes.bob).toBe('carol');
+    expect(tickWho(g, ctx(p.endsAt - 1)).phase.kind).toBe('playing');
+    g = tickWho(g, ctx(p.endsAt));
+    expect(g.phase).toEqual({ kind: 'reveal', index: 0, until: p.endsAt + REVEAL_MS });
+    g = tickWho(g, ctx(p.endsAt + REVEAL_MS));
     expect(g.phase).toMatchObject({ kind: 'playing', index: 1 });
   });
 

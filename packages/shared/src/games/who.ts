@@ -3,7 +3,6 @@ import { createRng, normalizeSeed } from '../rng';
 import {
   CLIP_SECONDS_OPTIONS,
   FULL_TRACK_CAP_MS,
-  MIN_LISTEN_MS,
   REVEAL_MS,
   START_LEAD_MS,
   type RateContext,
@@ -191,8 +190,8 @@ export function pendingGuessers(game: WhoGame, connectedIds: string[]): string[]
 function maybeReveal(game: WhoGame, ctx: RateContext): WhoGame {
   const p = game.phase;
   if (p.kind !== 'playing') return game;
-  const everyoneVoted = pendingGuessers(game, ctx.connectedIds).length === 0;
-  if (ctx.now >= p.endsAt || (everyoneVoted && ctx.now >= p.startsAt + MIN_LISTEN_MS)) {
+  // Songs always play out in full, so guesses can change as the song goes on.
+  if (ctx.now >= p.endsAt) {
     return { ...game, phase: { kind: 'reveal', index: p.index, until: ctx.now + REVEAL_MS } };
   }
   return game;
@@ -282,11 +281,10 @@ export function tickWho(game: WhoGame, ctx: RateContext): WhoGame {
   return g;
 }
 
-export function whoDeadline(game: WhoGame, connectedIds: string[]): number | null {
+export function whoDeadline(game: WhoGame): number | null {
   const p = game.phase;
   if (p.kind === 'playing') {
-    const everyoneVoted = pendingGuessers(game, connectedIds).length === 0;
-    return everyoneVoted ? Math.min(p.endsAt, p.startsAt + MIN_LISTEN_MS) : p.endsAt;
+    return p.endsAt;
   }
   if (p.kind === 'reveal') return p.until;
   return null;

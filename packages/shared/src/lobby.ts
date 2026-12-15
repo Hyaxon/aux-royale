@@ -433,11 +433,7 @@ export function nextDeadline(state: LobbyState): number | null {
   const times: number[] = [];
   if (!state.players.some((p) => p.connected)) times.push(state.lastActiveAt + LOBBY_IDLE_MS);
   if (state.game) {
-    const connected = state.players.filter((p) => p.connected).map((p) => p.id);
-    const t =
-      state.game.type === 'who-picked'
-        ? whoDeadline(state.game, connected)
-        : rateDeadline(state.game, connected);
+    const t = state.game.type === 'who-picked' ? whoDeadline(state.game) : rateDeadline(state.game);
     if (t !== null) times.push(t);
   }
   for (const p of state.players) {

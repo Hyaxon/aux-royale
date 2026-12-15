@@ -57,6 +57,7 @@ test('main screens pass an automated accessibility audit', async ({ browser }) =
     .getByRole('radiogroup', { name: /Rating/ })
     .getByRole('radio', { name: '6', exact: true })
     .click();
+  await host.page.getByRole('button', { name: 'Skip to reveal' }).click();
   await expect(host.page.getByRole('heading', { name: 'Ratings' })).toBeVisible();
   await audit(host.page, 'reveal');
   await expect(announcer).toHaveText(/^Ratings are in\. Average 6\.0\./);

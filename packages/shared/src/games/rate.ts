@@ -17,7 +17,6 @@ export const TURNS_MAX = 10;
 /** Time between the server scheduling a song and it starting, so every client can load it. */
 export const START_LEAD_MS = 2_500;
 /** Even if everyone has voted, give the song at least this long before revealing. */
-export const MIN_LISTEN_MS = 10_000;
 export const REVEAL_MS = 8_000;
 /** "Full track" still has an upper bound so one long song can't stall a game. */
 export const FULL_TRACK_CAP_MS = 8 * 60_000;
@@ -350,16 +349,12 @@ function afterReveal(game: RateGame, ctx: RateContext): RateGame {
 }
 
 /**
- * In turns mode every song has an owner. The owner may still rate it, but that rating is just for
- * show: it doesn't count towards the average, points or awards, and nobody waits for it (scoring
- * your own pick would be voting for yourself). In single mode the songs belong to the group.
+ * Every song has an owner: whoever brought it in turns mode, or the picker of the playlist in single
+ * mode. The owner rates it like everyone else (it's fun to see), but scoring your own pick would be
+ * voting for yourself, so that rating doesn't count towards the average, points or awards.
  */
-export const ownRatingUnscored = (settings: Pick<RateSettings, 'playlistMode'>) =>
-  settings.playlistMode === 'turns';
-
-/** The player whose rating of this round doesn't score (its owner, in turns mode). */
-export function unscoredRater(game: RateGame, round: RateRound): string | undefined {
-  return ownRatingUnscored(game.settings) ? round.ownerId : undefined;
+export function unscoredRater(_game: RateGame, round: RateRound): string {
+  return round.ownerId;
 }
 
 /** Whether `playerId` may rate round `index`. */
@@ -374,20 +369,15 @@ export function pendingVoters(game: RateGame, connectedIds: string[]): string[] 
   const round = game.rounds[index]!;
   return game.participants.filter(
     (id) =>
-      connectedIds.includes(id) &&
-      canRate(game, index, id) &&
-      id !== unscoredRater(game, round) &&
-      round.ratings[id]?.score == null,
+      connectedIds.includes(id) && canRate(game, index, id) && round.ratings[id]?.score == null,
   );
 }
 
 function maybeReveal(game: RateGame, ctx: RateContext): RateGame {
   const p = game.phase;
   if (p.kind !== 'playing') return game;
-  const everyoneVoted = pendingVoters(game, ctx.connectedIds).length === 0;
-  const timeUp = ctx.now >= p.endsAt;
-  const listenedEnough = ctx.now >= p.startsAt + MIN_LISTEN_MS;
-  if (timeUp || (everyoneVoted && listenedEnough)) {
+  // Songs always play out in full, so votes can change as the song goes on.
+  if (ctx.now >= p.endsAt) {
     return { ...game, phase: { kind: 'reveal', index: p.index, until: ctx.now + REVEAL_MS } };
   }
   return game;
@@ -521,11 +511,10 @@ export function tickRate(game: RateGame, ctx: RateContext): RateGame {
 }
 
 /** Next moment `tickRate` would change something. */
-export function rateDeadline(game: RateGame, connectedIds: string[]): number | null {
+export function rateDeadline(game: RateGame): number | null {
   const p = game.phase;
   if (p.kind === 'playing') {
-    const everyoneVoted = pendingVoters(game, connectedIds).length === 0;
-    return everyoneVoted ? Math.min(p.endsAt, p.startsAt + MIN_LISTEN_MS) : p.endsAt;
+    return p.endsAt;
   }
   if (p.kind === 'reveal') return p.until;
   return null;
@@ -594,8 +583,7 @@ const awardsOn = (game: RateGame) =>
 /** Awards over the first `upTo` rounds, or null when the game doesn't use them. */
 export function rateAwards(game: RateGame, upTo = game.rounds.length): AwardsSummary | null {
   if (!awardsOn(game)) return null;
-  const sitter = ownRatingUnscored(game.settings) ? (r: RateRound) => r.ownerId : undefined;
-  return computeAwards(game.rounds.slice(0, upTo), sitter);
+  return computeAwards(game.rounds.slice(0, upTo), (r) => unscoredRater(game, r));
 }
 
 /**
@@ -675,8 +663,8 @@ export interface RateRoundView {
   mine: Rating | null;
   /** Whether the viewer can rate this one. */
   canRate: boolean;
-  /** Whose rating of this song doesn't score (its owner in turns mode), if anyone's. */
-  unscoredId: string | null;
+  /** Whose rating of this song doesn't score: its owner (the picker, in single mode). */
+  unscoredId: string;
   /** Revealed after the song: everyone's rating, the mean and the points. */
   ratings: Record<string, number> | null;
   mean: number | null;
@@ -760,7 +748,7 @@ export function projectRate(game: RateGame, viewerId: string): RateGameView {
       heartIds: entries.filter(([, r]) => r.heart).map(([id]) => id),
       mine: round.ratings[viewerId] ?? null,
       canRate: canRate(game, index, viewerId),
-      unscoredId: unscoredRater(game, round) ?? null,
+      unscoredId: unscoredRater(game, round),
       ratings: isRevealed
         ? Object.fromEntries(
             entries.filter(([, r]) => r.score != null).map(([id, r]) => [id, r.score as number]),

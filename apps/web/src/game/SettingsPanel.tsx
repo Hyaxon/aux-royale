@@ -178,7 +178,9 @@ function RateSettingsPanel({ lobby, isHost, send }: Props) {
           {s.scoring === 'top-ratings'
             ? 'Your score is the average rating your picks get from everyone else.'
             : 'Points for rating close to the group’s average.'}
-          {turns && ' You can rate your own picks too, just for fun: they don’t score.'}
+          {turns
+            ? ' You rate your own picks too, just for fun: they don’t score.'
+            : ' Whoever’s playlist it is rates too, just for fun: their ratings don’t score.'}
         </p>
       </Field>
 

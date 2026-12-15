@@ -48,6 +48,9 @@ test('three players complete a game of Who Picked It?', async ({ browser }) => {
       const grid = p.page.getByRole('radiogroup', { name: 'Who picked this song' });
       await grid.getByRole('radio', { name: guess.name, exact: true }).click();
     }
+    // Songs play out in full even once everyone has guessed; the host moves things along.
+    await expect(alice.page.locator('.scoreboard li.is-done')).toHaveCount(3);
+    await alice.page.getByRole('button', { name: 'Skip to reveal' }).click();
     for (const p of players) {
       await expect(p.page.locator('.picker-name')).toContainText(
         picker === p ? 'You' : picker!.name,

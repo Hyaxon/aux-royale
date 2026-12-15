@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientMessage, LobbyView } from '@aux-royale/shared';
 import { LobbyConnection, type ConnectionStatus } from '../net/lobbyConnection';
 
@@ -43,14 +43,11 @@ export function useLobby(code: string, name: string | null): LobbyHook {
     };
   }, [code, name]);
 
-  return {
-    status,
-    lobby,
-    error,
-    send: (msg) => {
-      conn.current?.send(msg);
-    },
-    leave: () => conn.current?.leave(),
-    serverNow: () => conn.current?.serverNow() ?? Date.now(),
-  };
+  // Stable identities: the song player schedules playback off `serverNow`, and a new function on
+  // every lobby update (every vote) would make it restart and re-seek, which stutters the audio.
+  const send = useCallback((msg: ClientMessage) => conn.current?.send(msg), []);
+  const leave = useCallback(() => conn.current?.leave(), []);
+  const serverNow = useCallback(() => conn.current?.serverNow() ?? Date.now(), []);
+
+  return { status, lobby, error, send, leave, serverNow };
 }
