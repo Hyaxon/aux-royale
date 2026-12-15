@@ -92,7 +92,13 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
             Tap to turn on sound
           </button>
         )}
-        <GameScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
+        {lobby.game.type === 'rate-playlist' ? (
+          <GameScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
+        ) : (
+          <section className="card center">
+            <p>Who Picked It? needs a newer version of this page. Try reloading.</p>
+          </section>
+        )}
       </main>
     );
   }

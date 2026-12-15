@@ -14,6 +14,7 @@ import {
   type ServerMessage,
 } from '@aux-royale/shared';
 import { loadPlaylist } from './music/playlistRoute';
+import { loadTrack } from './music/trackRoutes';
 
 /** Survives hibernation via serializeAttachment. */
 interface Attachment {
@@ -89,6 +90,7 @@ export class Lobby extends DurableObject<Env> {
 
     const playerId = this.playerOf(ws);
     if (!playerId) return this.sendError(ws, 'not_joined', 'Say hello first.');
+    if (msg.t === 'addPick') return this.handleAddPick(ws, playerId, msg.url);
     const action = toAction(msg, playerId);
     const result = reduceLobby(this.state, action, { now: Date.now() });
     if (!result.ok) return this.sendError(ws, result.error.code, result.error.message);
@@ -103,10 +105,35 @@ export class Lobby extends DurableObject<Env> {
     if (action.type === 'leave') ws.close(1000, 'left');
     this.broadcast();
 
-    const entry = result.state.game?.entries[playerId];
+    const game = result.state.game;
+    const entry = game?.type === 'rate-playlist' ? game.entries[playerId] : undefined;
     if (action.type === 'submitPlaylist' && entry?.status === 'loading') {
       this.ctx.waitUntil(this.loadGamePlaylist(playerId, entry.url));
     }
+  }
+
+  /**
+   * Who Picked It?: look the song up on Spotify first, so the game only ever holds real tracks
+   * (a client can't slip in made-up titles), then apply it like any other action.
+   */
+  private async handleAddPick(ws: WebSocket, playerId: string, url: string) {
+    const game = this.state?.game;
+    if (game?.type !== 'who-picked' || game.phase.kind !== 'submitting') {
+      return this.sendError(ws, 'game_error', 'Picking is over.');
+    }
+    const found = await loadTrack(this.env, url).catch(() => null);
+    if (!found?.ok) {
+      return this.sendError(ws, 'game_error', found?.error.message ?? 'Couldn’t find that song.');
+    }
+    if (!this.state) return;
+    const result = reduceLobby(
+      this.state,
+      { type: 'addPick', by: playerId, track: found.track },
+      { now: Date.now() },
+    );
+    if (!result.ok) return this.sendError(ws, result.error.code, result.error.message);
+    await this.commit(result.state);
+    this.broadcast();
   }
 
   /** Fetch a submitted playlist, then feed the result back through the reducer. */
@@ -263,7 +290,7 @@ export class Lobby extends DurableObject<Env> {
 }
 
 function toAction(
-  msg: Exclude<ClientMessage, { t: 'hello' | 'ping' }>,
+  msg: Exclude<ClientMessage, { t: 'hello' | 'ping' | 'addPick' }>,
   playerId: string,
 ): LobbyAction {
   const by = playerId;
@@ -274,7 +301,14 @@ function toAction(
         by,
         ...(msg.gameType && { gameType: msg.gameType }),
         ...(msg.rate && { rate: msg.rate }),
+        ...(msg.who && { who: msg.who }),
       };
+    case 'removePick':
+      return { type: 'removePick', by, trackId: msg.trackId };
+    case 'lockIn':
+      return { type: 'lockIn', by, locked: msg.locked };
+    case 'vote':
+      return { type: 'vote', by, index: msg.index, guessId: msg.guessId };
     case 'startGame':
       return {
         type: 'startGame',
@@ -308,11 +342,14 @@ function toAction(
  */
 export function migrate(stored: LobbyState): LobbyState {
   const base = createLobby(stored.code, { now: stored.createdAt });
-  const game = stored.game && 'entries' in stored.game ? stored.game : null;
+  const g = stored.game;
+  const current = g && (g.type === 'who-picked' || 'entries' in g);
+  const game = current ? g : null;
   return {
     ...base,
     ...stored,
     rateSettings: { ...base.rateSettings, ...stored.rateSettings },
+    whoSettings: { ...base.whoSettings, ...stored.whoSettings },
     game,
   };
 }

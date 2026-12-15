@@ -1,4 +1,4 @@
-import { DEFAULT_RATE_SETTINGS } from '@aux-royale/shared';
+import { DEFAULT_RATE_SETTINGS, DEFAULT_WHO_SETTINGS } from '@aux-royale/shared';
 import { describe, expect, it } from 'vitest';
 import {
   backoffDelay,
@@ -41,6 +41,7 @@ const lobby = {
   hostId: 'p1',
   gameType: 'rate-playlist',
   rateSettings: DEFAULT_RATE_SETTINGS,
+  whoSettings: DEFAULT_WHO_SETTINGS,
   game: null,
   players: [],
 };

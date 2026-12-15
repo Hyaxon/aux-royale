@@ -225,6 +225,14 @@ describe('Rate the Playlist over the socket', () => {
     }
   }
   const lobbyOf = (m: ServerMessage) => (m.t === 'lobby' || m.t === 'welcome' ? m.lobby : null);
+  const rateOf = (m: ServerMessage) => {
+    const g = lobbyOf(m)?.game;
+    return g?.type === 'rate-playlist' ? g : null;
+  };
+  const whoOf = (m: ServerMessage) => {
+    const g = lobbyOf(m)?.game;
+    return g?.type === 'who-picked' ? g : null;
+  };
 
   it('host configures and starts; picker submits; load failures come back as a friendly error', async () => {
     const { code, hostClaim } = await createLobbyWithClaim();
@@ -241,7 +249,7 @@ describe('Rate the Playlist over the socket', () => {
 
     host.send({ t: 'startGame' });
     const started = await until(guest, (m) => lobbyOf(m)?.game?.phase.kind === 'choosing');
-    expect(lobbyOf(started)?.game?.pickerId).toBe(host.welcome.playerId);
+    expect(rateOf(started)?.pickerId).toBe(host.welcome.playerId);
 
     host.send({
       t: 'submitPlaylist',
@@ -249,14 +257,43 @@ describe('Rate the Playlist over the socket', () => {
     });
     const failed = await until(
       host,
-      (m) => lobbyOf(m)?.game?.entries[host.welcome.playerId]?.status === 'error',
+      (m) => rateOf(m)?.entries[host.welcome.playerId]?.status === 'error',
     );
-    expect(lobbyOf(failed)?.game?.entries[host.welcome.playerId]).toMatchObject({
+    expect(rateOf(failed)?.entries[host.welcome.playerId]).toMatchObject({
       error: expect.stringMatching(/YouTube/),
     });
     expect(lobbyOf(failed)?.game?.phase.kind).toBe('choosing');
 
     host.send({ t: 'endGame' });
     await until(guest, (m) => lobbyOf(m)?.game === null);
+  });
+
+  it('Who Picked It?: starts, rejects bad song links politely, and keeps picks private', async () => {
+    const { code, hostClaim } = await createLobbyWithClaim();
+    const host = await join(code, 'Alice', undefined, hostClaim);
+    const guest = await join(code, 'Bob');
+    await until(host, (m) => (lobbyOf(m)?.players.length ?? 0) === 2);
+
+    host.send({ t: 'updateSettings', gameType: 'who-picked', who: { picksPerPlayer: 2 } });
+    await until(guest, (m) => lobbyOf(m)?.whoSettings.picksPerPlayer === 2);
+    host.send({ t: 'startGame' });
+    const started = await until(guest, (m) => whoOf(m)?.phase.kind === 'submitting');
+    expect(whoOf(started)?.myPicks).toEqual([]);
+
+    // A playlist link isn't a song; resolved before it reaches the game.
+    guest.send({ t: 'addPick', url: 'https://open.spotify.com/playlist/1Fh8wz098qGKlPmFZurvTw' });
+    expect(await until(guest, (m) => m.t === 'error')).toMatchObject({
+      code: 'game_error',
+      message: expect.stringMatching(/playlist/i),
+    });
+
+    guest.send({ t: 'lockIn', locked: true });
+    expect(await until(guest, (m) => m.t === 'error')).toMatchObject({
+      message: expect.stringMatching(/2 more/),
+    });
+    host.send({ t: 'skip' });
+    expect(await until(host, (m) => m.t === 'error')).toMatchObject({
+      message: expect.stringMatching(/Nobody/),
+    });
   });
 });
