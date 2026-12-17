@@ -272,9 +272,11 @@ function Match({
   const vote = (side: Side) => send({ t: 'bracketVote', match: index, side });
   const status =
     p.kind === 'playing'
-      ? p.side === 'a'
-        ? 'Song A first. You can vote any time.'
-        : 'Now song B. Change your vote if you like.'
+      ? match.quick
+        ? 'You’ve heard both. The match ends as soon as everyone votes.'
+        : p.side === 'a'
+          ? 'Song A first. You can vote any time.'
+          : 'Now song B. Change your vote if you like.'
       : p.kind === 'voting'
         ? `Last call: ${Math.max(0, Math.ceil((p.until - now) / 1000))}s to vote`
         : decided
