@@ -14,7 +14,7 @@ export async function handleSearch(request: Request, env: Env, ctx: ExecutionCon
   if (q.length > SEARCH_MAX_LENGTH) {
     return errorResponse(failure('invalid_link', 'That search is too long.').error);
   }
-  const key = `/v1/search/${encodeURIComponent(q.toLowerCase())}`;
+  const key = `/v2/search/${encodeURIComponent(q.toLowerCase())}`;
   const cached = await cacheGet<Track[]>(key);
   if (Array.isArray(cached)) return Response.json({ tracks: cached });
 
@@ -41,7 +41,7 @@ export async function loadTrack(
   if (link.kind !== 'track')
     return failure('invalid_link', 'That’s a playlist. Paste a song link.');
 
-  const key = `/v1/track/spotify/${link.id}`;
+  const key = `/v2/track/spotify/${link.id}`;
   const cached = await cacheGet<Track>(key);
   if (cached?.id) return { ok: true, track: cached };
 

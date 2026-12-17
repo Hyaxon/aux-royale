@@ -31,7 +31,11 @@ interface SpotifyTrackItem {
   is_local?: boolean;
   artists?: { name: string }[];
   album?: { name?: string; images?: SpotifyImage[] };
+  external_ids?: { isrc?: string };
 }
+
+/** ISRCs are 12 characters: country, registrant, year, designation (e.g. USWB19901214). */
+export const ISRC_PATTERN = /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/;
 interface SpotifyPlaylistItem {
   is_local?: boolean;
   /** Renamed from `track` in Feb 2026; accept both. */
@@ -67,7 +71,13 @@ export function normalizeTrack(entry: SpotifyPlaylistItem): Track | null {
     ...(t.album?.name && { album: t.album.name }),
     ...(pickImage(t.album?.images) && { artworkUrl: pickImage(t.album?.images) }),
     durationMs: t.duration_ms ?? 0,
+    ...(isrcOf(t) && { isrc: isrcOf(t) }),
   };
+}
+
+function isrcOf(t: SpotifyTrackItem): string | undefined {
+  const isrc = t.external_ids?.isrc?.trim().toUpperCase();
+  return isrc && ISRC_PATTERN.test(isrc) ? isrc : undefined;
 }
 
 /**

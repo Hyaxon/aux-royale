@@ -1,4 +1,5 @@
 import { fixtureFetch } from './fixtures';
+import { DeezerClient } from './deezer';
 import { SpotifyClient } from './spotify';
 import { YouTubeClient } from './youtube';
 
@@ -6,6 +7,14 @@ let spotify: SpotifyClient | null = null;
 let fixtures: SpotifyClient | null = null;
 let youtube: YouTubeClient | null = null;
 let youtubeFixtures: YouTubeClient | null = null;
+let deezer: DeezerClient | null = null;
+let deezerFixtures: DeezerClient | null = null;
+
+/** Deezer needs no key, so this is always available (fixtures in end-to-end tests). */
+export function deezerClient(env: Env): DeezerClient {
+  if (env.MUSIC_FIXTURES === '1') return (deezerFixtures ??= new DeezerClient(fixtureFetch));
+  return (deezer ??= new DeezerClient());
+}
 
 /** One client per isolate so the access token is reused across requests. */
 export function spotifyClient(env: Env): SpotifyClient | null {
