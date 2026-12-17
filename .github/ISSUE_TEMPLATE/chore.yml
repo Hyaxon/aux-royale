@@ -1,6 +1,6 @@
 name: Chore / tech task
 description: Tooling, infrastructure, refactors, dependencies
-labels: ["type:chore"]
+labels: ['type:chore']
 body:
   - type: textarea
     id: what
@@ -12,4 +12,4 @@ body:
     id: done
     attributes:
       label: Done when
-      placeholder: "- [ ] ..."
+      placeholder: '- [ ] ...'

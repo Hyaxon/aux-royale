@@ -1,0 +1,1494 @@
+:root {
+  color-scheme: dark;
+  /* Dark neutrals with a single green accent. */
+  --bg: #121212;
+  --surface: #181818;
+  --surface-2: #242424;
+  --line: #2a2a2a;
+  --text: #ffffff;
+  --muted: #a7a7a7;
+  --accent: #1fc85a;
+  --accent-hover: #2bd968;
+  --on-accent: #000000;
+  --danger: #f15e6c;
+  --warn: #f5c451;
+  /*
+   * Corner radii follow the nesting rule  r_inner = max(r_min, r_outer - padding):
+   * an element inside a rounded container is rounded by the container's radius minus
+   * the gap between them, so curves stay concentric and inner corners are always tighter.
+   */
+  --r-min: 3px;
+  --r-control: 6px; /* standalone controls on the page background */
+  --r-surface: 10px; /* level 0: cards and panels */
+  --pad-surface: 1rem;
+  --r-nested: max(var(--r-min), calc(var(--r-surface) - var(--pad-surface))); /* level 1 */
+  --pad-row: 0.375rem;
+  --r-nested-2: max(var(--r-min), calc(var(--r-nested) - var(--pad-row))); /* level 2 */
+  font-family:
+    'Inter',
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1,
+h2 {
+  margin: 0 0 0.5rem;
+  letter-spacing: -0.01em;
+}
+h2 {
+  font-size: 1.05rem;
+}
+.shell {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.hero {
+  padding: 1.5rem 0 0.5rem;
+}
+.hero h1 {
+  font-size: 2.25rem;
+  font-weight: 800;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 0.8rem;
+  margin: 0;
+}
+.center {
+  text-align: center;
+}
+.card {
+  background: var(--surface);
+  border-radius: var(--r-surface);
+  padding: var(--pad-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+input {
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--r-nested);
+  border: 1px solid #3e3e3e;
+  background: var(--surface-2);
+  color: var(--text);
+  min-width: 0;
+}
+input:hover {
+  border-color: #6a6a6a;
+}
+input:focus {
+  outline: none;
+  border-color: var(--text);
+}
+.row {
+  display: flex;
+  gap: 0.5rem;
+}
+.code-input {
+  flex: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
+  font-weight: 700;
+  text-align: center;
+}
+.btn {
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 0.7rem 1.1rem;
+  border-radius: var(--r-control);
+  border: 1px solid #535353;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s;
+}
+.btn:hover:not(:disabled) {
+  border-color: var(--text);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.btn.primary {
+  border: none;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.btn.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.btn.big {
+  padding: 0.95rem;
+  font-size: 1rem;
+}
+.btn.tiny {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.75rem;
+}
+.btn.danger {
+  color: var(--danger);
+  border-color: #5a2a30;
+}
+.btn.ghost {
+  border-color: transparent;
+  color: var(--muted);
+}
+.btn.ghost:hover:not(:disabled) {
+  color: var(--text);
+  border-color: transparent;
+}
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.error {
+  color: var(--danger);
+  margin: 0;
+  font-size: 0.9rem;
+}
+.banner {
+  margin: 0;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--r-control);
+  border-left: 3px solid var(--warn);
+  background: var(--surface);
+  color: var(--warn);
+  font-size: 0.9rem;
+}
+.modes {
+  display: grid;
+  gap: 0.5rem;
+}
+.modes article {
+  padding: var(--pad-surface);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+}
+.modes article:hover {
+  background: var(--surface-2);
+}
+.modes p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.lobby-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.lobby-code {
+  margin: 0;
+  font-size: 2.25rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+}
+.players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.players li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: var(--pad-row) 0.5rem;
+  min-height: 2.75rem;
+  border-radius: var(--r-nested);
+}
+.players li:hover {
+  background: var(--surface-2);
+}
+.players li.away {
+  opacity: 0.55;
+}
+.player-name {
+  font-weight: 600;
+  flex: 1;
+}
+.player-actions {
+  display: flex;
+  gap: 0.35rem;
+}
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+.dot.on {
+  background: var(--accent);
+}
+.dot.off {
+  background: #535353;
+}
+.badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--r-nested-2);
+  background: var(--surface-2);
+  color: var(--accent);
+}
+
+/* Nesting levels: controls inside a card sit one level in; controls inside a list row, two. */
+.card .btn {
+  border-radius: var(--r-nested);
+}
+.players li .btn {
+  border-radius: var(--r-nested-2);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Game setup
+ * ------------------------------------------------------------------------------------------- */
+select {
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--r-nested);
+  border: 1px solid #3e3e3e;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.setting-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.setting-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.settings-summary {
+  margin: 0;
+}
+/* A segmented control is a nested surface: its padding sets its buttons' radius. */
+.segmented {
+  --pad-seg: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: var(--pad-seg);
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+}
+.segmented button {
+  flex: 1;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.5rem 0.6rem;
+  border: none;
+  border-radius: max(1px, calc(var(--r-nested) - var(--pad-seg)));
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.segmented button:hover:not(:disabled) {
+  color: var(--text);
+}
+.segmented button.on {
+  background: var(--text);
+  color: #000;
+}
+.segmented button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.stepper {
+  display: flex;
+  gap: 0.4rem;
+}
+.stepper input {
+  width: 4.5rem;
+  text-align: center;
+  font-weight: 700;
+}
+.stepper .btn {
+  width: 2.75rem;
+  padding: 0;
+  font-size: 1.1rem;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * In game
+ * ------------------------------------------------------------------------------------------- */
+.game {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.game-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+}
+.game-title {
+  font-size: 1.5rem;
+  margin: 0;
+}
+.pill {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--r-control);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.sound-on {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 2;
+}
+.now-playing {
+  position: relative;
+  overflow: hidden;
+}
+.track {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.artwork {
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  border-radius: var(--r-nested);
+  object-fit: cover;
+  background: var(--surface-2);
+}
+.track-text {
+  flex: 1;
+  min-width: 0;
+}
+.track-text p {
+  margin: 0 0 0.2rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track-title {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.progress div {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.25s linear;
+}
+.player-embed {
+  height: 80px;
+  margin-top: 0.75rem;
+  border-radius: 12px; /* matches Spotify's card, see below */
+  overflow: hidden;
+}
+.player-embed iframe {
+  /* Spotify draws its own card with 12px corners. Clip the iframe to the same curve so nothing of
+     the frame's backdrop shows behind them, and match Spotify's color scheme so that backdrop is
+     transparent in the first place. (Spotify's radius, not ours: it's their component.) */
+  --r-spotify-embed: 12px;
+  color-scheme: normal;
+  display: block;
+  width: 100% !important;
+  height: 80px !important;
+  border: 0;
+  border-radius: var(--r-spotify-embed);
+  overflow: hidden;
+}
+.rating-pad {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.4rem;
+}
+.rating-pad button {
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 800;
+  padding: 0.85rem 0;
+  border-radius: var(--r-nested);
+  border: 1px solid #3e3e3e;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+}
+.rating-pad button:hover {
+  border-color: var(--text);
+}
+.rating-pad button.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.vote-status {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.vote-status li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.vote-status .dot {
+  background: #535353;
+}
+.vote-status li.done {
+  color: var(--text);
+}
+.vote-status li.done .dot {
+  background: var(--accent);
+}
+.reveal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.mean {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+.reveal-list,
+.standings ol,
+.song-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.reveal-list li,
+.standings li,
+.song-results li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: var(--pad-row) 0.5rem;
+  min-height: 2.5rem;
+  border-radius: var(--r-nested);
+}
+.reveal-list li.me,
+.standings li.me {
+  background: var(--surface-2);
+}
+.score {
+  font-weight: 800;
+  min-width: 2.5ch;
+  text-align: right;
+}
+.points {
+  min-width: 4ch;
+  text-align: right;
+  color: var(--accent);
+  font-weight: 700;
+}
+.rank {
+  width: 1.5ch;
+  color: var(--muted);
+  font-weight: 700;
+}
+.standings.compact {
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+}
+.hearts {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.heart-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.55rem;
+  border: none;
+  border-radius: var(--r-nested);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.heart-btn:hover {
+  color: var(--text);
+}
+.heart-btn.on {
+  color: var(--accent);
+}
+.heart-btn svg {
+  width: 26px;
+  height: 26px;
+}
+.heart-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.heart-burst span {
+  position: absolute;
+  bottom: 0.5rem;
+  color: var(--accent);
+  animation: heart-float 1.4s ease-out forwards;
+}
+.heart-burst svg {
+  width: 28px;
+  height: 28px;
+}
+@keyframes heart-float {
+  0% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(-20px) scale(1.1);
+  }
+  100% {
+    transform: translateY(-180px) scale(0.9);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heart-burst span {
+    animation-duration: 0.01s;
+  }
+}
+.host-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Turn-based setup
+ * ------------------------------------------------------------------------------------------- */
+.playlist-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: var(--pad-row);
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+}
+.playlist-chip img,
+.artwork.placeholder.small {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: var(--r-nested-2);
+}
+.entry-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.entry-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.25rem;
+}
+.entry-list .dot {
+  background: #535353;
+}
+.entry-list .dot.on {
+  background: var(--accent);
+}
+.entry-status {
+  margin-left: auto;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.owner-line {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.owner-line strong {
+  color: var(--text);
+}
+.earned {
+  margin: 0;
+  color: var(--muted);
+}
+.earned strong {
+  color: var(--accent);
+  font-size: 1.1rem;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Who Picked It?
+ * ------------------------------------------------------------------------------------------- */
+.track-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.track-list.results {
+  max-height: 22rem;
+  overflow-y: auto;
+}
+.track-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: var(--pad-row);
+  border-radius: var(--r-nested);
+}
+.track-row:hover {
+  background: var(--surface-2);
+}
+.track-row img,
+.artwork.placeholder.tiny {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: var(--r-nested-2);
+}
+.track-row .track-title {
+  font-size: 0.95rem;
+}
+.small-btn {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.guess-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.4rem;
+}
+.guess-grid button {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.9rem 0.5rem;
+  border-radius: var(--r-nested);
+  border: 1px solid #3e3e3e;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.guess-grid button:hover {
+  border-color: var(--text);
+}
+.guess-grid button.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.reveal-card {
+  position: relative;
+  overflow: hidden;
+}
+.picker-name {
+  margin: 0 0 0.25rem;
+  font-size: 2rem;
+  font-weight: 800;
+  animation: picker-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+@keyframes picker-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+}
+.miss {
+  min-width: 4ch;
+  text-align: right;
+  color: var(--muted);
+}
+/* An undetected pick gets its own moment: an accent outline that pulses out from the card. */
+.reveal-card.undetected {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  animation: undetected-pulse 1.2s ease-out 2;
+}
+.reveal-card.undetected .picker-name {
+  color: var(--accent);
+  animation:
+    picker-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both,
+    undetected-shake 0.5s 0.45s ease-in-out;
+}
+@keyframes undetected-pulse {
+  0% {
+    box-shadow:
+      inset 0 0 0 2px var(--accent),
+      0 0 0 0 rgb(31 200 90 / 0.45);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 2px var(--accent),
+      0 0 0 8px rgb(31 200 90 / 0);
+  }
+}
+@keyframes undetected-shake {
+  25% {
+    transform: rotate(-3deg);
+  }
+  75% {
+    transform: rotate(3deg);
+  }
+}
+.undetected-note {
+  margin: 0;
+  color: var(--text);
+}
+.undetected-note strong {
+  color: var(--accent);
+}
+.picks-group + .picks-group {
+  margin-top: 0.75rem;
+}
+.picks-owner {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .picker-name,
+  .reveal-card.undetected,
+  .reveal-card.undetected .picker-name {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Consensus awards
+ * ------------------------------------------------------------------------------------------- */
+.award-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.award-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+  font-size: 0.85rem;
+  animation: chip-in 0.35s ease-out both;
+}
+.award-chip:nth-child(2) {
+  animation-delay: 0.08s;
+}
+.award-chip:nth-child(3) {
+  animation-delay: 0.16s;
+}
+.award-name {
+  font-weight: 800;
+  color: var(--accent);
+  margin: 0;
+}
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.streaks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  margin: 0;
+}
+.awards-summary {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.awards-summary p {
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .award-chip {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Saved playlists (profile)
+ * ------------------------------------------------------------------------------------------- */
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.saved-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.saved-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: var(--pad-row);
+  border-radius: var(--r-nested);
+}
+.saved-row:hover {
+  background: var(--surface-2);
+}
+.saved-row input {
+  min-width: 0;
+}
+.saved-art {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: var(--r-nested-2);
+}
+.saved-art.placeholder {
+  background: var(--line);
+}
+.saved-pick {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: var(--pad-row);
+  border: 1px solid var(--line);
+  border-radius: var(--r-nested);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.saved-pick:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.saved-pick:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+h3.setting-label {
+  margin: 0;
+}
+.saved-pick .track-text > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.saved-pick:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.move-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.move-profile[open] {
+  padding-top: 0.25rem;
+}
+.move-profile > :not(summary) {
+  margin-top: 0.5rem;
+}
+.move-profile summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.move-profile summary:hover {
+  color: var(--text);
+}
+.saved-row .track-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Every control shows where keyboard focus is (mouse clicks don't trigger :focus-visible). */
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Player colors. Bright enough on the dark surfaces, with black initials on top.
+ * ------------------------------------------------------------------------------------------- */
+.avatar-art {
+  display: block;
+}
+.c-green {
+  --player: #1fc85a;
+}
+.c-blue {
+  --player: #5ba4ff;
+}
+.c-orange {
+  --player: #ff9f43;
+}
+.c-pink {
+  --player: #ff7ac0;
+}
+.c-purple {
+  --player: #b39dff;
+}
+.c-yellow {
+  --player: #f5c451;
+}
+.c-teal {
+  --player: #2dd4bf;
+}
+.c-red {
+  --player: #ff7b7b;
+}
+.c-none {
+  --player: #535353;
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: var(--r-nested-2);
+  background: var(--player);
+}
+.avatar::before {
+  content: attr(data-initial);
+  color: #000;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.players li.away .avatar {
+  opacity: 0.4;
+}
+.color-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.color-picker button {
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--r-nested);
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+.color-picker button[aria-checked='true'] {
+  border-color: var(--text);
+}
+.color-picker .avatar {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+.vote-status li.done .dot {
+  background: var(--player);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Scoreboard (always on during a game)
+ * ------------------------------------------------------------------------------------------- */
+.game-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+.scoreboard-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.scoreboard ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.scoreboard li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: var(--pad-row) 0.5rem;
+  min-height: 2.5rem;
+  border-radius: var(--r-nested);
+}
+.scoreboard li.me {
+  background: var(--surface-2);
+}
+.scoreboard .player-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scoreboard .status {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.scoreboard li.is-done .status {
+  color: var(--accent);
+}
+.scoreboard li.is-waiting .status {
+  color: var(--text);
+}
+.scoreboard .points {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.scoreboard .delta {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+/* Phones and narrow windows: a compact strip of chips above the song. */
+@media (max-width: 959px) {
+  .scoreboard {
+    padding: 0.6rem;
+  }
+  .scoreboard-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .scoreboard ol {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .scoreboard li {
+    min-height: 0;
+    gap: 0.4rem;
+    padding: 0.2rem 0.5rem 0.2rem 0.2rem;
+    border: 1px solid transparent;
+    border-radius: var(--r-nested);
+    background: var(--surface-2);
+    font-size: 0.85rem;
+  }
+  .scoreboard li.me {
+    border-color: #535353;
+  }
+  .scoreboard li.is-done {
+    border-color: var(--accent);
+  }
+  .scoreboard li.is-done .points::after {
+    content: ' ✓';
+    color: var(--accent);
+  }
+  .scoreboard li.is-waiting {
+    color: var(--muted);
+  }
+  .scoreboard .rank,
+  .scoreboard .status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .scoreboard .player-name {
+    flex: 0 1 auto;
+    max-width: 8rem;
+  }
+  .scoreboard .points {
+    min-width: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Wide screens
+ * ------------------------------------------------------------------------------------------- */
+.shell.wide {
+  max-width: 72rem;
+}
+/* Phones: players, then settings, then start. Wide screens regroup these into two columns. */
+.lobby-cols,
+.lobby-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.lobby-left {
+  display: contents;
+}
+.lobby-players {
+  order: 1;
+}
+.lobby-side {
+  order: 2;
+}
+.lobby-actions {
+  order: 3;
+}
+@media (max-width: 959px) {
+  .shell.wide {
+    max-width: 34rem;
+  }
+}
+@media (min-width: 960px) {
+  .shell.wide {
+    padding: 2rem 2rem 3rem;
+  }
+
+  /* Home: start or join on the left, your saved playlists on the right. */
+  .home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'hero hero'
+      'start playlists'
+      'modes playlists';
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    gap: 1.25rem 2rem;
+  }
+  .home > .hero {
+    grid-area: hero;
+  }
+  .home > .home-start {
+    grid-area: start;
+  }
+  .home > .home-playlists {
+    grid-area: playlists;
+  }
+  .home > .modes {
+    grid-area: modes;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* Lobby: players on the left, settings and start on the right. */
+  .lobby-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+    gap: 2rem;
+  }
+  .lobby-left {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    position: sticky;
+    top: 1rem;
+  }
+
+  /* In game: the song in the main column, the scoreboard alongside. */
+  .game.with-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-areas:
+      'header header'
+      'main side';
+    align-items: start;
+    gap: 1.25rem 2rem;
+  }
+  .game.with-side > .game-header {
+    grid-area: header;
+  }
+  .game.with-side > .game-main {
+    grid-area: main;
+  }
+  .game.with-side > .scoreboard {
+    grid-area: side;
+    position: sticky;
+    top: 1rem;
+  }
+  .game-title {
+    font-size: 2rem;
+  }
+  .now-playing .artwork {
+    width: 160px;
+    height: 160px;
+  }
+  .now-playing .track-title {
+    font-size: 1.4rem;
+  }
+  .rating-pad {
+    grid-template-columns: repeat(10, 1fr);
+  }
+
+  /* Results: cards side by side. */
+  .game:not(.with-side) > .game-main {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
+    align-items: start;
+  }
+  .game:not(.with-side) > .game-main > .host-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Ratings on a 1–10 number line (reveal)
+ * ------------------------------------------------------------------------------------------- */
+.number-line {
+  margin: 0.25rem 0 0.75rem;
+}
+.nl-stacks {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  align-items: end;
+  min-height: 4.5rem;
+  padding-top: 1.5rem; /* room for the average's label */
+}
+.nl-col {
+  position: relative;
+  z-index: 1; /* avatars sit over the average line */
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 0.2rem;
+  padding-bottom: 0.4rem;
+  min-width: 0;
+}
+.nl-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  animation: chip-in 0.35s ease-out both;
+}
+.nl-chip.unscored .avatar {
+  opacity: 0.45; /* the name stays readable */
+}
+.nl-name {
+  display: none;
+  max-width: 100%;
+  font-size: 0.7rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nl-mean {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  transition: left 0.4s ease-out;
+  pointer-events: none;
+}
+.nl-mean span {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 0.3rem;
+  border-radius: var(--r-min);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.nl-axis {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  border-top: 1px solid #535353;
+  padding-top: 0.3rem;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+@media (min-width: 960px) {
+  .nl-name {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nl-chip {
+    animation: none;
+  }
+  .nl-mean {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Avatars drawn from parts, and the builder in the lobby.
+ * ------------------------------------------------------------------------------------------- */
+.avatar.has-art {
+  width: 2rem;
+  height: 2rem;
+  margin: -0.2rem 0;
+  background: none;
+  border-radius: 0;
+}
+.avatar.has-art::before {
+  content: none;
+}
+.avatar-builder {
+  display: grid;
+  gap: 0.75rem;
+}
+.builder-title {
+  margin: 0;
+  font-weight: 600;
+}
+.builder-top {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.builder-preview {
+  width: 7.5rem;
+  height: 7.5rem;
+  flex-shrink: 0;
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+}
+.builder-side {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  flex: 1;
+  min-width: 12rem;
+}
+.builder-side .field {
+  margin: 0;
+}
+.builder-grid {
+  --pad-tile: 2px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+  gap: 0.4rem;
+}
+.builder-grid button {
+  aspect-ratio: 1;
+  padding: var(--pad-tile);
+  border: 2px solid transparent;
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.builder-grid button:hover {
+  border-color: var(--muted);
+}
+.builder-grid button.on {
+  border-color: var(--accent);
+}

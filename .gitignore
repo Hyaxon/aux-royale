@@ -12,3 +12,8 @@ coverage/
 .vite/
 playwright-report/
 test-results/
+.claude/settings.local.json
+
+# Playwright
+e2e/test-results/
+e2e/playwright-report/

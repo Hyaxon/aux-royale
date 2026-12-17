@@ -1,0 +1,424 @@
+import { useState } from 'react';
+import { radioGroupKeys, rovingTabIndex } from '../a11y';
+import {
+  CLIP_SECONDS_OPTIONS,
+  HIDDEN_SEED,
+  SONG_COUNT_MAX,
+  SONG_COUNT_MIN,
+  PICKS_MAX,
+  PICKS_MIN,
+  TURNS_MAX,
+  TURNS_MIN,
+  type ClientMessage,
+  type LobbyView,
+  type RateSettings,
+  type WhoSettings,
+} from '@aux-royale/shared';
+
+const clipLabel = (s: number) => `${s}s`;
+
+interface Props {
+  lobby: LobbyView;
+  isHost: boolean;
+  send: (msg: ClientMessage) => void;
+}
+
+/**
+ * The host's panel keeps one frame (and the game picker) mounted across game types, so keyboard
+ * focus stays on the picker when switching games.
+ */
+export function SettingsPanel(props: Props) {
+  const Panel = props.lobby.gameType === 'who-picked' ? WhoSettingsPanel : RateSettingsPanel;
+  if (!props.isHost) return <Panel {...props} />;
+  return (
+    <section className="card settings">
+      <h2>Game settings</h2>
+      <GamePicker lobby={props.lobby} send={props.send} />
+      <Panel {...props} />
+    </section>
+  );
+}
+
+function RateSettingsPanel({ lobby, isHost, send }: Props) {
+  const s = lobby.rateSettings;
+  const update = (rate: Partial<RateSettings>) => send({ t: 'updateSettings', rate });
+  const nameOf = (id: string | null) => lobby.players.find((p) => p.id === id)?.name ?? 'someone';
+
+  const turns = s.playlistMode === 'turns';
+  const scoringName = s.scoring === 'top-ratings' ? 'Top Ratings' : 'Consensus';
+
+  if (!isHost) {
+    const whose =
+      s.pickerMode === 'host'
+        ? 'the host’s playlist'
+        : s.pickerMode === 'random'
+          ? 'a random player’s playlist'
+          : s.pickerId === lobby.you
+            ? 'your playlist'
+            : `${nameOf(s.pickerId)}’s playlist`;
+    const what = turns
+      ? `Everyone brings a playlist, ${s.turnsPerPlayer} turn${s.turnsPerPlayer === 1 ? '' : 's'} each`
+      : `${s.songCount} songs from ${whose}`;
+    return (
+      <section className="card">
+        <h2>Rate the Playlist</h2>
+        <p className="muted settings-summary">
+          {what}, {clipLabel(s.clipSeconds).toLowerCase()} clips, {scoringName} scoring
+          {s.seed ? ', custom seed' : ''}.
+        </p>
+        {turns && (
+          <p className="hint">
+            Have a public Spotify playlist, album or YouTube Music playlist ready for when the game
+            starts.
+          </p>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <>
+      <Field label="Playlists">
+        <Segmented
+          label="Playlists"
+          value={s.playlistMode}
+          options={[
+            { value: 'single', label: 'One playlist' },
+            { value: 'turns', label: 'Everyone brings one' },
+          ]}
+          onChange={(playlistMode) => update({ playlistMode })}
+        />
+        <p className="hint">
+          {turns
+            ? 'Players take turns: each turn plays a random song from that player’s playlist.'
+            : 'Songs are drawn at random from one player’s playlist.'}
+        </p>
+      </Field>
+
+      {turns ? (
+        <Field label="Turns per player">
+          <NumberStepper
+            value={s.turnsPerPlayer}
+            min={TURNS_MIN}
+            max={TURNS_MAX}
+            label="turns per player"
+            onChange={(turnsPerPlayer) => update({ turnsPerPlayer })}
+          />
+        </Field>
+      ) : (
+        <>
+          <Field label="Whose playlist">
+            <Segmented
+              label="Whose playlist"
+              value={s.pickerMode}
+              options={[
+                { value: 'host', label: 'Mine' },
+                { value: 'player', label: 'Pick a player' },
+                { value: 'random', label: 'Random' },
+              ]}
+              onChange={(pickerMode) => update({ pickerMode })}
+            />
+            {s.pickerMode === 'player' && (
+              <select
+                value={s.pickerId ?? ''}
+                onChange={(e) => update({ pickerId: e.target.value || null })}
+                aria-label="Player whose playlist to use"
+              >
+                <option value="">Choose a player…</option>
+                {lobby.players.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+
+          <Field label="Songs">
+            <NumberStepper
+              value={s.songCount}
+              min={SONG_COUNT_MIN}
+              max={SONG_COUNT_MAX}
+              label="songs"
+              onChange={(songCount) => update({ songCount })}
+            />
+          </Field>
+        </>
+      )}
+
+      <Field label="Clip length">
+        <Segmented
+          label="Clip length"
+          value={s.clipSeconds}
+          options={CLIP_SECONDS_OPTIONS.map((c) => ({ value: c, label: clipLabel(c) }))}
+          onChange={(clipSeconds) => update({ clipSeconds })}
+        />
+      </Field>
+
+      <Field label="Scoring">
+        <Segmented
+          label="Scoring"
+          value={s.scoring}
+          options={[
+            { value: 'consensus', label: 'Consensus' },
+            {
+              value: 'top-ratings',
+              label: 'Top Ratings',
+              disabled: !turns,
+              hint: turns ? undefined : 'Needs “Everyone brings one”',
+            },
+          ]}
+          onChange={(scoring) => update({ scoring })}
+        />
+        <p className="hint">
+          {s.scoring === 'top-ratings'
+            ? 'Your score is the average rating your picks get from everyone else.'
+            : 'Points for rating close to the group’s average.'}
+          {turns
+            ? ' You rate your own picks too, just for fun: they don’t score.'
+            : ' Whoever’s playlist it is rates too, just for fun: their ratings don’t score.'}
+        </p>
+      </Field>
+
+      {s.scoring === 'consensus' && (
+        <Field label="Bonus awards">
+          <Segmented
+            label="Bonus awards"
+            value={s.awards ? 'on' : 'off'}
+            options={[
+              { value: 'on', label: 'On' },
+              { value: 'off', label: 'Off' },
+            ]}
+            onChange={(v) => update({ awards: v === 'on' })}
+          />
+          <p className="hint">
+            Extra points for a Hot Take, a Bullseye, a Cluster, and streaks like In Sync and On the
+            Pulse.
+          </p>
+        </Field>
+      )}
+
+      <Field label="Seed (optional)">
+        <SeedInput
+          value={s.seed === HIDDEN_SEED ? '' : s.seed}
+          onCommit={(seed) => update({ seed })}
+        />
+        <p className="hint">
+          Same seed and playlists, same songs. Leave it empty for a random draw.
+        </p>
+      </Field>
+    </>
+  );
+}
+
+function GamePicker({ lobby, send }: Pick<Props, 'lobby' | 'send'>) {
+  return (
+    <Field label="Game">
+      <Segmented
+        label="Game"
+        value={lobby.gameType}
+        options={[
+          { value: 'rate-playlist', label: 'Rate the Playlist' },
+          { value: 'who-picked', label: 'Who Picked It?' },
+        ]}
+        onChange={(gameType) => send({ t: 'updateSettings', gameType })}
+      />
+    </Field>
+  );
+}
+
+function WhoSettingsPanel({ lobby, isHost, send }: Props) {
+  const s = lobby.whoSettings;
+  const update = (who: Partial<WhoSettings>) => send({ t: 'updateSettings', who });
+  const range =
+    s.minPlayed === s.picksPerPlayer
+      ? `all ${s.picksPerPlayer}`
+      : `${s.minPlayed} to ${s.picksPerPlayer}`;
+
+  if (!isHost) {
+    return (
+      <section className="card">
+        <h2>Who Picked It?</h2>
+        <p className="muted settings-summary">
+          Everyone secretly picks {s.picksPerPlayer} song{s.picksPerPlayer === 1 ? '' : 's'};{' '}
+          {range} of each player’s get played, {clipLabel(s.clipSeconds).toLowerCase()} clips
+          {s.seed ? ', custom seed' : ''}.
+        </p>
+        <p className="hint">Start thinking of songs nobody would expect from you.</p>
+      </section>
+    );
+  }
+
+  return (
+    <>
+      <p className="hint">
+        Everyone secretly picks songs, then guesses who picked each one. Fool people for points.
+      </p>
+
+      <Field label="Songs per player">
+        <NumberStepper
+          value={s.picksPerPlayer}
+          min={PICKS_MIN}
+          max={PICKS_MAX}
+          label="songs per player"
+          onChange={(picksPerPlayer) => update({ picksPerPlayer })}
+        />
+      </Field>
+
+      <Field label="Fewest played per player">
+        <NumberStepper
+          value={s.minPlayed}
+          min={0}
+          max={s.picksPerPlayer}
+          label="songs played at least"
+          onChange={(minPlayed) => update({ minPlayed })}
+        />
+        <p className="hint">
+          Between {range} of each player’s songs get played, at random, so counting songs won’t give
+          anyone away.
+        </p>
+      </Field>
+
+      <Field label="Clip length">
+        <Segmented
+          label="Clip length"
+          value={s.clipSeconds}
+          options={CLIP_SECONDS_OPTIONS.map((c) => ({ value: c, label: clipLabel(c) }))}
+          onChange={(clipSeconds) => update({ clipSeconds })}
+        />
+      </Field>
+
+      <Field label="Seed (optional)">
+        <SeedInput
+          value={s.seed === HIDDEN_SEED ? '' : s.seed}
+          onCommit={(seed) => update({ seed })}
+        />
+      </Field>
+    </>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="setting">
+      <span className="setting-label">{label}</span>
+      <div className="setting-body">{children}</div>
+    </div>
+  );
+}
+
+interface Option<T> {
+  value: T;
+  label: string;
+  disabled?: boolean;
+  hint?: string;
+}
+
+function Segmented<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  /** Accessible name for the group (usually the field label). */
+  label: string;
+  value: T;
+  options: Option<T>[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="segmented" role="radiogroup" aria-label={label} onKeyDown={radioGroupKeys}>
+      {options.map((o, i) => (
+        <button
+          key={String(o.value)}
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          tabIndex={rovingTabIndex(
+            o.value === value,
+            options.some((x) => x.value === value && !x.disabled),
+            i === options.findIndex((x) => !x.disabled),
+          )}
+          className={o.value === value ? 'on' : ''}
+          disabled={o.disabled}
+          title={o.hint}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function NumberStepper({
+  value,
+  min,
+  max,
+  label,
+  onChange,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  /** Plural noun, e.g. "songs". */
+  label: string;
+  onChange: (n: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const n = Number(draft);
+    if (Number.isFinite(n)) onChange(n);
+    setDraft(null);
+  };
+  return (
+    <div className="stepper">
+      <button
+        type="button"
+        className="btn"
+        aria-label={`Fewer ${label}`}
+        disabled={value <= min}
+        onClick={() => onChange(value - 1)}
+      >
+        −
+      </button>
+      <input
+        inputMode="numeric"
+        aria-label={`Number of ${label}`}
+        value={draft ?? String(value)}
+        onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+      />
+      <button
+        type="button"
+        className="btn"
+        aria-label={`More ${label}`}
+        disabled={value >= max}
+        onClick={() => onChange(value + 1)}
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
+function SeedInput({ value, onCommit }: { value: string; onCommit: (seed: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft !== null && draft !== value) onCommit(draft);
+    setDraft(null);
+  };
+  return (
+    <input
+      value={draft ?? value}
+      maxLength={32}
+      placeholder="Random"
+      aria-label="Seed"
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === 'Enter' && commit()}
+    />
+  );
+}

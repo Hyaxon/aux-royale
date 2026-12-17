@@ -1,0 +1,6 @@
+# Copy to .dev.vars (gitignored) and fill in. Never commit real values.
+# Spotify app: https://developer.spotify.com/dashboard
+SPOTIFY_CLIENT_ID=
+SPOTIFY_CLIENT_SECRET=
+# YouTube Data API v3 key (Google Cloud console). Optional: without it, YouTube playlists are off.
+YOUTUBE_API_KEY=
