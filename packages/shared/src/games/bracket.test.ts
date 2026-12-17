@@ -298,13 +298,28 @@ describe('matches', () => {
     const champOwner = view.owners![view.champion!]!;
     const best = Math.max(...Object.values(view.points!));
     expect(view.points![champOwner]).toBeGreaterThan(0);
-    // The leader has the most points; the champion's owner wins a tie at the top.
-    expect(view.points![view.ranking![0]!]).toBe(best);
-    if (view.points![champOwner] === best) expect(view.ranking![0]).toBe(champOwner);
+    // The champion's owner always places first; the rest go by points.
+    expect(view.ranking![0]).toBe(champOwner);
+    const rest = view.ranking!.slice(1).map((id) => view.points![id]!);
+    expect(rest).toEqual([...rest].sort((x, y) => y - x));
+    expect(best).toBeGreaterThanOrEqual(view.points![champOwner]!);
     // Own songs never met in round one.
     for (const m of g.matches.filter((x) => x.round === 0 && x.b !== null)) {
       expect(g.songs[m.a]!.ownerId).not.toBe(g.songs[m.b!]!.ownerId);
     }
+  });
+
+  it('puts the champion’s owner first even with fewer points', () => {
+    // Whatever the points, the champion's owner tops the ranking (everyone sits out the vote here).
+    let g = picked();
+    const view = (() => {
+      let guard = 0;
+      while (g.phase.kind !== 'results' && guard++ < 200) g = runOut(g);
+      return projectBracket(g, 'alice');
+    })();
+    const champOwner = view.owners![view.champion!]!;
+    expect(view.ranking![0]).toBe(champOwner);
+    expect(bracketStandings(g).ranking[0]).toBe(champOwner);
   });
 
   it('keeps points hidden until the champion is crowned', () => {

@@ -588,13 +588,14 @@ export interface BracketGameView {
   owners: string[] | null;
   /**
    * At the end: +1 to a song's owner for every match it won (byes don't count), and everyone
-   * best-first. Hidden until then, because live points would give away whose song won.
+   * best-first, with the champion's owner always first. Hidden until then, because live points
+   * would give away whose song won.
    */
   points: Record<string, number> | null;
   ranking: string[] | null;
 }
 
-/** Match wins per owner, and the order: points, then the champion's owner, then join order. */
+/** Match wins per owner, and the order: the champion's owner first, then points, then join order. */
 export function bracketStandings(game: BracketGame): {
   points: Record<string, number>;
   ranking: string[];
@@ -607,10 +608,11 @@ export function bracketStandings(game: BracketGame): {
   }
   const final = game.phase.kind === 'results' ? game.matches.at(-1) : undefined;
   const championOwner = final ? game.songs[winnerSong(final)]!.ownerId : null;
+  // The champion's owner always takes first place; everyone else goes by points.
   const ranking = [...game.participants].sort(
     (x, y) =>
-      (points[y] ?? 0) - (points[x] ?? 0) ||
-      Number(y === championOwner) - Number(x === championOwner),
+      Number(y === championOwner) - Number(x === championOwner) ||
+      (points[y] ?? 0) - (points[x] ?? 0),
   );
   return { points, ranking };
 }
