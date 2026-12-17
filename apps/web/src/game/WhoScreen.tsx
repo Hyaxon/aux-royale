@@ -75,7 +75,9 @@ export function WhoScreen({ lobby, game, send, serverNow }: Props) {
           <div className="host-actions">
             {(phase.kind === 'playing' || phase.kind === 'reveal') && (
               <button className="btn" onClick={() => send({ t: 'skip' })}>
-                {phase.kind === 'playing' ? 'Skip to reveal' : 'Next song'}
+                {phase.kind === 'playing' && game.settings.revealAt !== 'end'
+                  ? 'Skip to reveal'
+                  : 'Next song'}
               </button>
             )}
             {phase.kind === 'results' ? (
@@ -121,11 +123,13 @@ function whoScoreRows(
     }
     return undefined;
   };
+  // Revealing at the end: scores stay hidden until the results.
+  const hidden = game.settings.revealAt === 'end' && phase.kind !== 'results';
   return game.ranking.map((id) => {
     const earned = phase.kind === 'reveal' ? current?.score?.points[id] : undefined;
     return {
       id,
-      score: String(game.scores[id] ?? 0),
+      score: hidden ? '–' : String(game.scores[id] ?? 0),
       delta: earned ? String(earned) : undefined,
       status: status(id),
     };
@@ -408,6 +412,11 @@ function Round({
       {playing ? (
         <section className="card">
           <h2>Who picked it?</h2>
+          {game.settings.revealAt === 'end' && (
+            <p className="hint">
+              No reveals until the end. You can change your guess while it plays.
+            </p>
+          )}
           {round.mine && (
             <p className="hint">This one’s yours. Guess someone else to throw people off.</p>
           )}
@@ -512,6 +521,9 @@ function Results({ lobby, game, nameOf }: { lobby: LobbyView; game: WhoGameView;
         <h2>Final standings</h2>
         <Standings game={game} nameOf={nameOf} you={lobby.you} />
       </section>
+      {game.settings.revealAt === 'end' && (
+        <SongBySong game={game} nameOf={nameOf} you={lobby.you} />
+      )}
       <section className="card">
         <h2>{game.settings.revealUnplayed === false ? 'Songs played' : 'Everyone’s picks'}</h2>
         {game.ranking
@@ -537,6 +549,39 @@ function Results({ lobby, game, nameOf }: { lobby: LobbyView; game: WhoGameView;
         {game.seed && <p className="muted small">Seed: {game.seed}</p>}
       </section>
     </>
+  );
+}
+
+/** Revealing at the end: the reveal for every song at once, in play order. */
+function SongBySong({ game, nameOf, you }: { game: WhoGameView; nameOf: NameOf; you: string }) {
+  const name = (id: string) => (id === you ? 'You' : nameOf(id));
+  return (
+    <section className="card">
+      <h2>Song by song</h2>
+      <ul className="track-list">
+        {game.rounds.map((r) => {
+          if (!r.pickerId || !r.score) return null;
+          const { correct, undetected } = r.score;
+          const pts = r.score.points[r.pickerId] ?? 0;
+          const outcome = undetected
+            ? 'Nobody guessed it'
+            : correct.length === 0
+              ? 'No one got it'
+              : `${correct.map(name).join(', ')} got it`;
+          return (
+            <TrackRow key={r.index} track={r.track}>
+              <span className="song-by-song">
+                <strong>{name(r.pickerId)}</strong>
+                <span className="muted small">
+                  {outcome}
+                  {pts > 0 ? ` · +${pts}` : ''}
+                </span>
+              </span>
+            </TrackRow>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

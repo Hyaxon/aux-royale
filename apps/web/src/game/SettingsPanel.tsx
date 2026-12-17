@@ -239,6 +239,7 @@ function WhoSettingsPanel({ lobby, isHost, send }: Props) {
         <p className="muted settings-summary">
           Everyone secretly picks {s.picksPerPlayer} song{s.picksPerPlayer === 1 ? '' : 's'};{' '}
           {range} of each player’s get played, {clipLabel(s.clipSeconds).toLowerCase()} clips
+          {s.revealAt === 'end' ? ', reveals saved for the end' : ''}
           {s.seed ? ', custom seed' : ''}.
         </p>
         <p className="hint">Start thinking of songs nobody would expect from you.</p>
@@ -285,6 +286,23 @@ function WhoSettingsPanel({ lobby, isHost, send }: Props) {
         />
       </Field>
 
+      <Field label="Reveal pickers">
+        <Segmented
+          label="Reveal pickers"
+          value={s.revealAt}
+          options={[
+            { value: 'song', label: 'After each song' },
+            { value: 'end', label: 'At the end' },
+          ]}
+          onChange={(revealAt) => update({ revealAt })}
+        />
+        <p className="hint">
+          {s.revealAt === 'end'
+            ? 'Songs play back to back. Who picked what, and the scores, stay secret until the very end.'
+            : 'After each song, see who picked it and who guessed right.'}
+        </p>
+      </Field>
+
       <Field label="Unplayed picks at the end">
         <Segmented
           label="Unplayed picks at the end"
@@ -298,7 +316,7 @@ function WhoSettingsPanel({ lobby, isHost, send }: Props) {
         <p className="hint">
           {s.revealUnplayed
             ? 'The results list every song people picked, played or not.'
-            : 'The results only list songs that were played. The rest stay secret.'}
+            : 'The results only list songs that were played. You still see your own unplayed picks, to use another time.'}
         </p>
       </Field>
 
