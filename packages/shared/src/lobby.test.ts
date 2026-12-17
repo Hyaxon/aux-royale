@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isAvatar } from './avatar';
+import { rot13 } from './nameFilter';
 import {
   createLobby,
   freeColor,
@@ -64,6 +65,12 @@ describe('join', () => {
     expect(applyErr(s, { type: 'join', playerId: 'd', sessionToken: 't', name: 'B' })).toBe(
       'name_taken',
     );
+    // Really offensive names are refused on join and rename (words written ROT13 here).
+    const bad = `DJ ${rot13('shpx')}`;
+    expect(applyErr(s, { type: 'join', playerId: 'd', sessionToken: 't', name: bad })).toBe(
+      'invalid_name',
+    );
+    expect(applyErr(s, { type: 'rename', playerId: 'a', name: bad })).toBe('invalid_name');
   });
 
   it('enforces the player cap', () => {
