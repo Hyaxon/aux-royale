@@ -16,7 +16,7 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
 
 ## Game modes
 
-> **Playable now:** Rate the Playlist (both playlist modes, both scoring styles, bonus awards) and Who Picked It?. Songs play as 30-second Spotify previews.
+> **Playable now:** Rate the Playlist (both playlist modes, both scoring styles, bonus awards), Who Picked It? and Battle of the Bangers. Songs play as 30-second previews, with volume control.
 
 ### Rate the Playlist
 
@@ -31,6 +31,10 @@ Songs are drawn at random from one or more playlists and played in turn. Each pl
 ### Who Picked It?
 
 Each player privately submits a set number of songs via Spotify search or link. A random subset of each player's songs is played, and players guess who submitted each one. Because the subset size varies per player, counting songs doesn't reveal the answer.
+
+### Battle of the Bangers
+
+Everyone's songs go into a single-elimination bracket. Each match plays two songs back to back, everyone votes for the one that advances (ties go to a coin flip), and the last song standing is crowned the lobby's champion. Songs come from each player's playlist (a few drawn at random) or are picked by hand. Who brought what stays secret until the end.
 
 ## Architecture
 

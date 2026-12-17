@@ -12,5 +12,6 @@ export * from './rng';
 export * from './games/awards';
 export * from './games/rate';
 export * from './games/who';
+export * from './games/bracket';
 export * from './avatar';
 export { isNameAllowed, NAME_NOT_ALLOWED } from './nameFilter';

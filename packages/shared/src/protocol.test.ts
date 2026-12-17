@@ -1,4 +1,5 @@
 import { DEFAULT_WHO_SETTINGS } from './games/who';
+import { DEFAULT_BRACKET_SETTINGS } from './games/bracket';
 import { DEFAULT_RATE_SETTINGS } from './games/rate';
 import { describe, expect, it } from 'vitest';
 import { MAX_MESSAGE_BYTES, parseClientMessage, parseServerMessage } from './protocol';
@@ -28,6 +29,7 @@ describe('parseServerMessage', () => {
         gameType: 'rate-playlist',
         rateSettings: DEFAULT_RATE_SETTINGS,
         whoSettings: DEFAULT_WHO_SETTINGS,
+        bracketSettings: DEFAULT_BRACKET_SETTINGS,
         game: null,
         players: [
           {
@@ -54,6 +56,7 @@ describe('parseServerMessage', () => {
         gameType: 'rate-playlist',
         rateSettings: DEFAULT_RATE_SETTINGS,
         whoSettings: DEFAULT_WHO_SETTINGS,
+        bracketSettings: DEFAULT_BRACKET_SETTINGS,
         // Stand-in for a long game's worth of rounds.
         game: { rounds: Array.from({ length: 50 }, (_, i) => ({ title: 'x'.repeat(200), i })) },
         players: [
