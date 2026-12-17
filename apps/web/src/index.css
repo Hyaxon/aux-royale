@@ -1418,9 +1418,9 @@ summary:focus-visible {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 20rem;
     /* The header (title and "Song x of y") spans only the main column, so the pill lines up with
-       the player's right edge; the scoreboard runs alongside from the top. */
+       the player's right edge; the scoreboard starts level with the main column's first card. */
     grid-template-areas:
-      'header side'
+      'header .'
       'main side';
     align-items: start;
     gap: 1.25rem 2rem;
