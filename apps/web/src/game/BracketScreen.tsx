@@ -11,6 +11,7 @@ import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { useNow } from '../hooks/useNow';
 import { SongPlayer } from '../player/SongPlayer';
 import { Announce, PlaylistForm, ProgressBar } from './GameScreen';
+import { useRememberMyPlaylist } from './useRememberMyPlaylist';
 import { PlayerAvatar } from './PlayerAvatar';
 import { Scoreboard } from './Scoreboard';
 import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
@@ -28,6 +29,8 @@ interface Props {
 /** Battle of the Bangers: songs go head to head in a knockout bracket until one is champion. */
 export function BracketScreen({ lobby, game, send, serverNow }: Props) {
   const isHost = lobby.hostId === lobby.you;
+  // Playlist mode: remember the playlist you brought, like Rate the Playlist does.
+  useRememberMyPlaylist(game.entries[lobby.you]);
   const nameOf: NameOf = (id) =>
     id === lobby.you ? 'You' : (lobby.players.find((p) => p.id === id)?.name ?? 'Someone who left');
   const phase = game.phase;
@@ -78,7 +81,6 @@ export function BracketScreen({ lobby, game, send, serverNow }: Props) {
           />
         )}
         {phase.kind === 'results' && <Champion game={game} nameOf={nameOf} />}
-        {game.matches.length > 0 && <BracketOverview game={game} current={matchIndex} />}
 
         {isHost && (
           <div className="host-actions">
@@ -344,47 +346,8 @@ function Match({
 }
 
 /* ------------------------------------------------------------------------------------------------
- * The bracket and the champion
+ * The champion
  * --------------------------------------------------------------------------------------------- */
-
-function BracketOverview({ game, current }: { game: BracketGameView; current: number | null }) {
-  const rounds = Array.from({ length: game.totalRounds }, (_, r) =>
-    game.matches.map((m, i) => ({ m, i })).filter(({ m }) => m.round === r),
-  );
-  const title = (i: number | null) => (i === null ? 'Bye' : (game.songs[i]?.title ?? '?'));
-  return (
-    <section className="card">
-      <h2>The bracket</h2>
-      <div className="bracket-rounds">
-        {rounds.map((list, r) => (
-          <div key={r} className="bracket-round">
-            <p className="setting-label">{roundName(r, game.totalRounds)}</p>
-            {list.length === 0 ? (
-              <p className="muted small">Still to come</p>
-            ) : (
-              <ul>
-                {list.map(({ m, i }) => (
-                  <li key={i} className={i === current ? 'bracket-pair now' : 'bracket-pair'}>
-                    <span className={m.winner === 'a' ? 'won' : m.winner ? 'lost' : ''}>
-                      {title(m.a)}
-                    </span>
-                    <span
-                      className={
-                        m.b === null ? 'bye' : m.winner === 'b' ? 'won' : m.winner ? 'lost' : ''
-                      }
-                    >
-                      {title(m.b)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 /** Wins per song (byes don't count). */
 function songWins(game: BracketGameView): number[] {
