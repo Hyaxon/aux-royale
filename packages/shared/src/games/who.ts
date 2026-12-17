@@ -9,7 +9,7 @@ import { CLIP_SECONDS_OPTIONS, clipMs, REVEAL_MS, START_LEAD_MS, type RateContex
 export const PICKS_MIN = 1;
 export const PICKS_MAX = 10;
 /** Bonus for a song nobody traced back to its picker. */
-export const UNDETECTED_BONUS = 2;
+export const UNDETECTED_BONUS = 1;
 /** The bonus needs at least this many other players guessing, so it can't be won by default. */
 export const UNDETECTED_MIN_GUESSERS = 2;
 
@@ -19,6 +19,8 @@ export interface WhoSettings {
   /** Fewest of each player's songs that get played (0..N); the actual number is random. */
   minPlayed: number;
   clipSeconds: number;
+  /** Show everyone's unplayed picks on the results screen. Off: unplayed songs stay secret. */
+  revealUnplayed: boolean;
   /** Empty: the server picks a random seed when the game starts. */
   seed: string;
 }
@@ -27,6 +29,7 @@ export const DEFAULT_WHO_SETTINGS: WhoSettings = {
   picksPerPlayer: 3,
   minPlayed: 1,
   clipSeconds: 30,
+  revealUnplayed: true,
   seed: '',
 };
 
@@ -44,6 +47,7 @@ export function mergeWhoSettings(prev: WhoSettings, patch: Partial<WhoSettings>)
     next.minPlayed = clampInt(patch.minPlayed, 0, PICKS_MAX, prev.minPlayed);
   }
   next.minPlayed = Math.min(next.minPlayed, next.picksPerPlayer);
+  if (typeof patch.revealUnplayed === 'boolean') next.revealUnplayed = patch.revealUnplayed;
   if (
     patch.clipSeconds !== undefined &&
     (CLIP_SECONDS_OPTIONS as readonly number[]).includes(patch.clipSeconds)
@@ -357,9 +361,25 @@ export interface WhoGameView {
   rounds: WhoRoundView[];
   scores: Record<string, number>;
   ranking: string[];
-  /** At the end: everyone's picks, and how many of each were played. */
+  /**
+   * At the end: everyone's picks, and how many of each were played. With `revealUnplayed` off,
+   * only the songs that were played (unplayed picks never leave the server).
+   */
   allPicks: Record<string, Track[]> | null;
   playedCounts: Record<string, number> | null;
+}
+
+/** Picks shown on the results screen: all of them, or only the played ones if the host hides the rest. */
+function endPicks(game: WhoGame): Record<string, Track[]> {
+  // Games started before this setting existed have no value: they reveal, as before.
+  if (game.settings.revealUnplayed !== false) return game.picks;
+  const played = new Set(game.rounds.map((r) => `${r.pickerId}:${r.track.id}`));
+  return Object.fromEntries(
+    Object.entries(game.picks).map(([id, tracks]) => [
+      id,
+      tracks.filter((t) => played.has(`${id}:${t.id}`)),
+    ]),
+  );
 }
 
 export function projectWho(game: WhoGame, viewerId: string): WhoGameView {
@@ -408,7 +428,7 @@ export function projectWho(game: WhoGame, viewerId: string): WhoGameView {
     }),
     scores,
     ranking,
-    allPicks: over ? game.picks : null,
+    allPicks: over ? endPicks(game) : null,
     playedCounts: over ? playedCounts : null,
   };
 }

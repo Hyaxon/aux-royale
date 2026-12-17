@@ -28,7 +28,35 @@ export const FIXTURE_TRACKS = TITLES.map((name, i) => ({
   duration_ms: 180_000 + i * 7_000,
   artists: [{ name: ARTISTS[i % ARTISTS.length]! }],
   album: { name: `${name} (Single)`, images: [] },
+  external_ids: { isrc: fixtureIsrc(i) },
 }));
+
+/** Made-up but well-formed ISRCs ("QZ" is a real prefix range, "E2E" our registrant). */
+export function fixtureIsrc(i: number): string {
+  return `QZE2E${String(i + 1).padStart(7, '0')}`;
+}
+
+/** A short silent WAV standing in for a Deezer preview in end-to-end tests. */
+export function silentWav(seconds = 2, rate = 8000): ArrayBuffer {
+  const samples = seconds * rate;
+  const buf = new ArrayBuffer(44 + samples * 2);
+  const v = new DataView(buf);
+  const ascii = (at: number, s: string) =>
+    [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  ascii(0, 'RIFF');
+  v.setUint32(4, 36 + samples * 2, true);
+  ascii(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); // PCM chunk size
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, 1, true); // mono
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true); // byte rate
+  v.setUint16(32, 2, true); // block align
+  v.setUint16(34, 16, true); // bits per sample
+  ascii(36, 'data');
+  v.setUint32(40, samples * 2, true);
+  return buf; // samples stay zero: silence
+}
 
 export const FIXTURE_PLAYLISTS: Record<string, { name: string; tracks: number[] }> = {
   [id('E2Eplaylist', 1)]: { name: 'Test Drive Mix', tracks: [0, 1, 2, 3, 4, 5, 6, 7] },
@@ -92,6 +120,26 @@ export const fixtureFetch = (input: RequestInfo | URL): Promise<Response> => {
         pageInfo: { totalResults: FIXTURE_YOUTUBE_VIDEOS.length },
       }),
     );
+  }
+  // Deezer: fixture tracks are found by ISRC and get a silent preview; anything else has none.
+  const isrcMatch = /^\/track\/isrc:(.+)$/.exec(decodeURIComponent(url.pathname));
+  if (isrcMatch) {
+    const i = FIXTURE_TRACKS.findIndex((t) => t.external_ids.isrc === isrcMatch[1]);
+    const t = FIXTURE_TRACKS[i];
+    if (!t) return Promise.resolve(json({ error: { type: 'DataException', code: 800 } }));
+    return Promise.resolve(
+      json({
+        id: 9000 + i,
+        title: t.name,
+        artist: { name: t.artists[0]!.name },
+        readable: true,
+        preview: `https://cdnt-preview.dzcdn.net/fixture/${i}.wav`,
+      }),
+    );
+  }
+  if (url.pathname === '/search/track') return Promise.resolve(json({ data: [] }));
+  if (url.pathname.startsWith('/fixture/') && url.pathname.endsWith('.wav')) {
+    return Promise.resolve(new Response(silentWav(), { headers: { 'content-type': 'audio/wav' } }));
   }
   if (url.pathname === '/api/token') {
     return Promise.resolve(json({ access_token: 'e2e', expires_in: 3600 }));

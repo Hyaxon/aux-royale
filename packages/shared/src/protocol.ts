@@ -71,6 +71,7 @@ export const ClientMessage = z.discriminatedUnion('t', [
         picksPerPlayer: z.number().int(),
         minPlayed: z.number().int(),
         clipSeconds: z.number().int(),
+        revealUnplayed: z.boolean(),
         seed: z.string().max(64),
       })
       .partial()
@@ -110,6 +111,7 @@ const LobbyViewSchema = z.object({
     picksPerPlayer: z.number(),
     minPlayed: z.number(),
     clipSeconds: z.number(),
+    revealUnplayed: z.boolean(),
     seed: z.string(),
   }),
   // The game view is large and produced only by our own server: check the shape loosely.

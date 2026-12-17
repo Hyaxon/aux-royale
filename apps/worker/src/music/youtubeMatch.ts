@@ -31,7 +31,7 @@ const FIRST_STEP_BUDGET = 42;
 const VIDEOS_TTL = 600;
 const MATCHES_TTL = 60 * 60 * 24 * 7;
 const videosKey = (id: string) => `/v1/youtube/videos/${id}`;
-const matchesKey = (id: string) => `/v1/youtube/matches/${id}`;
+const matchesKey = (id: string) => `/v2/youtube/matches/${id}`;
 
 /** Video id → matched track (null: tried, no confident match). */
 type MatchCache = Record<string, Track | null>;

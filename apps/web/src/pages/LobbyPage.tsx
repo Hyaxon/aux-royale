@@ -9,6 +9,7 @@ import { useLobby } from '../hooks/useLobby';
 import type { ConnectionStatus } from '../net/lobbyConnection';
 import { loadAvatar, loadName, saveAvatar, saveColor, saveName } from '../profile';
 import { AvatarBuilder } from '../avatar/AvatarBuilder';
+import { unlockAudio } from '../player/audio';
 import { navigate } from '../router';
 
 const CLOSED_MESSAGES: Record<Extract<ConnectionStatus, { kind: 'closed' }>['reason'], string> = {
@@ -102,7 +103,13 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
         )}
         {!soundOn && lobby.game.phase.kind !== 'results' && (
           // Browsers only allow audio after a tap; this also starts the first song in sync.
-          <button className="btn primary big sound-on" onClick={() => setSoundOn(true)}>
+          <button
+            className="btn primary big sound-on"
+            onClick={() => {
+              unlockAudio();
+              setSoundOn(true);
+            }}
+          >
             Tap to turn on sound
           </button>
         )}
@@ -215,6 +222,8 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
                 className="btn primary big"
                 disabled={!canStart}
                 onClick={() => {
+                  // This tap also lets the host's browser play sound.
+                  unlockAudio();
                   setSoundOn(true);
                   send({ t: 'startGame' });
                 }}

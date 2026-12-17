@@ -12,7 +12,7 @@ import type { PlaylistResult } from './spotify';
 
 const CACHE_TTL_SECONDS = 600;
 /** Bump when the cached payload shape changes. */
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3'; // v3: tracks carry ISRCs
 
 export const STATUS: Record<PlaylistErrorCode, number> = {
   invalid_link: 400,
