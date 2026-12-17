@@ -145,9 +145,14 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
           <p className="muted small">Lobby code</p>
           <p className="lobby-code">{code}</p>
         </div>
-        <button className="btn" onClick={copyInvite}>
-          {copied ? 'Copied' : 'Copy invite link'}
-        </button>
+        <div className="lobby-header-actions">
+          <a className="btn ghost" href={`/${code}/tv`} target="_blank" rel="noreferrer">
+            TV mode
+          </a>
+          <button className="btn" onClick={copyInvite}>
+            {copied ? 'Copied' : 'Copy invite link'}
+          </button>
+        </div>
       </header>
 
       <ConnectionBanner status={status} />

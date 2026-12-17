@@ -33,6 +33,8 @@ export interface SocketLike {
 export interface LobbyConnectionOptions {
   code: string;
   name: string;
+  /** TV mode: watch without a seat (sends `watch`, never `hello`; nothing is saved). */
+  watch?: boolean;
   onMessage: (msg: ServerMessage) => void;
   onStatus: (status: ConnectionStatus) => void;
   /** Injected for tests. */
@@ -85,6 +87,7 @@ export class LobbyConnection {
         : '',
       random: Math.random,
       schedule: (fn, ms) => setTimeout(fn, ms),
+      watch: false,
       ...options,
     };
   }
@@ -141,6 +144,10 @@ export class LobbyConnection {
     this.socket = socket;
 
     socket.onopen = () => {
+      if (this.opts.watch) {
+        this.send({ t: 'watch', protocol: PROTOCOL_VERSION });
+        return;
+      }
       const session = this.loadSession();
       const hostClaim = this.opts.storage.getItem(hostClaimKey(this.opts.code));
       const color = this.opts.storage.getItem('aux:color');
@@ -167,6 +174,13 @@ export class LobbyConnection {
       if (msg.t === 'pong') {
         this.onPong(msg.clientTime, msg.serverTime);
         return;
+      }
+      if (msg.t === 'watching') {
+        this.attempt = 0;
+        this.bestRtt = Infinity;
+        this.pingsLeft = 5;
+        this.ping();
+        onStatus({ kind: 'open' });
       }
       if (msg.t === 'welcome') {
         this.attempt = 0;

@@ -6,6 +6,7 @@ import {
   isAvatar,
   isPlayerColor,
   isLobbyIdle,
+  MAX_SPECTATORS,
   nextDeadline,
   normalizeClipSeconds,
   parseClientMessage,
@@ -14,6 +15,7 @@ import {
   PROTOCOL_VERSION,
   reduceLobby,
   seedFromBytes,
+  SPECTATOR_ID,
   songsToDraw,
   type ClientMessage,
   type LobbyAction,
@@ -38,6 +40,8 @@ import { TokenBucket } from './rateLimit';
 /** Survives hibernation via serializeAttachment. */
 interface Attachment {
   playerId?: string;
+  /** TV mode: watches without a seat. */
+  spectator?: boolean;
 }
 
 const CLOSE = { NO_LOBBY: 4404, PROTOCOL: 4400, KICKED: 4001, REPLACED: 4002 } as const;
@@ -121,7 +125,11 @@ export class Lobby extends DurableObject<Env> {
     }
     if (!this.state) return this.sendError(ws, 'no_such_lobby', 'That lobby no longer exists.');
     if (msg.t === 'hello') return this.handleHello(ws, msg);
+    if (msg.t === 'watch') return this.handleWatch(ws, msg);
 
+    if (this.isSpectator(ws)) {
+      return this.sendError(ws, 'not_joined', 'TV mode only watches. Join from a phone to play.');
+    }
     const playerId = this.playerOf(ws);
     if (!playerId) return this.sendError(ws, 'not_joined', 'Say hello first.');
     if (msg.t === 'addPick') return this.handleAddPick(ws, playerId, msg.url);
@@ -439,11 +447,46 @@ export class Lobby extends DurableObject<Env> {
   /** Send every joined socket its own projected view. */
   private broadcast(except?: WebSocket) {
     if (!this.state) return;
+    let publicView: ReturnType<typeof projectLobby> | null = null;
     for (const s of this.ctx.getWebSockets()) {
+      if (s === except) continue;
+      if (this.isSpectator(s)) {
+        publicView ??= projectLobby(this.state, SPECTATOR_ID);
+        this.send(s, { t: 'lobby', lobby: publicView });
+        continue;
+      }
       const id = this.playerOf(s);
-      if (s === except || !id) continue;
-      this.send(s, { t: 'lobby', lobby: projectLobby(this.state, id) });
+      if (id) this.send(s, { t: 'lobby', lobby: projectLobby(this.state, id) });
     }
+  }
+
+  private isSpectator(ws: WebSocket): boolean {
+    return (ws.deserializeAttachment() as Attachment | null)?.spectator === true;
+  }
+
+  /** TV mode: watch without a seat. Never a player, voter or host; just the public view. */
+  private handleWatch(ws: WebSocket, msg: Extract<ClientMessage, { t: 'watch' }>) {
+    if (!this.state) return;
+    if (msg.protocol !== PROTOCOL_VERSION) {
+      this.sendError(ws, 'bad_message', 'Please reload the page to get the latest version.');
+      ws.close(CLOSE.PROTOCOL, 'protocol');
+      return;
+    }
+    if (this.playerOf(ws)) return this.sendError(ws, 'bad_message', 'Already joined as a player.');
+    const screens = this.ctx.getWebSockets().filter((s) => s !== ws && this.isSpectator(s)).length;
+    if (screens >= MAX_SPECTATORS) {
+      return this.sendError(
+        ws,
+        'lobby_full',
+        `This lobby already has ${MAX_SPECTATORS} TV screens.`,
+      );
+    }
+    ws.serializeAttachment({ spectator: true } satisfies Attachment);
+    this.send(ws, {
+      t: 'watching',
+      protocol: PROTOCOL_VERSION,
+      lobby: projectLobby(this.state, SPECTATOR_ID),
+    });
   }
 
   private send(ws: WebSocket, msg: ServerMessage) {
@@ -460,7 +503,7 @@ export class Lobby extends DurableObject<Env> {
 }
 
 function toAction(
-  msg: Exclude<ClientMessage, { t: 'hello' | 'ping' | 'addPick' }>,
+  msg: Exclude<ClientMessage, { t: 'hello' | 'ping' | 'addPick' | 'watch' }>,
   playerId: string,
 ): LobbyAction {
   const by = playerId;
