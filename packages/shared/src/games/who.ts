@@ -9,7 +9,7 @@ import { CLIP_SECONDS_OPTIONS, clipMs, REVEAL_MS, START_LEAD_MS, type RateContex
 export const PICKS_MIN = 1;
 export const PICKS_MAX = 10;
 /** Bonus for a song nobody traced back to its picker. */
-export const UNDETECTED_BONUS = 2;
+export const UNDETECTED_BONUS = 1;
 /** The bonus needs at least this many other players guessing, so it can't be won by default. */
 export const UNDETECTED_MIN_GUESSERS = 2;
 

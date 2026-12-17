@@ -222,6 +222,7 @@ describe('scoring', () => {
   it('gives a bonus when nobody traces the song, with at least two guessers', () => {
     const s = scoreWhoRound(round('bob', { alice: 'carol', carol: 'alice' }));
     expect(s.undetected).toBe(true);
+    expect(UNDETECTED_BONUS).toBe(1); // a small extra, on top of +1 per player fooled
     expect(s.points).toEqual({ bob: 2 + UNDETECTED_BONUS });
     // One guesser isn't enough for the bonus.
     expect(scoreWhoRound(round('bob', { alice: 'carol' }))).toMatchObject({
@@ -237,12 +238,12 @@ describe('scoring', () => {
       ...playing(),
       rounds: [
         round('bob', { alice: 'bob', carol: 'alice' }), // alice +1, bob +1
-        round('alice', { bob: 'carol', carol: 'bob' }), // alice +2 +2 bonus
+        round('alice', { bob: 'carol', carol: 'bob' }), // alice +2, +1 full-clear bonus
       ],
       phase: { kind: 'results' },
     };
     expect(whoStandings(g)).toEqual({
-      scores: { alice: 5, bob: 1, carol: 0 },
+      scores: { alice: 4, bob: 1, carol: 0 },
       ranking: ['alice', 'bob', 'carol'],
     });
   });
