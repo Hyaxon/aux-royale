@@ -50,6 +50,8 @@ export const ClientMessage = z.discriminatedUnion('t', [
   z.object({ t: z.literal('transferHost'), playerId: id }),
   z.object({ t: z.literal('leave') }),
   z.object({ t: z.literal('ping'), clientTime: z.number() }),
+  /** TV mode: watch the lobby without a seat (instead of hello). */
+  z.object({ t: z.literal('watch'), protocol: z.number().int() }),
   z.object({
     t: z.literal('updateSettings'),
     gameType: z.enum(GAME_TYPES).optional(),
@@ -159,6 +161,12 @@ export const ServerMessage = z.discriminatedUnion('t', [
     protocol: z.literal(PROTOCOL_VERSION),
     playerId: id,
     sessionToken: id,
+    lobby: LobbyViewSchema,
+  }),
+  /** Reply to watch: the lobby as everyone can see it. */
+  z.object({
+    t: z.literal('watching'),
+    protocol: z.literal(PROTOCOL_VERSION),
     lobby: LobbyViewSchema,
   }),
   z.object({ t: z.literal('lobby'), lobby: LobbyViewSchema }),

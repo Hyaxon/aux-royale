@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/** Tiny pushState router: the app only has two routes (`/` and `/:code`). */
+/** Tiny pushState router: `/`, `/:code` (a lobby) and `/:code/tv` (its TV mode). */
 const subscribe = (cb: () => void) => {
   window.addEventListener('popstate', cb);
   return () => window.removeEventListener('popstate', cb);
