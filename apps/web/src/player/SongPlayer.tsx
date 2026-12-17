@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Track } from '@aux-royale/shared';
 import { audio, loadPreview, previewUrl, setVolume, useAudioRunning, useVolume } from './audio';
+import { useLeadInTicks } from './leadIn';
 import { loadSpotifyIFrameApi, spotifyTrackUri, type SpotifyEmbedController } from './spotifyEmbed';
 
 interface Props {
@@ -20,6 +21,8 @@ interface Props {
  */
 export function SongPlayer(props: Props) {
   const { track } = props;
+  // A metronome count-in during the pause before the song, whichever player plays it.
+  useLeadInTicks(props.startsAt, props.active, props.serverNow);
   const url = previewUrl(track);
   // The loaded preview, tagged with the song it belongs to; anything else means still loading.
   const [result, setResult] = useState<{ url: string; buffer: AudioBuffer | null } | null>(null);
@@ -37,21 +40,31 @@ export function SongPlayer(props: Props) {
 }
 
 /** Schedules the preview against the server clock; rescheduled when sound gets turned on. */
+/**
+ * Plays the preview once, starting on the server's schedule. It plays the whole preview, not just
+ * the round: when the round is shorter (15-second clips of a 30-second preview), the music keeps
+ * going through the reveal until the preview ends or the next song's countdown takes over (this
+ * player is unmounted then, which stops it).
+ */
 function PreviewPlayer({
   buffer,
   startsAt,
-  endsAt,
   serverNow,
   active,
 }: Props & { buffer: AudioBuffer | null }) {
   const running = useAudioRunning();
+  const playing = useRef<{ startsAt: number; src: AudioBufferSourceNode; fade: GainNode } | null>(
+    null,
+  );
+
   useEffect(() => {
-    if (!buffer || !active || !running) return;
+    // Only starting depends on `active`; the round ending doesn't stop the music.
+    if (!buffer || !active || !running || startsAt === 0) return;
+    if (playing.current?.startsAt === startsAt) return; // already playing this one
     const { ctx, master } = audio();
-    const clip = (endsAt - startsAt) / 1000;
     const lead = (startsAt - serverNow()) / 1000;
     const offset = Math.max(0, -lead);
-    const length = Math.min(buffer.duration, clip) - offset;
+    const length = buffer.duration - offset;
     if (length <= 0.05) return;
     const when = ctx.currentTime + Math.max(0, lead);
     const end = when + length;
@@ -60,23 +73,34 @@ function PreviewPlayer({
     fade.connect(master);
     fade.gain.setValueAtTime(0, when);
     fade.gain.linearRampToValueAtTime(1, when + 0.04);
-    fade.gain.setValueAtTime(1, Math.max(when + 0.04, end - 0.25));
+    fade.gain.setValueAtTime(1, Math.max(when + 0.04, end - 0.6));
     fade.gain.linearRampToValueAtTime(0, end);
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.connect(fade);
     src.start(when, offset);
     src.stop(end);
-    return () => {
+    playing.current = { startsAt, src, fade };
+  }, [buffer, active, running, startsAt, serverNow]);
+
+  // Stop when this song's player goes away (the next song is starting, or the game ended).
+  useEffect(
+    () => () => {
+      const p = playing.current;
+      playing.current = null;
+      if (!p) return;
+      const { ctx } = audio();
+      // Fade out quickly rather than cutting off.
+      p.fade.gain.cancelScheduledValues(ctx.currentTime);
+      p.fade.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
       try {
-        src.stop();
+        p.src.stop(ctx.currentTime + 0.3);
       } catch {
         // already stopped
       }
-      src.disconnect();
-      fade.disconnect();
-    };
-  }, [buffer, active, running, startsAt, endsAt, serverNow]);
+    },
+    [],
+  );
 
   return (
     <div className="player preview-player">
@@ -95,25 +119,61 @@ function PreviewPlayer({
 
 function VolumeControl() {
   const { level, muted } = useVolume();
+  const pct = Math.round((muted ? 0 : level) * 100);
+  const toggle = () =>
+    // Unmuting at zero would stay silent, so come back at half volume.
+    setVolume(muted || level === 0 ? { muted: false, level: level || 0.5 } : { muted: true });
   return (
     <div className="volume">
       <button
         type="button"
-        className="btn ghost tiny"
-        aria-pressed={muted}
-        onClick={() => setVolume({ muted: !muted })}
+        className="icon-btn"
+        aria-label={pct === 0 ? 'Unmute' : 'Mute'}
+        aria-pressed={pct === 0}
+        title={pct === 0 ? 'Unmute' : 'Mute'}
+        onClick={toggle}
       >
-        {muted ? 'Unmute' : 'Mute'}
+        <VolumeIcon pct={pct} />
       </button>
       <input
         type="range"
+        className="volume-range"
         min={0}
         max={100}
-        value={Math.round((muted ? 0 : level) * 100)}
+        value={pct}
         aria-label="Volume"
+        aria-valuetext={`${pct}%`}
+        style={{ '--fill': `${pct}%` } as React.CSSProperties}
         onChange={(e) => setVolume({ level: Number(e.target.value) / 100, muted: false })}
       />
     </div>
+  );
+}
+
+/** Speaker with no, one or two waves (or a cross when silent). */
+function VolumeIcon({ pct }: { pct: number }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      aria-hidden
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+      {pct === 0 ? (
+        <path d="M16 9.5l5 5M21 9.5l-5 5" />
+      ) : (
+        <>
+          <path d="M15.5 9.2a4 4 0 0 1 0 5.6" />
+          {pct >= 50 && <path d="M18.3 6.6a7.6 7.6 0 0 1 0 10.8" />}
+        </>
+      )}
+    </svg>
   );
 }
 
@@ -121,7 +181,7 @@ function VolumeControl() {
  * Fallback: Spotify's embedded player, for songs without a Deezer preview. Clips are 30 seconds at
  * most, so Spotify's preview (what everyone gets without signing in) covers the whole round.
  */
-function SpotifyEmbedPlayer({ track, startsAt, endsAt, serverNow, active }: Props) {
+function SpotifyEmbedPlayer({ track, startsAt, serverNow, active }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [controller, setController] = useState<SpotifyEmbedController | null>(null);
   const [failed, setFailed] = useState(false);
@@ -154,7 +214,8 @@ function SpotifyEmbedPlayer({ track, startsAt, endsAt, serverNow, active }: Prop
   }, []);
 
   // The embed is created with this round's track (one player per round), so it only needs
-  // starting on schedule and stopping when the clip ends.
+  // starting on schedule. Like the preview player it plays through past the round's end, and
+  // stops when it's unmounted (the embed is destroyed).
   const started = useRef(false);
   useEffect(() => {
     if (!controller || !active) return;
@@ -168,19 +229,8 @@ function SpotifyEmbedPlayer({ track, startsAt, endsAt, serverNow, active }: Prop
       started.current = true;
     };
     const startTimer = setTimeout(start, Math.max(0, startsAt - serverNow()));
-    const stopTimer = setTimeout(
-      () => started.current && safely(() => controller.pause()),
-      Math.max(0, endsAt - serverNow()),
-    );
-    return () => {
-      clearTimeout(startTimer);
-      clearTimeout(stopTimer);
-    };
-  }, [controller, startsAt, endsAt, active, serverNow]);
-
-  useEffect(() => {
-    if (controller && !active && started.current) safely(() => controller.pause());
-  }, [controller, active]);
+    return () => clearTimeout(startTimer);
+  }, [controller, startsAt, active, serverNow]);
 
   return (
     <div className="player">

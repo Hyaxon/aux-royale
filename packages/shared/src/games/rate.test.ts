@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Playlist, Track } from '../music/types';
 import {
   clipMs,
+  summarize,
   consensusPoints,
   consensusTotals,
   DEFAULT_RATE_SETTINGS,
@@ -588,5 +589,41 @@ describe('projectRate', () => {
     expect(final.seed).toBe('fixed');
     expect(final.scores).toEqual({ alice: 0, bob: 10, carol: 0 });
     expect(final.ranking[0]).toBe('bob');
+  });
+});
+
+describe('playlist summaries', () => {
+  it('tell YouTube playlists’ video count apart from the songs matched for the game', () => {
+    const tracks = Array.from({ length: 8 }, (_, i) => ({
+      source: 'spotify' as const,
+      id: `t${i}`,
+      title: `T${i}`,
+      artists: ['A'],
+      durationMs: 1,
+    }));
+    const yt = summarize({
+      source: 'youtube',
+      id: 'PL1',
+      name: 'Mix',
+      totalItems: 42,
+      truncated: false,
+      tracks,
+    });
+    expect(yt).toMatchObject({ trackCount: 8, videoCount: 42 });
+    const sp = summarize({
+      source: 'spotify',
+      id: 'x',
+      name: 'List',
+      totalItems: 8,
+      truncated: false,
+      tracks,
+    });
+    expect(sp).not.toHaveProperty('videoCount');
+  });
+});
+
+describe('lead-in', () => {
+  it('is a whole number of seconds, so the 3-2-1 count-in is evenly spaced', () => {
+    expect(START_LEAD_MS % 1000).toBe(0);
   });
 });

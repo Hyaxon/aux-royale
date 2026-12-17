@@ -456,13 +456,107 @@ select {
 .volume {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.35rem;
   flex: 1;
-  max-width: 18rem;
+  max-width: 16rem;
 }
-.volume input[type='range'] {
+/* A quiet square button for an icon (fixed size, so nothing beside it moves). */
+.icon-btn {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-nested);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.icon-btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+/* Volume slider: a thin track filled white (green on hover) up to --fill, with a thumb that
+   shows on hover or keyboard focus. No default margins, so 0 sits flush left. */
+.volume-range {
+  --fill: 0%;
+  --rest: #4d4d4d;
   flex: 1;
-  accent-color: var(--accent);
+  min-width: 0;
+  height: 1.25rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+/* Not a text field: undo the general input hover and focus borders. */
+.volume-range:hover,
+.volume-range:focus {
+  border: none;
+}
+.volume-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--text) var(--fill), var(--rest) var(--fill));
+}
+.volume-range:hover::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--rest) var(--fill));
+}
+.volume-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: none;
+  border-radius: 50%;
+  background: var(--text);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.volume-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rest);
+}
+.volume-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text);
+}
+.volume-range:hover::-moz-range-progress {
+  background: var(--accent);
+}
+.volume-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: 50%;
+  background: var(--text);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.volume-range:hover::-webkit-slider-thumb,
+.volume-range:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+}
+.volume-range:hover::-moz-range-thumb,
+.volume-range:focus-visible::-moz-range-thumb {
+  opacity: 1;
+}
+.volume-range:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+  border-radius: 2px;
 }
 .preview-credit {
   text-decoration: none;
@@ -1323,8 +1417,10 @@ summary:focus-visible {
   .game.with-side {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 20rem;
+    /* The header (title and "Song x of y") spans only the main column, so the pill lines up with
+       the player's right edge; the scoreboard starts level with the main column's first card. */
     grid-template-areas:
-      'header header'
+      'header .'
       'main side';
     align-items: start;
     gap: 1.25rem 2rem;
@@ -1581,52 +1677,6 @@ summary:focus-visible {
 .bracket-status {
   margin: 0.75rem 0 0;
 }
-.bracket-rounds {
-  display: flex;
-  gap: 1rem;
-  overflow-x: auto;
-  padding-bottom: 0.25rem;
-}
-.bracket-round {
-  min-width: 11rem;
-  flex: 1;
-}
-.bracket-round ul {
-  list-style: none;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.bracket-pair {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: var(--r-nested);
-  font-size: 0.85rem;
-}
-.bracket-pair.now {
-  border-color: var(--accent);
-}
-.bracket-pair span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.bracket-pair .won {
-  font-weight: 700;
-}
-.bracket-pair .lost {
-  color: var(--muted);
-  text-decoration: line-through;
-}
-.bracket-pair .bye {
-  color: var(--muted);
-  font-style: italic;
-}
 .champion {
   flex-direction: row;
   flex-wrap: wrap;
@@ -1658,4 +1708,93 @@ summary:focus-visible {
 }
 .champion-owner {
   margin: 0.5rem 0 0;
+}
+.song-owner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+.podium {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  gap: 0.5rem;
+}
+.podium-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  text-align: center;
+}
+.podium-step .player-name {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.podium-step .points {
+  min-width: 0;
+  text-align: center;
+}
+.podium-block {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 0.4rem;
+  border-radius: var(--r-nested) var(--r-nested) 0 0;
+  background: var(--surface-2);
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+.place-1 .podium-block {
+  height: 6rem;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.place-2 .podium-block {
+  height: 4.5rem;
+}
+.place-3 .podium-block {
+  height: 3.25rem;
+}
+.heart-count {
+  min-width: 2ch;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+/* Results: set the next round's seed without going back to the lobby. */
+.seed-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.seed-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 10rem;
+  max-width: 16rem;
+}
+.seed-field input,
+.seed-control .btn {
+  height: 2.4rem;
+}
+.seed-field input {
+  padding: 0 0.65rem;
+  font-size: 0.9rem;
+}
+.seed-note {
+  flex-basis: 100%;
+  margin: 0;
 }

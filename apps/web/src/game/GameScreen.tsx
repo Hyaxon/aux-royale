@@ -16,18 +16,15 @@ import {
 } from '@aux-royale/shared';
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { useNow } from '../hooks/useNow';
+import { useSecondsUntil } from '../hooks/useSecondsUntil';
 import { NumberLine } from './NumberLine';
 import { PlayerAvatar } from './PlayerAvatar';
 import { Scoreboard } from './Scoreboard';
 import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
 import { SavedArt } from '../pages/MyPlaylists';
-import {
-  playlistByline,
-  playlistUrl,
-  savePlaylist,
-  toSavable,
-  useSavedPlaylists,
-} from '../profile';
+import { useRememberMyPlaylist } from './useRememberMyPlaylist';
+import { playlistByline, playlistUrl, useSavedPlaylists } from '../profile';
+import { SeedControl } from './SeedControl';
 import { SongPlayer } from '../player/SongPlayer';
 
 interface Props {
@@ -79,7 +76,9 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
             nameOf={nameOf}
           />
         )}
-        {phase.kind === 'results' && <Results lobby={lobby} game={game} nameOf={nameOf} />}
+        {phase.kind === 'results' && (
+          <Results lobby={lobby} game={game} nameOf={nameOf} send={send} />
+        )}
 
         {isHost && (
           <div className="host-actions">
@@ -110,22 +109,6 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
 }
 
 /** Scoreboard rows: standings order, plus what everyone's doing in this phase. */
-/**
- * Remember every playlist of yours that loads, so next time it's one tap away. This lives above
- * the picker because a single-playlist game starts the moment the playlist loads. Views arrive
- * with every server message, so save once per playlist, not once per render.
- */
-function useRememberMyPlaylist(entry: PlaylistEntryView | undefined) {
-  const ready = entry?.status === 'ready' ? entry.playlist : null;
-  const savedKey = useRef<string | null>(null);
-  useEffect(() => {
-    const key = ready && `${ready.source}:${ready.id}`;
-    if (!ready || key === savedKey.current) return;
-    savedKey.current = key;
-    savePlaylist(toSavable(ready));
-  }, [ready]);
-}
-
 function rateScoreRows(
   lobby: LobbyView,
   game: RateGameView,
@@ -320,7 +303,11 @@ function PlaylistChip({
       )}
       <div className="track-text">
         <p className="track-title">{playlist.name}</p>
-        <p className="muted small">{playlist.trackCount} songs</p>
+        <p className="muted small">
+          {playlist.source === 'youtube'
+            ? `${playlist.videoCount ?? '?'} videos · ${playlist.trackCount} songs matched for this game`
+            : `${playlist.trackCount} songs`}
+        </p>
       </div>
     </div>
   );
@@ -452,6 +439,11 @@ function Round({
   nameOf: NameOf;
 }) {
   const now = useNow(serverNow);
+  // Changes exactly on each second, in step with the count-in clicks.
+  const startIn = useSecondsUntil(
+    game.phase.kind === 'playing' ? game.phase.startsAt : 0,
+    serverNow,
+  );
   const phase = game.phase;
   if (phase.kind !== 'playing' && phase.kind !== 'reveal') return null;
   const playing = phase.kind === 'playing';
@@ -461,8 +453,8 @@ function Round({
   const myHeart = round.mine?.heart ?? false;
 
   const remaining = playing
-    ? now < phase.startsAt
-      ? `Starting in ${Math.ceil((phase.startsAt - now) / 1000)}`
+    ? startIn > 0
+      ? `Starting in ${startIn}`
       : `${Math.max(0, Math.ceil((phase.endsAt - now) / 1000))}s left`
     : `Next in ${Math.max(0, Math.ceil((phase.until - now) / 1000))}s`;
 
@@ -497,7 +489,12 @@ function Round({
             onToggle={() => send({ t: 'heart', index: round.index, on: !myHeart })}
           />
         </div>
-        {playing && <ProgressBar now={now} startsAt={phase.startsAt} endsAt={phase.endsAt} />}
+        {/* Stays after the song (full), so the card doesn't jump when the round ends. */}
+        {playing ? (
+          <ProgressBar now={now} startsAt={phase.startsAt} endsAt={phase.endsAt} />
+        ) : (
+          <ProgressBar now={1} startsAt={0} endsAt={1} />
+        )}
         <SongPlayer
           key={round.index}
           track={track}
@@ -670,10 +667,12 @@ function Results({
   lobby,
   game,
   nameOf,
+  send,
 }: {
   lobby: LobbyView;
   game: RateGameView;
   nameOf: NameOf;
+  send: (msg: ClientMessage) => void;
 }) {
   const turns = game.settings.playlistMode === 'turns';
   const songs = [...game.rounds].sort((a, b) => (b.mean ?? -1) - (a.mean ?? -1));
@@ -707,7 +706,7 @@ function Results({
             </li>
           ))}
         </ol>
-        {game.seed && <p className="muted small">Seed: {game.seed}</p>}
+        <SeedControl lobby={lobby} gameSeed={game.seed} send={send} />
       </section>
     </>
   );
@@ -748,7 +747,10 @@ function HeartButton({
       onClick={onToggle}
     >
       <HeartIcon filled={on} />
-      {count > 0 && <span>{count}</span>}
+      {/* Always takes its space, so the button doesn't grow when the first heart arrives. */}
+      <span className="heart-count" aria-hidden={count === 0}>
+        {count > 0 ? count : ''}
+      </span>
     </button>
   );
 }
