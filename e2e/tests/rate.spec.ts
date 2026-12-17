@@ -67,6 +67,17 @@ test('four players complete a game of Rate the Playlist', async ({ browser }) =>
   ]);
   await expect(jordan.page.getByRole('heading', { name: 'Awards' })).toBeVisible();
 
+  // The host can set the next round's seed right here; everyone else just sees this round's.
+  const seed = sam.page.getByLabel('Seed for the next round');
+  await seed.fill('rematch');
+  await seed.press('Enter');
+  await expect(seed).toHaveValue('rematch');
+  await sam.page.getByRole('button', { name: 'Shuffle' }).click();
+  await expect(seed).not.toHaveValue('rematch');
+  await expect(seed).not.toHaveValue('');
+  await expect(riley.page.getByLabel('Seed for the next round')).toHaveCount(0);
+  await expect(riley.page.getByText(/^Seed: /)).toBeVisible();
+
   for (const p of players) await p.close();
 });
 

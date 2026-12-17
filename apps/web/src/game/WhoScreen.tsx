@@ -14,6 +14,7 @@ import { PlayerAvatar } from './PlayerAvatar';
 import { Scoreboard } from './Scoreboard';
 import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
 import { SongPlayer } from '../player/SongPlayer';
+import { SeedControl } from './SeedControl';
 import { Announce, ProgressBar } from './GameScreen';
 
 interface Props {
@@ -70,7 +71,9 @@ export function WhoScreen({ lobby, game, send, serverNow }: Props) {
             nameOf={nameOf}
           />
         )}
-        {phase.kind === 'results' && <Results lobby={lobby} game={game} nameOf={nameOf} />}
+        {phase.kind === 'results' && (
+          <Results lobby={lobby} game={game} nameOf={nameOf} send={send} />
+        )}
 
         {isHost && (
           <div className="host-actions">
@@ -536,7 +539,17 @@ function Standings({ game, nameOf, you }: { game: WhoGameView; nameOf: NameOf; y
   );
 }
 
-function Results({ lobby, game, nameOf }: { lobby: LobbyView; game: WhoGameView; nameOf: NameOf }) {
+function Results({
+  lobby,
+  game,
+  nameOf,
+  send,
+}: {
+  lobby: LobbyView;
+  game: WhoGameView;
+  nameOf: NameOf;
+  send: (msg: ClientMessage) => void;
+}) {
   const played = new Set(game.rounds.map((r) => r.track.id));
   return (
     <>
@@ -569,7 +582,7 @@ function Results({ lobby, game, nameOf }: { lobby: LobbyView; game: WhoGameView;
               </ul>
             </div>
           ))}
-        {game.seed && <p className="muted small">Seed: {game.seed}</p>}
+        <SeedControl lobby={lobby} gameSeed={game.seed} send={send} />
       </section>
     </>
   );

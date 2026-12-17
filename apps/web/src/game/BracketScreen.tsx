@@ -16,6 +16,7 @@ import { useRememberMyPlaylist } from './useRememberMyPlaylist';
 import { PlayerAvatar } from './PlayerAvatar';
 import { Scoreboard } from './Scoreboard';
 import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
+import { SeedControl } from './SeedControl';
 import { Submitting } from './WhoScreen';
 
 type NameOf = (id: string) => string;
@@ -81,7 +82,9 @@ export function BracketScreen({ lobby, game, send, serverNow }: Props) {
             canVote={game.participants.includes(lobby.you)}
           />
         )}
-        {phase.kind === 'results' && <Champion game={game} nameOf={nameOf} />}
+        {phase.kind === 'results' && (
+          <Champion lobby={lobby} game={game} nameOf={nameOf} send={send} />
+        )}
 
         {isHost && (
           <div className="host-actions">
@@ -416,7 +419,17 @@ function Podium({ game, nameOf }: { game: BracketGameView; nameOf: NameOf }) {
   );
 }
 
-function Champion({ game, nameOf }: { game: BracketGameView; nameOf: NameOf }) {
+function Champion({
+  lobby,
+  game,
+  nameOf,
+  send,
+}: {
+  lobby: LobbyView;
+  game: BracketGameView;
+  nameOf: NameOf;
+  send: (msg: ClientMessage) => void;
+}) {
   if (game.champion === null) return null;
   const champ = game.songs[game.champion]!;
   const owner = game.owners?.[game.champion];
@@ -459,7 +472,7 @@ function Champion({ game, nameOf }: { game: BracketGameView; nameOf: NameOf }) {
             </li>
           ))}
         </ul>
-        {game.seed && <p className="muted small">Seed: {game.seed}</p>}
+        <SeedControl lobby={lobby} gameSeed={game.seed} send={send} />
       </section>
     </>
   );
