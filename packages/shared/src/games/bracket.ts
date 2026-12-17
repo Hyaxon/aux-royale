@@ -190,7 +190,10 @@ function isReady(game: BracketGame, id: string): boolean {
     : game.entries[id]?.status === 'ready';
 }
 
-/** Distinct songs, in player order; a song two people brought counts once (the first owner). */
+/**
+ * Every song, in player order. Songs are unique per player already (picks refuse a song someone
+ * else has, playlist draws skip them); dropping repeats here is only a safety net.
+ */
 function songPool(game: BracketGame): BracketSong[] {
   const seen = new Set<string>();
   const out: BracketSong[] = [];
@@ -461,13 +464,28 @@ export function reduceBracket(
       } else if (action.playlist.tracks.length < game.settings.songsPerPlayer) {
         updated = { status: 'error', url: action.url, error: tooShort(game, action.playlist) };
       } else {
-        const rng = createRng(game.seed, 'draw', action.playerId);
-        updated = {
-          status: 'ready',
-          url: action.url,
-          playlist: summarize(action.playlist),
-          candidates: rng.sample(action.playlist.tracks, game.settings.songsPerPlayer),
-        };
+        // Skip songs already in someone else's draw: every song belongs to one player.
+        const taken = new Set(
+          Object.entries(game.entries).flatMap(([id, e]) =>
+            id !== action.playerId && e.status === 'ready' ? e.candidates.map((t) => t.id) : [],
+          ),
+        );
+        const free = action.playlist.tracks.filter((t) => !taken.has(t.id));
+        if (free.length < game.settings.songsPerPlayer) {
+          updated = {
+            status: 'error',
+            url: action.url,
+            error: `Too many of this playlist’s songs are already in the bracket from other players. Pick another one.`,
+          };
+        } else {
+          const rng = createRng(game.seed, 'draw', action.playerId);
+          updated = {
+            status: 'ready',
+            url: action.url,
+            playlist: summarize(action.playlist),
+            candidates: rng.sample(free, game.settings.songsPerPlayer),
+          };
+        }
       }
       const g = { ...game, entries: { ...game.entries, [action.playerId]: updated } };
       return ok(maybeBegin(g, ctx));
@@ -484,6 +502,11 @@ export function reduceBracket(
         return fail(`You’ve picked ${mine.length} already. Remove one to swap it out.`);
       }
       if (mine.some((t) => t.id === action.track.id)) return fail('You already picked that one.');
+      // Every song in the bracket belongs to one player. (Says someone has it, never who.)
+      const taken = Object.entries(game.picks).some(
+        ([id, list]) => id !== action.by && list.some((t) => t.id === action.track.id),
+      );
+      if (taken) return fail('Someone else already picked that one. Great minds.');
       return ok({ ...game, picks: { ...game.picks, [action.by]: [...mine, action.track] } });
     }
 
