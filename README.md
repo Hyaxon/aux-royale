@@ -2,6 +2,8 @@
 
 Pass the aux and let the group decide. Aux Royale is a multiplayer music game in the browser: start a lobby, share the code, and play with public Spotify playlists and albums. Nobody needs an account. YouTube Music playlists work too in Rate the Playlist: their songs are found on Spotify and played from there.
 
+**Play it at [aux.hyaxon.dev](https://aux.hyaxon.dev).**
+
 <p>
   <img src="docs/screenshots/lobby.png" alt="Lobby: invite code, live player list and the host's game settings" width="280">
   &nbsp;
@@ -47,23 +49,21 @@ Spotify keys come from a free app at [developer.spotify.com/dashboard](https://d
 
 YouTube playlists are optional: add a `YOUTUBE_API_KEY` from a Google Cloud project with the YouTube Data API v3 enabled. Without one, YouTube links get a friendly "not set up" message.
 
-## Deploying
+## Running your own copy
 
-Every push to `main` deploys to Cloudflare at **https://aux.hyaxon.dev** (`.github/workflows/deploy.yml`). The domain's DNS is on Cloudflare, so the deploy creates the DNS record and HTTPS certificate itself; the `workers.dev` address is off. Until the Cloudflare secrets exist, the job skips itself with a note. One-time setup:
+Aux Royale runs on Cloudflare's free Workers plan. To host your own:
 
-1. Use the Cloudflare account that holds the `hyaxon.dev` domain (free plan is enough).
-2. Create an API token from the **Edit Cloudflare Workers** template (My Profile → API Tokens), with Zone Resources including `hyaxon.dev`. If the first deploy fails setting up the custom domain, add **Zone → DNS → Edit** to the token.
-3. Add two repository secrets on GitHub (Settings → Secrets and variables → Actions): `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (shown on the Workers overview page).
-4. Give the Worker its own secrets, once, from your machine:
+1. Point `apps/worker/wrangler.jsonc` at your own domain (the `routes` entry), or remove `routes` and set `"workers_dev": true` to use a free `workers.dev` address.
+2. Build and deploy:
 
    ```
+   npm run build
    cd apps/worker
-   npx wrangler login
-   npx wrangler secret put SPOTIFY_CLIENT_ID
-   npx wrangler secret put SPOTIFY_CLIENT_SECRET
-   npx wrangler secret put YOUTUBE_API_KEY   # optional
+   npx wrangler deploy
    ```
 
-   The first `wrangler secret put` creates the Worker if it doesn't exist yet. You can also deploy by hand: `npm run build`, then `npx wrangler deploy` in `apps/worker`.
+3. Add the Worker's secrets: `npx wrangler secret put SPOTIFY_CLIENT_ID`, then the same for `SPOTIFY_CLIENT_SECRET` and, optionally, `YOUTUBE_API_KEY`.
+
+The included GitHub Actions workflow deploys on every push to `main` when the repository has `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets, and skips itself otherwise.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, branching strategy and review policy.
