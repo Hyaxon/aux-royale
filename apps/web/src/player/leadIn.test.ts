@@ -3,8 +3,8 @@ import { leadInTicks } from './leadIn';
 
 describe('leadInTicks', () => {
   it('clicks for every number of the countdown, timed to when it appears', () => {
-    // The usual 2.5 s lead-in shows 3 (now), 2 (2 s before), 1 (1 s before).
-    expect(leadInTicks(10_000, 7_500)).toEqual([7_500, 8_000, 9_000]);
+    // The usual 3 s lead-in: 3, 2 and 1, a second apart.
+    expect(leadInTicks(10_000, 7_000)).toEqual([7_000, 8_000, 9_000]);
   });
   it('starts from whatever number is showing when sound comes on', () => {
     expect(leadInTicks(10_000, 8_200)).toEqual([8_200, 9_000]);
