@@ -16,6 +16,7 @@ import {
 } from '@aux-royale/shared';
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { useNow } from '../hooks/useNow';
+import { useSecondsUntil } from '../hooks/useSecondsUntil';
 import { NumberLine } from './NumberLine';
 import { PlayerAvatar } from './PlayerAvatar';
 import { Scoreboard } from './Scoreboard';
@@ -435,6 +436,11 @@ function Round({
   nameOf: NameOf;
 }) {
   const now = useNow(serverNow);
+  // Changes exactly on each second, in step with the count-in clicks.
+  const startIn = useSecondsUntil(
+    game.phase.kind === 'playing' ? game.phase.startsAt : 0,
+    serverNow,
+  );
   const phase = game.phase;
   if (phase.kind !== 'playing' && phase.kind !== 'reveal') return null;
   const playing = phase.kind === 'playing';
@@ -444,8 +450,8 @@ function Round({
   const myHeart = round.mine?.heart ?? false;
 
   const remaining = playing
-    ? now < phase.startsAt
-      ? `Starting in ${Math.ceil((phase.startsAt - now) / 1000)}`
+    ? startIn > 0
+      ? `Starting in ${startIn}`
       : `${Math.max(0, Math.ceil((phase.endsAt - now) / 1000))}s left`
     : `Next in ${Math.max(0, Math.ceil((phase.until - now) / 1000))}s`;
 

@@ -9,6 +9,7 @@ import {
 } from '@aux-royale/shared';
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { useNow } from '../hooks/useNow';
+import { useSecondsUntil } from '../hooks/useSecondsUntil';
 import { SongPlayer } from '../player/SongPlayer';
 import { Announce, PlaylistForm, ProgressBar } from './GameScreen';
 import { useRememberMyPlaylist } from './useRememberMyPlaylist';
@@ -265,6 +266,8 @@ function Match({
 }) {
   const now = useNow(serverNow);
   const p = game.phase;
+  // Changes exactly on each second, in step with the count-in clicks.
+  const startIn = useSecondsUntil(p.kind === 'playing' ? p.startsAt : 0, serverNow);
   const a = game.songs[match.a]!;
   const b = game.songs[match.b!]!;
   const playingSide = p.kind === 'playing' ? p.side : null;
@@ -273,19 +276,21 @@ function Match({
     decided ? (match.winner === side ? 'won' : 'lost') : playingSide === side ? 'playing' : 'idle';
   const vote = (side: Side) => send({ t: 'bracketVote', match: index, side });
   const status =
-    p.kind === 'playing'
-      ? match.quick
-        ? 'You’ve heard both. The match ends as soon as everyone votes.'
-        : p.side === 'a'
-          ? 'Song A first. You can vote any time.'
-          : 'Now song B. Change your vote if you like.'
-      : p.kind === 'voting'
-        ? `Last call: ${Math.max(0, Math.ceil((p.until - now) / 1000))}s to vote`
-        : decided
-          ? match.coinFlip
-            ? `A tie, ${match.tally?.a ?? 0}–${match.tally?.b ?? 0}. A coin flip decided it.`
-            : `${match.winner === 'a' ? a.title : b.title} wins, ${Math.max(match.tally?.a ?? 0, match.tally?.b ?? 0)}–${Math.min(match.tally?.a ?? 0, match.tally?.b ?? 0)}.`
-          : '';
+    p.kind === 'playing' && startIn > 0
+      ? `Song ${p.side.toUpperCase()} starting in ${startIn}`
+      : p.kind === 'playing'
+        ? match.quick
+          ? 'You’ve heard both. The match ends as soon as everyone votes.'
+          : p.side === 'a'
+            ? 'Song A first. You can vote any time.'
+            : 'Now song B. Change your vote if you like.'
+        : p.kind === 'voting'
+          ? `Last call: ${Math.max(0, Math.ceil((p.until - now) / 1000))}s to vote`
+          : decided
+            ? match.coinFlip
+              ? `A tie, ${match.tally?.a ?? 0}–${match.tally?.b ?? 0}. A coin flip decided it.`
+              : `${match.winner === 'a' ? a.title : b.title} wins, ${Math.max(match.tally?.a ?? 0, match.tally?.b ?? 0)}–${Math.min(match.tally?.a ?? 0, match.tally?.b ?? 0)}.`
+            : '';
 
   return (
     <>

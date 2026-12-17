@@ -3,13 +3,20 @@ import { audio, useAudioRunning } from './audio';
 
 /**
  * A metronome count-in during the short pause before a song starts, so the silence sounds
- * intentional: one soft click per whole second left, the last one higher, like "two, one, go".
+ * intentional: a click on every number of the countdown (3, 2, 1), the last one higher, timed to
+ * the moment each number appears (see useSecondsUntil).
  */
 
-/** Server times of the clicks still to come before `startsAt`: one per whole second before it. */
+/**
+ * Server times of the clicks still to come: one now, for the number already showing, then one each
+ * time the number drops (every whole second before `startsAt`). None once the song has started.
+ */
 export function leadInTicks(startsAt: number, now: number): number[] {
-  const ticks: number[] = [];
-  for (let t = startsAt - 1000; t > now; t -= 1000) ticks.unshift(t);
+  if (startsAt <= now) return [];
+  const ticks = [now];
+  for (let t = startsAt - Math.ceil((startsAt - now) / 1000 - 1) * 1000; t < startsAt; t += 1000) {
+    if (t > now + 50) ticks.push(t);
+  }
   return ticks;
 }
 
