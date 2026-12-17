@@ -173,16 +173,56 @@ describe('collecting songs', () => {
     expect(ready.songs).toHaveLength(6);
   });
 
-  it('merges a song two people brought', () => {
+  it('refuses a song someone else already picked, without saying who', () => {
     let g = start({ songsPerPlayer: 1 });
     g = act(g, { type: 'addPick', by: 'alice', track: song('same') });
+    const err = actErr(g, { type: 'addPick', by: 'bob', track: song('same') });
+    expect(err).toMatch(/Someone else already picked that one/);
+    expect(err).not.toMatch(/alice/i);
+    // Once Alice swaps it out, it's free again.
+    g = act(g, { type: 'removePick', by: 'alice', trackId: 'same' });
     g = act(g, { type: 'addPick', by: 'bob', track: song('same') });
-    g = act(g, { type: 'addPick', by: 'carol', track: song('other') });
-    for (const by of players) g = act(g, { type: 'lockIn', by, locked: true });
-    expect(g.songs.map((s) => [s.track.id, s.ownerId])).toEqual([
-      ['same', 'alice'],
-      ['other', 'carol'],
-    ]);
+    expect(g.picks.bob!.map((t) => t.id)).toEqual(['same']);
+  });
+
+  it('skips songs already in someone else’s playlist draw', () => {
+    let g = start({ source: 'playlist', songsPerPlayer: 2 });
+    const url = (by: string) => `https://open.spotify.com/playlist/${by.padEnd(22, '0')}`;
+    const list = (by: string, ids: string[]): Playlist => ({
+      source: 'spotify',
+      id: `${by}-list`,
+      name: 'List',
+      totalItems: ids.length,
+      truncated: false,
+      tracks: ids.map(song),
+    });
+    // Alice's playlist has exactly two songs, so both are drawn.
+    g = act(g, { type: 'submitPlaylist', by: 'alice', url: url('alice') });
+    g = act(g, {
+      type: 'playlistLoaded',
+      playerId: 'alice',
+      url: url('alice'),
+      playlist: list('alice', ['x', 'y']),
+    });
+    // Bob's shares one of them; his draw takes his other two songs instead.
+    g = act(g, { type: 'submitPlaylist', by: 'bob', url: url('bob') });
+    g = act(g, {
+      type: 'playlistLoaded',
+      playerId: 'bob',
+      url: url('bob'),
+      playlist: list('bob', ['x', 'p', 'q']),
+    });
+    const bob = g.entries.bob;
+    expect(bob?.status === 'ready' && bob.candidates.map((t) => t.id).sort()).toEqual(['p', 'q']);
+    // Carol's has only one song nobody else has: not enough, so she's asked for another.
+    g = act(g, { type: 'submitPlaylist', by: 'carol', url: url('carol') });
+    g = act(g, {
+      type: 'playlistLoaded',
+      playerId: 'carol',
+      url: url('carol'),
+      playlist: list('carol', ['x', 'y', 'z']),
+    });
+    expect(g.entries.carol).toMatchObject({ status: 'error', error: /already in the bracket/ });
   });
 
   it('draws each player’s songs from their playlist, and refuses short ones', () => {
