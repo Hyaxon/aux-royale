@@ -520,21 +520,23 @@ describe('consensus scoring', () => {
     let g = playing(2);
     g = act(g, { type: 'rate', by: 'bob', index: 0, score: 8 });
     g = act(g, { type: 'rate', by: 'carol', index: 0, score: 6 });
-    // Mean 7, each 1 away. Alice picked the playlist, so her own rating wouldn't score anyway.
+    // Mean 7, each 1 away. Alice didn't rate, so she scores nothing on it.
     expect(consensusTotals(g)).toEqual({ alice: 0, bob: 8, carol: 8 });
   });
 
-  it('never scores the picker in a single-playlist game, nor lets them move the mean', () => {
+  it('scores the picker in a single-playlist game, and counts them in the mean', () => {
     let g = playing(2);
     g = act(g, { type: 'rate', by: 'alice', index: 0, score: 1 });
     g = act(g, { type: 'rate', by: 'bob', index: 0, score: 8 });
     g = act(g, { type: 'rate', by: 'carol', index: 0, score: 6 });
     g = toReveal(g);
-    expect(roundPoints(g, g.rounds[0]!)).toEqual({ bob: 8, carol: 8 });
-    expect(projectRate(g, 'bob').rounds[0]!.mean).toBe(7);
+    // Mean of 1, 8 and 6 is 5 → 2, 4 and 8 points.
+    expect(roundPoints(g, g.rounds[0]!)).toEqual({ alice: 2, bob: 4, carol: 8 });
+    expect(projectRate(g, 'bob').rounds[0]!.mean).toBe(5);
+    expect(projectRate(g, 'alice').rounds[0]!.unscoredId).toBeNull();
   });
 
-  it('in turns mode, scores nothing for rating your own song and leaves it out of the mean', () => {
+  it('in turns mode, scores your rating of your own song and counts it in the mean', () => {
     let g = turns({ scoring: 'consensus' });
     const owner = g.rounds[0]!.ownerId;
     const [x, y] = players.filter((id) => id !== owner);
@@ -542,12 +544,12 @@ describe('consensus scoring', () => {
     g = act(g, { type: 'rate', by: x!, index: 0, score: 8 });
     g = act(g, { type: 'rate', by: y!, index: 0, score: 6 });
     g = toReveal(g);
-    // Mean of the others is 7; the owner's 1 neither scores nor drags the mean down.
-    expect(roundPoints(g, g.rounds[0]!)).toEqual({ [x!]: 8, [y!]: 8 });
+    // Everyone counts: the mean of 1, 8 and 6 is 5, and the owner scores like anyone else.
+    expect(roundPoints(g, g.rounds[0]!)).toEqual({ [owner]: 2, [x!]: 4, [y!]: 8 });
     const view = projectRate(g, x!).rounds[0]!;
-    expect(view.mean).toBe(7);
+    expect(view.mean).toBe(5);
     expect(view.ratings?.[owner]).toBe(1);
-    expect(consensusTotals(g, 1)[owner]).toBe(0);
+    expect(consensusTotals(g, 1)[owner]).toBeGreaterThan(0);
   });
 });
 

@@ -114,8 +114,8 @@ export interface AwardsSummary {
 
 /**
  * Walk the rounds in order, tracking streaks, and apply every rule to every song.
- * A song you don't rate breaks your streaks, except one you sit out (your own pick in turns
- * mode, where your rating doesn't score): that pauses them. `sitter` names who sits out each
+ * A song you don't rate breaks your streaks, except one you sit out (one where your rating
+ * doesn't score): that pauses them. `sitter` names who sits out each
  * round, if anyone; their rating is ignored.
  */
 export function computeAwards(

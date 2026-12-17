@@ -151,13 +151,14 @@ describe('bonuses in the game', () => {
     });
   });
 
-  it('never scores the picker’s own ratings in a single-playlist game', () => {
-    // Dave rates 1 on his own playlist's song: no points, no Hot Take, and the mean stays 7.
+  it('scores the picker’s own ratings like anyone else’s in Consensus', () => {
+    // Dave rates 1 on his own playlist's song: it counts toward the mean (5.5) and scores.
     const rounds = [round({ alice: 7, bob: 7, carol: 7, dave: 1 })];
-    expect(consensusTotals(game(true, rounds))).toEqual({ alice: 12, bob: 12, carol: 12, dave: 0 });
     const view = projectRate(game(true, rounds), 'alice');
-    expect(view.rounds[0]!.mean).toBe(7);
-    expect(view.rounds[0]!.unscoredId).toBe('dave');
+    expect(view.rounds[0]!.mean).toBe(5.5);
+    expect(view.rounds[0]!.unscoredId).toBeNull();
+    expect(view.rounds[0]!.points).toMatchObject({ alice: 7, bob: 7, carol: 7, dave: 1 });
+    expect(consensusTotals(game(true, rounds)).dave).toBeGreaterThan(0);
   });
 
   it('lists awards per round in the view once revealed', () => {

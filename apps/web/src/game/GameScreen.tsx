@@ -626,7 +626,7 @@ function Reveal({
               <PlayerAvatar id={id} />
               <span className="player-name">
                 {nameOf(id)}
-                {id === round.unscoredId && (
+                {id === round.ownerId && (
                   <span className="muted small">
                     {' '}
                     · {game.settings.playlistMode === 'turns' ? 'own pick' : 'picked the playlist'}
@@ -634,12 +634,7 @@ function Reveal({
                 )}
               </span>
               <span className="score">{score}</span>
-              {!topRatings &&
-                (id === round.unscoredId ? (
-                  <span className="muted small">not scored</span>
-                ) : (
-                  <span className="points">+{round.points?.[id] ?? 0}</span>
-                ))}
+              {!topRatings && <span className="points">+{round.points?.[id] ?? 0}</span>}
             </li>
           ))}
         </ul>

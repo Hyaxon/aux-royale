@@ -17,12 +17,12 @@ test('four players complete a game of Rate the Playlist', async ({ browser }) =>
   await sam.page.getByLabel('Playlist or album link').fill(FIXTURE_PLAYLIST);
   await sam.page.getByRole('button', { name: 'Use this playlist' }).click();
 
-  // Ratings per song, in player order: Sam, Riley, Jordan, Alex. It's Sam's playlist, so Sam's
-  // ratings show but never score or move the average.
+  // Ratings per song, in player order: Sam, Riley, Jordan, Alex. It's Sam's playlist, and in
+  // Consensus his ratings score and count toward the average like everyone else's.
   const plan = [
-    [1, 7, 7, 7], // the others agree: Bullseye and Cluster for all three
+    [1, 7, 7, 7], // Sam's Hot Take; the other three get Cluster
     [5, 2, 8, 9], // Riley's Hot Take
-    [5, 9, 6, 5], // Riley's Hot Take again; Jordan & Alex In Sync three songs running
+    [5, 9, 6, 5], // Riley's Hot Take again, Jordan's Bullseye; Jordan & Alex In Sync
   ];
   for (const [song, scores] of plan.entries()) {
     for (const p of players) {
@@ -38,24 +38,27 @@ test('four players complete a game of Rate the Playlist', async ({ browser }) =>
     for (const p of players) {
       await expect(p.page.getByRole('heading', { name: 'Ratings' })).toBeVisible();
     }
-    await expect(sam.page.locator('.reveal-list li.me')).toContainText('not scored');
+    // The picker scores too: Sam's row shows points, never "not scored".
+    await expect(sam.page.locator('.reveal-list li.me .points')).toBeVisible();
+    await expect(sam.page.locator('.reveal-list li.me')).not.toContainText('not scored');
     if (song === 1) await expect(sam.page.locator('.award-chip')).toContainText(['Hot Take']);
     await sam.page.getByRole('button', { name: 'Next song' }).click();
   }
 
   // Worked out by hand: closeness points (10 − 2 × distance from the average) plus awards.
+  // Averages 5.5, 6 and 6.25. Sam and Riley tie, so join order puts Sam first.
   const expected = [
-    ['Jordan', '29.4'],
-    ['Alex', '25.4'],
-    ['Riley', '22.6'],
-    ['You', '0'],
+    ['Jordan', '26.5'],
+    ['Alex', '21.5'],
+    ['You', '18.5'],
+    ['Riley', '18.5'],
   ];
   expect(await standings(sam.page)).toEqual(expected);
   expect(await standings(riley.page)).toEqual([
-    ['Jordan', '29.4'],
-    ['Alex', '25.4'],
-    ['You', '22.6'],
-    ['Sam', '0'],
+    ['Jordan', '26.5'],
+    ['Alex', '21.5'],
+    ['Sam', '18.5'],
+    ['You', '18.5'],
   ]);
   await expect(jordan.page.getByRole('heading', { name: 'Awards' })).toBeVisible();
 
