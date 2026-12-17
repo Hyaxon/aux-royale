@@ -1659,3 +1659,60 @@ summary:focus-visible {
 .champion-owner {
   margin: 0.5rem 0 0;
 }
+.song-owner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+.podium {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  gap: 0.5rem;
+}
+.podium-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  text-align: center;
+}
+.podium-step .player-name {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.podium-step .points {
+  min-width: 0;
+  text-align: center;
+}
+.podium-block {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 0.4rem;
+  border-radius: var(--r-nested) var(--r-nested) 0 0;
+  background: var(--surface-2);
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+.place-1 .podium-block {
+  height: 6rem;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.place-2 .podium-block {
+  height: 4.5rem;
+}
+.place-3 .podium-block {
+  height: 3.25rem;
+}

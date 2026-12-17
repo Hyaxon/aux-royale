@@ -217,57 +217,112 @@ function maybeBegin(game: BracketGame, ctx: RateContext): BracketGame {
  * --------------------------------------------------------------------------------------------- */
 
 /**
- * Shuffle the songs and pair them for round one. With a count that isn't a power of two, the
- * first songs in the shuffled order get byes: they skip round one and wait in round two.
+ * Pair songs so nobody's songs meet each other, when that's possible: repeatedly take a song
+ * from the owner with the most songs left and pair it with one from the owner with the next
+ * most (ties broken by the seed). That never gets stuck while no owner holds more than half
+ * the songs; past that, the leftover songs of one owner have to meet. Pairs come out shuffled.
  */
-export function buildFirstRound(songCount: number, seed: string) {
-  const size = 2 ** Math.ceil(Math.log2(Math.max(2, songCount)));
-  const order = createRng(seed, 'bracket').shuffle([...Array(songCount).keys()]);
-  const half = size / 2;
-  const real = songCount - half; // matches with two songs
-  const matches: BracketMatch[] = [];
-  for (let slot = 0; slot < half; slot++) {
-    const a = order[slot]!;
-    const b = slot < real ? order[half + slot]! : null;
-    matches.push({
-      round: 0,
-      slot,
-      a,
-      b,
-      votes: {},
-      winner: b === null ? 'a' : null,
-      coinFlip: false,
-    });
+export function pairAvoidingOwners(
+  songs: readonly number[],
+  ownerOf: (song: number) => string,
+  rng: { shuffle<T>(items: readonly T[]): T[] },
+): [number, number][] {
+  const byOwner = new Map<string, number[]>();
+  for (const song of rng.shuffle(songs)) {
+    const owner = ownerOf(song);
+    byOwner.set(owner, [...(byOwner.get(owner) ?? []), song]);
   }
+  const pairs: [number, number][] = [];
+  for (;;) {
+    // Most songs left first; shuffled order breaks ties.
+    const owners = rng
+      .shuffle([...byOwner.keys()])
+      .sort((x, y) => byOwner.get(y)!.length - byOwner.get(x)!.length);
+    if (owners.length === 0) break;
+    const first = byOwner.get(owners[0]!)!;
+    const otherOwner = owners[1];
+    const second = otherOwner ? byOwner.get(otherOwner)! : first;
+    const a = first.pop()!;
+    const b = second.pop();
+    if (b === undefined) break; // an odd one out can't happen: rounds hold an even count
+    pairs.push([a, b]);
+    for (const o of [owners[0]!, otherOwner]) {
+      if (o && byOwner.get(o)!.length === 0) byOwner.delete(o);
+    }
+  }
+  return rng.shuffle(pairs);
+}
+
+/**
+ * Round one. With a count that isn't a power of two, some songs get byes: they skip round one.
+ * Byes go to owners with the most songs first, which keeps everyone else's songs pairable.
+ */
+export function buildFirstRound(owners: readonly string[], seed: string) {
+  const n = owners.length;
+  const size = 2 ** Math.ceil(Math.log2(Math.max(2, n)));
+  const rng = createRng(seed, 'bracket');
+  const byeCount = size - n;
+  // Hand out byes one at a time to whoever has the most songs still unplaced.
+  const left = new Map<string, number[]>();
+  for (const song of rng.shuffle([...Array(n).keys()])) {
+    left.set(owners[song]!, [...(left.get(owners[song]!) ?? []), song]);
+  }
+  const byes: number[] = [];
+  for (let i = 0; i < byeCount; i++) {
+    const top = rng
+      .shuffle([...left.keys()])
+      .sort((x, y) => left.get(y)!.length - left.get(x)!.length)[0]!;
+    byes.push(left.get(top)!.pop()!);
+    if (left.get(top)!.length === 0) left.delete(top);
+  }
+  const playing = [...left.values()].flat();
+  const pairs = pairAvoidingOwners(playing, (s) => owners[s]!, rng);
+  const matches: BracketMatch[] = [
+    ...pairs.map(([a, b]) => ({ a, b: b as number | null })),
+    ...byes.map((a) => ({ a, b: null })),
+  ].map(({ a, b }, slot) => ({
+    round: 0,
+    slot,
+    a,
+    b,
+    votes: {},
+    winner: b === null ? ('a' as const) : null,
+    coinFlip: false,
+  }));
   return { matches, totalRounds: Math.log2(size) };
 }
 
 function begin(game: BracketGame, now: number): BracketGame {
   const songs = songPool(game);
-  const { matches, totalRounds } = buildFirstRound(songs.length, game.seed);
+  const { matches, totalRounds } = buildFirstRound(
+    songs.map((s) => s.ownerId),
+    game.seed,
+  );
   return next({ ...game, songs, matches, totalRounds }, now);
 }
 
 const winnerSong = (m: BracketMatch) => (m.winner === 'b' ? m.b! : m.a);
 
-/** Add the next round once the current one is decided; null when the final is done. */
+/**
+ * Add the next round once the current one is decided; null when the final is done. Each round is
+ * paired afresh from the winners, again keeping an owner's songs apart where possible.
+ */
 function withNextRound(game: BracketGame): BracketGame | null {
   const last = game.matches.at(-1)!;
   const round = game.matches.filter((m) => m.round === last.round);
   if (round.some((m) => m.winner === null)) return game;
   if (round.length === 1) return null; // that was the final
-  const added: BracketMatch[] = [];
-  for (let slot = 0; slot < round.length / 2; slot++) {
-    added.push({
-      round: last.round + 1,
-      slot,
-      a: winnerSong(round[slot * 2]!),
-      b: winnerSong(round[slot * 2 + 1]!),
-      votes: {},
-      winner: null,
-      coinFlip: false,
-    });
-  }
+  const rng = createRng(game.seed, 'round', last.round + 1);
+  const pairs = pairAvoidingOwners(round.map(winnerSong), (s) => game.songs[s]!.ownerId, rng);
+  const added: BracketMatch[] = pairs.map(([a, b], slot) => ({
+    round: last.round + 1,
+    slot,
+    a,
+    b,
+    votes: {},
+    winner: null,
+    coinFlip: false,
+  }));
   return { ...game, matches: [...game.matches, ...added] };
 }
 
@@ -531,6 +586,33 @@ export interface BracketGameView {
   /** At the end: the winning song, and who brought every song. */
   champion: number | null;
   owners: string[] | null;
+  /**
+   * At the end: +1 to a song's owner for every match it won (byes don't count), and everyone
+   * best-first. Hidden until then, because live points would give away whose song won.
+   */
+  points: Record<string, number> | null;
+  ranking: string[] | null;
+}
+
+/** Match wins per owner, and the order: points, then the champion's owner, then join order. */
+export function bracketStandings(game: BracketGame): {
+  points: Record<string, number>;
+  ranking: string[];
+} {
+  const points: Record<string, number> = Object.fromEntries(game.participants.map((id) => [id, 0]));
+  for (const m of game.matches) {
+    if (m.b === null || m.winner === null) continue;
+    const owner = game.songs[winnerSong(m)]!.ownerId;
+    points[owner] = (points[owner] ?? 0) + 1;
+  }
+  const final = game.phase.kind === 'results' ? game.matches.at(-1) : undefined;
+  const championOwner = final ? game.songs[winnerSong(final)]!.ownerId : null;
+  const ranking = [...game.participants].sort(
+    (x, y) =>
+      (points[y] ?? 0) - (points[x] ?? 0) ||
+      Number(y === championOwner) - Number(x === championOwner),
+  );
+  return { points, ranking };
 }
 
 export function projectBracket(game: BracketGame, viewerId: string): BracketGameView {
@@ -577,6 +659,7 @@ export function projectBracket(game: BracketGame, viewerId: string): BracketGame
     totalRounds: game.totalRounds,
     champion: finalMatch ? winnerSong(finalMatch) : null,
     owners: over ? game.songs.map((s) => s.ownerId) : null,
+    ...(over ? bracketStandings(game) : { points: null, ranking: null }),
   };
 }
 

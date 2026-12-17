@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Playlist, Track } from '../music/types';
 import {
+  bracketStandings,
   buildFirstRound,
+  pairAvoidingOwners,
   DEFAULT_BRACKET_SETTINGS,
   mergeBracketSettings,
   projectBracket,
@@ -95,7 +97,11 @@ describe('building the bracket', () => {
     [6, 3, 4, 2],
     [8, 3, 4, 0],
   ])('%i songs: %i rounds, %i first-round slots, %i byes', (n, rounds, slots, byes) => {
-    const { matches, totalRounds } = buildFirstRound(n, 'seed');
+    // Everyone brings their own songs: n owners, one song each.
+    const { matches, totalRounds } = buildFirstRound(
+      Array.from({ length: n }, (_, i) => `p${i}`),
+      'seed',
+    );
     expect(totalRounds).toBe(rounds);
     expect(matches).toHaveLength(slots);
     expect(matches.filter((m) => m.b === null)).toHaveLength(byes);
@@ -107,8 +113,44 @@ describe('building the bracket', () => {
   });
 
   it('is the same for the same seed', () => {
-    expect(buildFirstRound(6, 's')).toEqual(buildFirstRound(6, 's'));
-    expect(buildFirstRound(6, 's')).not.toEqual(buildFirstRound(6, 't'));
+    const owners = ['a', 'a', 'b', 'b', 'c', 'c'];
+    expect(buildFirstRound(owners, 's')).toEqual(buildFirstRound(owners, 's'));
+    expect(buildFirstRound(owners, 's')).not.toEqual(buildFirstRound(owners, 't'));
+  });
+
+  it('never pairs a player’s songs against each other when it can be avoided', () => {
+    const shapes: number[][] = [
+      [4, 4], // two players, four songs each
+      [2, 2, 2], // six songs: two byes
+      [3, 3, 2], // eight songs
+      [5, 2, 1, 1, 1], // ten songs, one player with half of those who play
+      [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8], // a full lobby
+    ];
+    for (const shape of shapes) {
+      const owners = shape.flatMap((n, i) => Array<string>(n).fill(`p${i}`));
+      for (const seed of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) {
+        const { matches } = buildFirstRound(owners, seed);
+        for (const m of matches) {
+          if (m.b !== null) expect(owners[m.a], `${shape} ${seed}`).not.toBe(owners[m.b]);
+        }
+      }
+    }
+  });
+
+  it('gives byes to whoever brought the most songs', () => {
+    // Five songs from one player, one from another: two byes, both from the big pile.
+    const owners = ['a', 'a', 'a', 'a', 'a', 'b'];
+    const { matches } = buildFirstRound(owners, 'seed');
+    const byes = matches.filter((m) => m.b === null).map((m) => owners[m.a]);
+    expect(byes).toEqual(['a', 'a']);
+  });
+
+  it('pairs later rounds afresh, keeping owners apart where possible', () => {
+    const rng = { shuffle: <T>(xs: readonly T[]) => [...xs] };
+    const pairs = pairAvoidingOwners([0, 1, 2, 3], (s) => (s < 2 ? 'x' : 'y'), rng);
+    for (const [a, b] of pairs) expect(a < 2 === b < 2).toBe(false);
+    // Only one owner left: those songs have to meet.
+    expect(pairAvoidingOwners([0, 1], () => 'x', rng)).toEqual([[1, 0]]);
   });
 
   it('names rounds from the end', () => {
@@ -249,6 +291,26 @@ describe('matches', () => {
     expect(view.champion).not.toBeNull();
     expect(view.owners).toHaveLength(6);
     expect(view.seed).toBe('fixed');
+    // +1 per match won: the points add up to the matches played (byes don't count).
+    const total = Object.values(view.points!).reduce((x, y) => x + y, 0);
+    expect(total).toBe(5);
+    expect(view.ranking).toHaveLength(3);
+    const champOwner = view.owners![view.champion!]!;
+    const best = Math.max(...Object.values(view.points!));
+    expect(view.points![champOwner]).toBeGreaterThan(0);
+    // The leader has the most points; the champion's owner wins a tie at the top.
+    expect(view.points![view.ranking![0]!]).toBe(best);
+    if (view.points![champOwner] === best) expect(view.ranking![0]).toBe(champOwner);
+    // Own songs never met in round one.
+    for (const m of g.matches.filter((x) => x.round === 0 && x.b !== null)) {
+      expect(g.songs[m.a]!.ownerId).not.toBe(g.songs[m.b!]!.ownerId);
+    }
+  });
+
+  it('keeps points hidden until the champion is crowned', () => {
+    const g = picked();
+    expect(projectBracket(g, 'alice').points).toBeNull();
+    expect(bracketStandings(g).points).toEqual({ alice: 0, bob: 0, carol: 0 });
   });
 
   it('lets only the host skip, through every step', () => {
