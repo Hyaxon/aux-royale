@@ -386,10 +386,67 @@ function BracketOverview({ game, current }: { game: BracketGameView; current: nu
   );
 }
 
+/** Wins per song (byes don't count). */
+function songWins(game: BracketGameView): number[] {
+  const wins = game.songs.map(() => 0);
+  for (const m of game.matches) {
+    if (m.b === null || !m.winner) continue;
+    const i = m.winner === 'a' ? m.a : m.b;
+    wins[i] = (wins[i] ?? 0) + 1;
+  }
+  return wins;
+}
+
+const pts = (n: number) => `${n} point${n === 1 ? '' : 's'}`;
+
+/** Top three on the podium (second, first, third left to right), everyone else below. */
+function Podium({ game, nameOf }: { game: BracketGameView; nameOf: NameOf }) {
+  if (!game.ranking || !game.points) return null;
+  const top = game.ranking.slice(0, 3);
+  const rest = game.ranking.slice(3);
+  const order = [top[1], top[0], top[2]];
+  const place = (id: string | undefined) => (id ? top.indexOf(id) + 1 : 0);
+  return (
+    <section className="card">
+      <h2>Leaderboard</h2>
+      <p className="muted small">+1 point every time one of your songs wins a match.</p>
+      <ol className="podium" aria-label="Podium">
+        {order.map((id) =>
+          id ? (
+            <li key={id} className={`podium-step place-${place(id)}`}>
+              <PlayerAvatar id={id} />
+              <span className="player-name">{nameOf(id)}</span>
+              <span className="points">{pts(game.points![id] ?? 0)}</span>
+              <span className="podium-block" aria-label={`Place ${place(id)}`}>
+                {place(id)}
+              </span>
+            </li>
+          ) : null,
+        )}
+      </ol>
+      {rest.length > 0 && (
+        <div className="standings">
+          <ol start={4}>
+            {rest.map((id, i) => (
+              <li key={id}>
+                <span className="rank">{i + 4}</span>
+                <PlayerAvatar id={id} />
+                <span className="player-name">{nameOf(id)}</span>
+                <span className="points">{pts(game.points![id] ?? 0)}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Champion({ game, nameOf }: { game: BracketGameView; nameOf: NameOf }) {
   if (game.champion === null) return null;
   const champ = game.songs[game.champion]!;
   const owner = game.owners?.[game.champion];
+  const wins = songWins(game);
   return (
     <>
       <section className="card champion">
@@ -409,6 +466,7 @@ function Champion({ game, nameOf }: { game: BracketGameView; nameOf: NameOf }) {
           )}
         </div>
       </section>
+      <Podium game={game} nameOf={nameOf} />
       <section className="card">
         <h2>Who brought what</h2>
         <ul className="track-list">
@@ -418,7 +476,12 @@ function Champion({ game, nameOf }: { game: BracketGameView; nameOf: NameOf }) {
                 <p className="track-title">{t.title}</p>
                 <p className="muted small">{t.artists.join(', ')}</p>
               </div>
-              <span className="muted small">{game.owners ? nameOf(game.owners[i]!) : ''}</span>
+              <span className="song-owner">
+                <span>{game.owners ? nameOf(game.owners[i]!) : ''}</span>
+                <span className="muted small">
+                  {wins[i] ? `${wins[i]} win${wins[i] === 1 ? '' : 's'}` : 'Out first round'}
+                </span>
+              </span>
             </li>
           ))}
         </ul>

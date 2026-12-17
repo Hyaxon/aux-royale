@@ -56,6 +56,11 @@ test('three players crown a champion in Battle of the Bangers', async ({ browser
   await expect(carol.page.getByText('Lobby champion')).toBeVisible();
   await expect(carol.page.getByText(/Brought by/)).toBeVisible();
   await expect(carol.page.getByRole('heading', { name: 'Who brought what' })).toBeVisible();
+  // Points: +1 per match won. Two matches were played, so two points went out.
+  await expect(carol.page.getByRole('heading', { name: 'Leaderboard' })).toBeVisible();
+  await expect(carol.page.getByRole('list', { name: 'Podium' }).getByRole('listitem')).toHaveCount(
+    3,
+  );
 
   for (const p of players) await p.close();
 });
