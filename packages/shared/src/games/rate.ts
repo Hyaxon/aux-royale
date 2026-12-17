@@ -148,7 +148,13 @@ export interface PlaylistSummary {
   name: string;
   owner?: string;
   artworkUrl?: string;
+  /**
+   * Songs the game has from it. For YouTube that's only the songs matched to Spotify for this
+   * game: matching stops once there are enough, so it isn't the playlist's size.
+   */
   trackCount: number;
+  /** YouTube: videos in the playlist. */
+  videoCount?: number;
 }
 
 /** A player's submitted playlist while the game is being set up. */
@@ -287,6 +293,7 @@ export function summarize(p: Playlist): PlaylistSummary {
     ...(owner && { owner }),
     ...(artworkUrl && { artworkUrl }),
     trackCount: p.tracks.length,
+    ...(source === 'youtube' && { videoCount: p.totalItems }),
   };
 }
 
