@@ -49,10 +49,10 @@ YouTube playlists are optional: add a `YOUTUBE_API_KEY` from a Google Cloud proj
 
 ## Deploying
 
-Every push to `main` deploys to Cloudflare's free `workers.dev` subdomain (`.github/workflows/deploy.yml`). Until the Cloudflare secrets exist, the job skips itself with a note. One-time setup:
+Every push to `main` deploys to Cloudflare at **https://aux.hyaxon.dev** (`.github/workflows/deploy.yml`). The domain's DNS is on Cloudflare, so the deploy creates the DNS record and HTTPS certificate itself; the `workers.dev` address is off. Until the Cloudflare secrets exist, the job skips itself with a note. One-time setup:
 
-1. Create a free Cloudflare account and pick a `workers.dev` subdomain (Workers & Pages → Overview).
-2. Create an API token from the **Edit Cloudflare Workers** template (My Profile → API Tokens).
+1. Use the Cloudflare account that holds the `hyaxon.dev` domain (free plan is enough).
+2. Create an API token from the **Edit Cloudflare Workers** template (My Profile → API Tokens), with Zone Resources including `hyaxon.dev`. If the first deploy fails setting up the custom domain, add **Zone → DNS → Edit** to the token.
 3. Add two repository secrets on GitHub (Settings → Secrets and variables → Actions): `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (shown on the Workers overview page).
 4. Give the Worker its own secrets, once, from your machine:
 
@@ -64,8 +64,6 @@ Every push to `main` deploys to Cloudflare's free `workers.dev` subdomain (`.git
    npx wrangler secret put YOUTUBE_API_KEY   # optional
    ```
 
-   The first `wrangler secret put` creates the Worker if it doesn't exist yet. You can also run the Deploy workflow by hand from the Actions tab.
-
-The app is then live at `https://aux-royale.<your-subdomain>.workers.dev`.
+   The first `wrangler secret put` creates the Worker if it doesn't exist yet. You can also deploy by hand: `npm run build`, then `npx wrangler deploy` in `apps/worker`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, branching strategy and review policy.
