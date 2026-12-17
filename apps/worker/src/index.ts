@@ -1,6 +1,7 @@
 import { normalizeLobbyCode, PROTOCOL_VERSION } from '@aux-royale/shared';
 import { generateLobbyCode } from './codes';
 import { handlePlaylist } from './music/playlistRoute';
+import { handlePreview } from './music/previewRoute';
 import { handleSearch, handleTrack } from './music/trackRoutes';
 import { allowIp, tooManyRequests } from './rateLimit';
 
@@ -11,6 +12,7 @@ const GET_ROUTES: Record<
   (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>
 > = {
   '/api/playlist': handlePlaylist,
+  '/api/preview': handlePreview,
   '/api/spotify/search': handleSearch,
   '/api/spotify/track': handleTrack,
 };

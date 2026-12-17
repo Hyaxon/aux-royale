@@ -10,6 +10,8 @@ export interface Track {
   album?: string;
   artworkUrl?: string;
   durationMs: number;
+  /** International Standard Recording Code, when Spotify gives one: finds the same recording on Deezer. */
+  isrc?: string;
 }
 
 export interface Playlist {
