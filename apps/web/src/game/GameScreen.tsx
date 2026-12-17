@@ -24,6 +24,7 @@ import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus'
 import { SavedArt } from '../pages/MyPlaylists';
 import { useRememberMyPlaylist } from './useRememberMyPlaylist';
 import { playlistByline, playlistUrl, useSavedPlaylists } from '../profile';
+import { SeedControl } from './SeedControl';
 import { SongPlayer } from '../player/SongPlayer';
 
 interface Props {
@@ -75,7 +76,9 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
             nameOf={nameOf}
           />
         )}
-        {phase.kind === 'results' && <Results lobby={lobby} game={game} nameOf={nameOf} />}
+        {phase.kind === 'results' && (
+          <Results lobby={lobby} game={game} nameOf={nameOf} send={send} />
+        )}
 
         {isHost && (
           <div className="host-actions">
@@ -664,10 +667,12 @@ function Results({
   lobby,
   game,
   nameOf,
+  send,
 }: {
   lobby: LobbyView;
   game: RateGameView;
   nameOf: NameOf;
+  send: (msg: ClientMessage) => void;
 }) {
   const turns = game.settings.playlistMode === 'turns';
   const songs = [...game.rounds].sort((a, b) => (b.mean ?? -1) - (a.mean ?? -1));
@@ -701,7 +706,7 @@ function Results({
             </li>
           ))}
         </ol>
-        {game.seed && <p className="muted small">Seed: {game.seed}</p>}
+        <SeedControl lobby={lobby} gameSeed={game.seed} send={send} />
       </section>
     </>
   );

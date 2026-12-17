@@ -1771,3 +1771,30 @@ summary:focus-visible {
   text-align: left;
   font-variant-numeric: tabular-nums;
 }
+/* Results: set the next round's seed without going back to the lobby. */
+.seed-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.seed-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 10rem;
+  max-width: 16rem;
+}
+.seed-field input,
+.seed-control .btn {
+  height: 2.4rem;
+}
+.seed-field input {
+  padding: 0 0.65rem;
+  font-size: 0.9rem;
+}
+.seed-note {
+  flex-basis: 100%;
+  margin: 0;
+}
