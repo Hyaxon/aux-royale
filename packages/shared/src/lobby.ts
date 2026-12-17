@@ -14,6 +14,7 @@ import {
   type RateGameView,
   type RateSettings,
 } from './games/rate';
+import { isNameAllowed, NAME_NOT_ALLOWED } from './nameFilter';
 import {
   DEFAULT_WHO_SETTINGS,
   mergeWhoSettings,
@@ -209,9 +210,17 @@ function findPlayer(state: LobbyState, id: string): Player | undefined {
   return state.players.find((p) => p.id === id);
 }
 
+/** Why a name can't be used (empty, too long, not allowed), or null when it's fine. */
+export function nameProblem(raw: string): string | null {
+  const name = normalizeName(raw);
+  if (!name) return `Pick a name (up to ${NAME_MAX_LENGTH} characters).`;
+  return isNameAllowed(name) ? null : NAME_NOT_ALLOWED;
+}
+
 function validateName(state: LobbyState, raw: string, selfId?: string): string | LobbyResult {
   const name = normalizeName(raw);
   if (!name) return fail('invalid_name', `Names must be 1-${NAME_MAX_LENGTH} characters.`);
+  if (!isNameAllowed(name)) return fail('invalid_name', NAME_NOT_ALLOWED);
   const taken = state.players.some(
     (p) => p.id !== selfId && p.name.toLowerCase() === name.toLowerCase(),
   );

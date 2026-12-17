@@ -7,6 +7,7 @@ import {
   type Avatar,
   musicLinkUrl,
   NAME_MAX_LENGTH,
+  nameProblem,
   normalizeName,
   parseMusicLink,
   type MusicSource,
@@ -39,8 +40,9 @@ export interface SavedPlaylist {
 }
 
 export const loadName = (): string => localStorage.getItem(NAME_KEY) ?? '';
+/** Save a valid, allowed name and return it; null when `nameProblem` would object. */
 export function saveName(raw: string): string | null {
-  const name = normalizeName(raw);
+  const name = nameProblem(raw) ? null : normalizeName(raw);
   if (name) {
     localStorage.setItem(NAME_KEY, name);
     changed();

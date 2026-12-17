@@ -13,3 +13,4 @@ export * from './games/awards';
 export * from './games/rate';
 export * from './games/who';
 export * from './avatar';
+export { isNameAllowed, NAME_NOT_ALLOWED } from './nameFilter';

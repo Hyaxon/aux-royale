@@ -1,5 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { LOBBY_CODE_LENGTH, NAME_MAX_LENGTH, normalizeLobbyCode } from '@aux-royale/shared';
+import {
+  LOBBY_CODE_LENGTH,
+  NAME_MAX_LENGTH,
+  nameProblem,
+  normalizeLobbyCode,
+} from '@aux-royale/shared';
 import { hostClaimKey } from '../net/lobbyConnection';
 import { loadName, saveName } from '../profile';
 import { MyPlaylists } from './MyPlaylists';
@@ -12,9 +17,12 @@ export function HomePage() {
   const [error, setError] = useState<string | null>(null);
 
   const requireName = () => {
-    const n = saveName(name);
-    if (!n) setError(`Pick a name first (up to ${NAME_MAX_LENGTH} characters).`);
-    return n;
+    const problem = nameProblem(name);
+    if (problem) {
+      setError(problem);
+      return null;
+    }
+    return saveName(name);
   };
 
   async function create() {
