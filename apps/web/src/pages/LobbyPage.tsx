@@ -10,6 +10,7 @@ import type { ConnectionStatus } from '../net/lobbyConnection';
 import { loadAvatar, loadName, saveAvatar, saveColor, saveName } from '../profile';
 import { AvatarBuilder } from '../avatar/AvatarBuilder';
 import { unlockAudio } from '../player/audio';
+import { BracketScreen } from '../game/BracketScreen';
 import { navigate } from '../router';
 
 const CLOSED_MESSAGES: Record<Extract<ConnectionStatus, { kind: 'closed' }>['reason'], string> = {
@@ -116,6 +117,8 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
         <PlayersProvider players={lobby.players}>
           {lobby.game.type === 'rate-playlist' ? (
             <GameScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
+          ) : lobby.game.type === 'bracket' ? (
+            <BracketScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
           ) : (
             <WhoScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
           )}

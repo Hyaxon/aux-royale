@@ -204,7 +204,7 @@ function GameHeader({
  * Choosing playlists
  * --------------------------------------------------------------------------------------------- */
 
-function PlaylistForm({
+export function PlaylistForm({
   entry,
   send,
   title,

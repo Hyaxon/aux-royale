@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { GAME_TYPES, PROTOCOL_VERSION } from './constants';
 import type { RateGameView } from './games/rate';
 import type { WhoGameView } from './games/who';
+import type { BracketGameView } from './games/bracket';
 import { PLAYER_COLORS, type LobbyErrorCode, type LobbyView } from './lobby';
 import { AVATAR_PARTS } from './avatar';
 
@@ -77,6 +78,15 @@ export const ClientMessage = z.discriminatedUnion('t', [
       })
       .partial()
       .optional(),
+    bracket: z
+      .object({
+        source: z.enum(['playlist', 'picks']),
+        songsPerPlayer: z.number().int(),
+        clipSeconds: z.number().int(),
+        seed: z.string().max(64),
+      })
+      .partial()
+      .optional(),
   }),
   z.object({ t: z.literal('startGame') }),
   z.object({ t: z.literal('endGame') }),
@@ -89,6 +99,11 @@ export const ClientMessage = z.discriminatedUnion('t', [
   z.object({ t: z.literal('removePick'), trackId: id }),
   z.object({ t: z.literal('lockIn'), locked: z.boolean() }),
   z.object({ t: z.literal('vote'), index: z.number().int().min(0), guessId: id }),
+  z.object({
+    t: z.literal('bracketVote'),
+    match: z.number().int().min(0),
+    side: z.enum(['a', 'b']),
+  }),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
@@ -116,8 +131,16 @@ const LobbyViewSchema = z.object({
     revealAt: z.enum(['song', 'end']),
     seed: z.string(),
   }),
+  bracketSettings: z.object({
+    source: z.enum(['playlist', 'picks']),
+    songsPerPlayer: z.number(),
+    clipSeconds: z.number(),
+    seed: z.string(),
+  }),
   // The game view is large and produced only by our own server: check the shape loosely.
-  game: z.custom<RateGameView | WhoGameView>((v) => typeof v === 'object').nullable(),
+  game: z
+    .custom<RateGameView | WhoGameView | BracketGameView>((v) => typeof v === 'object')
+    .nullable(),
   players: z.array(
     z.object({
       id: z.string(),

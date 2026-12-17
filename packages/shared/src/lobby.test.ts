@@ -348,3 +348,38 @@ describe('player avatars', () => {
     });
   });
 });
+
+describe('Battle of the Bangers in a lobby', () => {
+  it('starts from its settings and routes picks and votes to the bracket', () => {
+    let s = threePlayers();
+    s = apply(s, {
+      type: 'updateSettings',
+      by: 'a',
+      gameType: 'bracket',
+      bracket: { songsPerPlayer: 1, seed: 'fixed' },
+    });
+    expect(s.bracketSettings).toMatchObject({ songsPerPlayer: 1, seed: 'fixed' });
+    s = apply(s, { type: 'startGame', by: 'a', generatedSeed: 'gen' });
+    expect(s.game?.type).toBe('bracket');
+    for (const id of ['a', 'b', 'c']) {
+      const track = {
+        source: 'spotify' as const,
+        id: `t-${id}`,
+        title: id,
+        artists: ['x'],
+        durationMs: 1000,
+      };
+      s = apply(s, { type: 'addPick', by: id, track });
+      s = apply(s, { type: 'lockIn', by: id, locked: true });
+    }
+    const g = s.game;
+    if (g?.type !== 'bracket' || g.phase.kind !== 'playing')
+      throw new Error('bracket should be playing');
+    s = apply(s, { type: 'bracketVote', by: 'b', match: g.phase.match, side: 'a' });
+    // Who Picked It?'s vote doesn't apply here.
+    expect(applyErr(s, { type: 'vote', by: 'b', index: 0, guessId: 'a' })).toBe('game_error');
+    const view = projectLobby(s, 'b');
+    expect(view.game?.type).toBe('bracket');
+    expect(view.bracketSettings.songsPerPlayer).toBe(1);
+  });
+});

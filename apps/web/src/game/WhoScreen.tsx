@@ -189,16 +189,28 @@ function TrackRow({ track, children }: { track: Track; children?: React.ReactNod
   );
 }
 
-function Submitting({
+/** What the song picker needs: Who Picked It?, or Battle of the Bangers' pick-songs mode. */
+export interface PickingView {
+  settings: { picksPerPlayer: number };
+  participants: string[];
+  myPicks: Track[];
+  lockedIn: string[];
+  pickCounts: Record<string, number>;
+}
+
+export function Submitting({
   lobby,
   game,
   send,
   nameOf,
+  intro,
 }: {
   lobby: LobbyView;
-  game: WhoGameView;
+  game: PickingView;
   send: (msg: ClientMessage) => void;
   nameOf: NameOf;
+  /** Shown before the first pick. */
+  intro?: string;
 }) {
   const n = game.settings.picksPerPlayer;
   const playing = game.participants.includes(lobby.you);
@@ -247,8 +259,8 @@ function Submitting({
           </div>
           {mine.length === 0 ? (
             <p className="muted">
-              Choose {n} song{n === 1 ? '' : 's'}. Only you can see them. Some of them will play,
-              and everyone tries to guess they’re yours.
+              {intro ??
+                `Choose ${n} song${n === 1 ? '' : 's'}. Only you can see them. Some of them will play, and everyone tries to guess they’re yours.`}
             </p>
           ) : (
             <ul className="track-list">

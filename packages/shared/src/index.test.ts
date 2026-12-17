@@ -10,7 +10,7 @@ describe('clampInt', () => {
 });
 
 describe('GAME_TYPES', () => {
-  it('lists both game modes', () => {
-    expect(GAME_TYPES).toEqual(['rate-playlist', 'who-picked']);
+  it('lists every game mode', () => {
+    expect(GAME_TYPES).toEqual(['rate-playlist', 'who-picked', 'bracket']);
   });
 });

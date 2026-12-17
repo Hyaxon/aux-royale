@@ -140,21 +140,28 @@ export class Lobby extends DurableObject<Env> {
     this.broadcast();
 
     const game = result.state.game;
-    const entry = game?.type === 'rate-playlist' ? game.entries[playerId] : undefined;
+    const entry =
+      game?.type === 'rate-playlist' || game?.type === 'bracket'
+        ? game.entries[playerId]
+        : undefined;
     if (action.type === 'submitPlaylist' && entry?.status === 'loading') {
       this.ctx.waitUntil(this.loadGamePlaylist(playerId, entry.url));
     }
   }
 
   /**
-   * Who Picked It?: look the song up on Spotify first, so the game only ever holds real tracks
-   * (a client can't slip in made-up titles), then apply it like any other action.
+   * Who Picked It? and Battle of the Bangers (pick-songs mode): look the song up on Spotify first,
+   * so the game only ever holds real tracks (a client can't slip in made-up titles), then apply it
+   * like any other action.
    */
   private async handleAddPick(ws: WebSocket, playerId: string, url: string) {
     const game = this.state?.game;
-    if (game?.type !== 'who-picked' || game.phase.kind !== 'submitting') {
-      return this.sendError(ws, 'game_error', 'Picking is over.');
-    }
+    const picking =
+      (game?.type === 'who-picked' && game.phase.kind === 'submitting') ||
+      (game?.type === 'bracket' &&
+        game.phase.kind === 'collecting' &&
+        game.settings.source === 'picks');
+    if (!picking) return this.sendError(ws, 'game_error', 'Picking is over.');
     const found = await loadTrack(this.env, url).catch(() => null);
     if (!found?.ok) {
       return this.sendError(ws, 'game_error', found?.error.message ?? 'Couldn’t find that song.');
@@ -196,13 +203,13 @@ export class Lobby extends DurableObject<Env> {
   /** Read a YouTube playlist and match its first batch of songs; the alarm does the rest. */
   private async startYouTube(playerId: string, url: string, playlistId: string) {
     const game = this.state?.game;
-    if (game?.type !== 'rate-playlist') return;
+    if (game?.type !== 'rate-playlist' && game?.type !== 'bracket') return;
     try {
       const started = await startMatchJob(this.env, {
         playerId,
         url,
         playlistId,
-        need: songsToDraw(game),
+        need: game.type === 'bracket' ? game.settings.songsPerPlayer : songsToDraw(game),
         seed: game.seed,
       });
       if (!started.ok) {
@@ -230,7 +237,10 @@ export class Lobby extends DurableObject<Env> {
   /** Keep, finish or drop a matching job after a step. */
   private async afterStep(job: MatchJob) {
     const game = this.state?.game;
-    const entry = game?.type === 'rate-playlist' ? game.entries[job.playerId] : undefined;
+    const entry =
+      game?.type === 'rate-playlist' || game?.type === 'bracket'
+        ? game.entries[job.playerId]
+        : undefined;
     const current = entry?.status === 'loading' && entry.url === job.url;
     // The job for the player's current link wins; a stale one only ever removes itself.
     const stored = this.jobs[job.playerId];
@@ -462,6 +472,7 @@ function toAction(
         ...(msg.gameType && { gameType: msg.gameType }),
         ...(msg.rate && { rate: msg.rate }),
         ...(msg.who && { who: msg.who }),
+        ...(msg.bracket && { bracket: msg.bracket }),
       };
     case 'removePick':
       return { type: 'removePick', by, trackId: msg.trackId };
@@ -469,6 +480,8 @@ function toAction(
       return { type: 'lockIn', by, locked: msg.locked };
     case 'vote':
       return { type: 'vote', by, index: msg.index, guessId: msg.guessId };
+    case 'bracketVote':
+      return { type: 'bracketVote', by, match: msg.match, side: msg.side };
     case 'startGame':
       return {
         type: 'startGame',
@@ -536,6 +549,7 @@ export function migrate(stored: LobbyState): LobbyState {
       ...stored.whoSettings,
       clipSeconds: normalizeClipSeconds(stored.whoSettings?.clipSeconds),
     },
+    bracketSettings: { ...base.bracketSettings, ...stored.bracketSettings },
     game,
   };
 }
