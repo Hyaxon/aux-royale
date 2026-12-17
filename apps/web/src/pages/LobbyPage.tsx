@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { NAME_MAX_LENGTH, PLAYER_COLORS, type PlayerColor } from '@aux-royale/shared';
+import { NAME_MAX_LENGTH, nameProblem, PLAYER_COLORS, type PlayerColor } from '@aux-royale/shared';
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { GameScreen } from '../game/GameScreen';
 import { PlayerAvatar, PlayersProvider, Swatch } from '../game/PlayerAvatar';
@@ -28,9 +28,12 @@ export function LobbyPage({ code }: { code: string }) {
 /** Someone opened an invite link before choosing a name. */
 function NamePrompt({ code, onDone }: { code: string; onDone: (name: string) => void }) {
   const [draft, setDraft] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const n = saveName(draft);
+    const issue = nameProblem(draft);
+    setProblem(issue);
+    const n = issue ? null : saveName(draft);
     if (n) onDone(n);
   };
   return (
@@ -46,6 +49,11 @@ function NamePrompt({ code, onDone }: { code: string; onDone: (name: string) => 
             onChange={(e) => setDraft(e.target.value)}
           />
         </label>
+        {problem && (
+          <p className="error" role="alert">
+            {problem}
+          </p>
+        )}
         <button className="btn primary big" type="submit">
           Join lobby
         </button>
