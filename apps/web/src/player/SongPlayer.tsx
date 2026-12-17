@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Track } from '@aux-royale/shared';
-import { audio, loadPreview, previewUrl, setVolume, useAudioRunning, useVolume } from './audio';
+import {
+  audio,
+  loadPreview,
+  previewUrl,
+  setVolume,
+  unlockAudio,
+  useAudioRunning,
+  useVolume,
+} from './audio';
 import { useLeadInTicks } from './leadIn';
 import { loadSpotifyIFrameApi, spotifyTrackUri, type SpotifyEmbedController } from './spotifyEmbed';
 
@@ -119,18 +127,27 @@ function PreviewPlayer({
 
 function VolumeControl() {
   const { level, muted } = useVolume();
-  const pct = Math.round((muted ? 0 : level) * 100);
-  const toggle = () =>
+  // The browser hasn't allowed sound yet (no tap on the page so far): show it as muted, so the
+  // natural tap on "unmute" is the one that turns sound on.
+  const locked = !useAudioRunning();
+  const pct = locked ? 0 : Math.round((muted ? 0 : level) * 100);
+  const toggle = () => {
+    if (locked) {
+      unlockAudio();
+      if (muted || level === 0) setVolume({ muted: false, level: level || 0.5 });
+      return;
+    }
     // Unmuting at zero would stay silent, so come back at half volume.
     setVolume(muted || level === 0 ? { muted: false, level: level || 0.5 } : { muted: true });
+  };
   return (
     <div className="volume">
       <button
         type="button"
         className="icon-btn"
-        aria-label={pct === 0 ? 'Unmute' : 'Mute'}
+        aria-label={locked ? 'Turn on sound' : pct === 0 ? 'Unmute' : 'Mute'}
         aria-pressed={pct === 0}
-        title={pct === 0 ? 'Unmute' : 'Mute'}
+        title={locked ? 'Turn on sound' : pct === 0 ? 'Unmute' : 'Mute'}
         onClick={toggle}
       >
         <VolumeIcon pct={pct} />
@@ -144,7 +161,10 @@ function VolumeControl() {
         aria-label="Volume"
         aria-valuetext={`${pct}%`}
         style={{ '--fill': `${pct}%` } as React.CSSProperties}
-        onChange={(e) => setVolume({ level: Number(e.target.value) / 100, muted: false })}
+        onChange={(e) => {
+          if (locked) unlockAudio();
+          setVolume({ level: Number(e.target.value) / 100, muted: false });
+        }}
       />
     </div>
   );
