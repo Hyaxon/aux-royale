@@ -288,5 +288,47 @@ describe('projectWho', () => {
     expect(Object.keys(view.allPicks!)).toEqual(players);
     const total = Object.values(view.playedCounts!).reduce((a, b) => a + b, 0);
     expect(total).toBe(g.rounds.length);
+    // The default shows every pick, played or not.
+    expect(g.settings.revealUnplayed).toBe(true);
+    expect(Object.values(view.allPicks!).flat()).toHaveLength(Object.values(g.picks).flat().length);
+  });
+
+  it('keeps unplayed picks secret when the host turns the reveal off', () => {
+    // Nobody is guaranteed a play (minPlayed 0), so with this seed some picks go unplayed.
+    let g = playing({ revealUnplayed: false, minPlayed: 0 });
+    while (g.phase.kind !== 'results') g = act(g, { type: 'skip', by: 'alice' });
+    const unplayed = Object.entries(g.picks).flatMap(([id, tracks]) =>
+      tracks.filter((t) => !g.rounds.some((r) => r.pickerId === id && r.track.id === t.id)),
+    );
+    expect(unplayed.length).toBeGreaterThan(0);
+    for (const viewer of players) {
+      const view = projectWho(g, viewer);
+      const shown = Object.values(view.allPicks!).flat();
+      expect(shown).toHaveLength(g.rounds.length);
+      // Unplayed songs never leave the server, not even the viewer's own.
+      const json = JSON.stringify(view.allPicks);
+      for (const t of unplayed) expect(json).not.toContain(`"${t.id}"`);
+      const n = g.settings.picksPerPlayer;
+      expect(view.pickCounts).toEqual(Object.fromEntries(players.map((id) => [id, n])));
+    }
+  });
+
+  it('reveals unplayed picks in games started before the setting existed', () => {
+    let g = playing({ minPlayed: 0 });
+    while (g.phase.kind !== 'results') g = act(g, { type: 'skip', by: 'alice' });
+    const old = { ...g, settings: { ...g.settings } } as WhoGame;
+    delete (old.settings as Partial<WhoSettings>).revealUnplayed;
+    const all = Object.values(g.picks).flat().length;
+    expect(Object.values(projectWho(old, 'bob').allPicks!).flat()).toHaveLength(all);
+    expect(all).toBeGreaterThan(g.rounds.length);
+  });
+});
+
+describe('revealUnplayed setting', () => {
+  it('accepts booleans and ignores anything else', () => {
+    const off = mergeWhoSettings(DEFAULT_WHO_SETTINGS, { revealUnplayed: false });
+    expect(off.revealUnplayed).toBe(false);
+    const junk = mergeWhoSettings(off, { revealUnplayed: 'yes' as unknown as boolean });
+    expect(junk.revealUnplayed).toBe(false);
   });
 });

@@ -513,7 +513,7 @@ function Results({ lobby, game, nameOf }: { lobby: LobbyView; game: WhoGameView;
         <Standings game={game} nameOf={nameOf} you={lobby.you} />
       </section>
       <section className="card">
-        <h2>Everyone’s picks</h2>
+        <h2>{game.settings.revealUnplayed === false ? 'Songs played' : 'Everyone’s picks'}</h2>
         {game.ranking
           .filter((id) => (game.allPicks?.[id]?.length ?? 0) > 0)
           .map((id) => (
@@ -521,7 +521,8 @@ function Results({ lobby, game, nameOf }: { lobby: LobbyView; game: WhoGameView;
               <p className="picks-owner">
                 {nameOf(id)}{' '}
                 <span className="muted small">
-                  {game.playedCounts?.[id] ?? 0} of {game.allPicks?.[id]?.length ?? 0} played
+                  {game.playedCounts?.[id] ?? 0} of{' '}
+                  {game.pickCounts[id] ?? game.allPicks?.[id]?.length ?? 0} played
                 </span>
               </p>
               <ul className="track-list">

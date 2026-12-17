@@ -285,6 +285,23 @@ function WhoSettingsPanel({ lobby, isHost, send }: Props) {
         />
       </Field>
 
+      <Field label="Unplayed picks at the end">
+        <Segmented
+          label="Unplayed picks at the end"
+          value={s.revealUnplayed ? 'show' : 'hide'}
+          options={[
+            { value: 'show', label: 'Show' },
+            { value: 'hide', label: 'Keep secret' },
+          ]}
+          onChange={(v) => update({ revealUnplayed: v === 'show' })}
+        />
+        <p className="hint">
+          {s.revealUnplayed
+            ? 'The results list every song people picked, played or not.'
+            : 'The results only list songs that were played. The rest stay secret.'}
+        </p>
+      </Field>
+
       <Field label="Seed (optional)">
         <SeedInput
           value={s.seed === HIDDEN_SEED ? '' : s.seed}
