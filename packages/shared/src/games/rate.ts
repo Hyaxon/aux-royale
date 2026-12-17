@@ -277,7 +277,7 @@ function tooShort(game: RateGame, p: Playlist): string {
   return `This ${what} has ${songs(have)}, but the game needs ${need}. Pick a longer one, or ask the host for ${ask} next time.`;
 }
 
-function summarize(p: Playlist): PlaylistSummary {
+export function summarize(p: Playlist): PlaylistSummary {
   const { source, kind, id, name, owner, artworkUrl } = p;
   return {
     source,
@@ -767,7 +767,7 @@ function revealedCount(game: RateGame): number {
   return 0;
 }
 
-function entryView(e: PlaylistEntry): PlaylistEntryView {
+export function entryView(e: PlaylistEntry): PlaylistEntryView {
   if (e.status === 'ready') return { status: 'ready', playlist: e.playlist };
   if (e.status === 'error') return { status: 'error', error: e.error };
   return e.need === undefined

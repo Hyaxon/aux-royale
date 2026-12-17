@@ -21,15 +21,23 @@ export interface WhoSettings {
   clipSeconds: number;
   /** Show everyone's unplayed picks on the results screen. Off: unplayed songs stay secret. */
   revealUnplayed: boolean;
+  /**
+   * When pickers are revealed: after each song (with points), or only at the end, so songs play
+   * back to back and nobody learns who picked what, or the score, until the results.
+   */
+  revealAt: WhoRevealAt;
   /** Empty: the server picks a random seed when the game starts. */
   seed: string;
 }
+
+export type WhoRevealAt = 'song' | 'end';
 
 export const DEFAULT_WHO_SETTINGS: WhoSettings = {
   picksPerPlayer: 3,
   minPlayed: 1,
   clipSeconds: 30,
   revealUnplayed: true,
+  revealAt: 'song',
   seed: '',
 };
 
@@ -48,6 +56,7 @@ export function mergeWhoSettings(prev: WhoSettings, patch: Partial<WhoSettings>)
   }
   next.minPlayed = Math.min(next.minPlayed, next.picksPerPlayer);
   if (typeof patch.revealUnplayed === 'boolean') next.revealUnplayed = patch.revealUnplayed;
+  if (patch.revealAt === 'song' || patch.revealAt === 'end') next.revealAt = patch.revealAt;
   if (
     patch.clipSeconds !== undefined &&
     (CLIP_SECONDS_OPTIONS as readonly number[]).includes(patch.clipSeconds)
@@ -182,14 +191,20 @@ export function pendingGuessers(game: WhoGame, connectedIds: string[]): string[]
   return game.participants.filter((id) => connectedIds.includes(id) && !(id in round.votes));
 }
 
+/** Whether pickers wait for the results (games from before the setting reveal per song). */
+export const revealsAtEnd = (game: Pick<WhoGame, 'settings'>) => game.settings.revealAt === 'end';
+
+/** A song is over: reveal its picker, or (revealing at the end) go straight to the next song. */
+function endSong(game: WhoGame, index: number, now: number): WhoGame {
+  if (revealsAtEnd(game)) return playRound(game, index + 1, now);
+  return { ...game, phase: { kind: 'reveal', index, until: now + REVEAL_MS } };
+}
+
 function maybeReveal(game: WhoGame, ctx: RateContext): WhoGame {
   const p = game.phase;
   if (p.kind !== 'playing') return game;
   // Songs always play out in full, so guesses can change as the song goes on.
-  if (ctx.now >= p.endsAt) {
-    return { ...game, phase: { kind: 'reveal', index: p.index, until: ctx.now + REVEAL_MS } };
-  }
-  return game;
+  return ctx.now >= p.endsAt ? endSong(game, p.index, ctx.now) : game;
 }
 
 export function reduceWho(game: WhoGame, action: WhoAction, ctx: RateContext): WhoResult {
@@ -255,12 +270,7 @@ export function reduceWho(game: WhoGame, action: WhoAction, ctx: RateContext): W
         if (!anySongs) return fail('Nobody has picked a song yet.');
         return ok(begin(game, ctx.now));
       }
-      if (p.kind === 'playing') {
-        return ok({
-          ...game,
-          phase: { kind: 'reveal', index: p.index, until: ctx.now + REVEAL_MS },
-        });
-      }
+      if (p.kind === 'playing') return ok(endSong(game, p.index, ctx.now));
       if (p.kind === 'reveal') return ok(playRound(game, p.index + 1, ctx.now));
       return fail('Nothing to skip right now.');
     }
@@ -363,21 +373,25 @@ export interface WhoGameView {
   ranking: string[];
   /**
    * At the end: everyone's picks, and how many of each were played. With `revealUnplayed` off,
-   * only the songs that were played (unplayed picks never leave the server).
+   * only the songs that were played, plus the viewer's own unplayed picks (other players'
+   * unplayed picks never leave the server).
    */
   allPicks: Record<string, Track[]> | null;
   playedCounts: Record<string, number> | null;
 }
 
-/** Picks shown on the results screen: all of them, or only the played ones if the host hides the rest. */
-function endPicks(game: WhoGame): Record<string, Track[]> {
+/**
+ * Picks shown on the results screen: all of them, or, if the host keeps unplayed picks secret,
+ * the played ones plus the viewer's own unplayed picks (theirs to see, and to reuse next game).
+ */
+function endPicks(game: WhoGame, viewerId: string): Record<string, Track[]> {
   // Games started before this setting existed have no value: they reveal, as before.
   if (game.settings.revealUnplayed !== false) return game.picks;
   const played = new Set(game.rounds.map((r) => `${r.pickerId}:${r.track.id}`));
   return Object.fromEntries(
     Object.entries(game.picks).map(([id, tracks]) => [
       id,
-      tracks.filter((t) => played.has(`${id}:${t.id}`)),
+      id === viewerId ? tracks : tracks.filter((t) => played.has(`${id}:${t.id}`)),
     ]),
   );
 }
@@ -390,8 +404,15 @@ export function projectWho(game: WhoGame, viewerId: string): WhoGameView {
       : p.kind === 'results'
         ? game.rounds.length
         : 0;
+  // Revealing at the end: no picker, guess or point is shown before the results.
   const revealed =
-    p.kind === 'results' ? game.rounds.length : p.kind === 'reveal' ? p.index + 1 : visible - 1;
+    p.kind === 'results'
+      ? game.rounds.length
+      : revealsAtEnd(game)
+        ? 0
+        : p.kind === 'reveal'
+          ? p.index + 1
+          : visible - 1;
   const over = p.kind === 'results';
   const { scores, ranking } = whoStandings(game, Math.max(0, revealed));
   const settings: Omit<WhoSettings, 'seed'> = { ...game.settings };
@@ -428,7 +449,7 @@ export function projectWho(game: WhoGame, viewerId: string): WhoGameView {
     }),
     scores,
     ranking,
-    allPicks: over ? endPicks(game) : null,
+    allPicks: over ? endPicks(game, viewerId) : null,
     playedCounts: over ? playedCounts : null,
   };
 }

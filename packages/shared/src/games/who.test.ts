@@ -298,17 +298,23 @@ describe('projectWho', () => {
     // Nobody is guaranteed a play (minPlayed 0), so with this seed some picks go unplayed.
     let g = playing({ revealUnplayed: false, minPlayed: 0 });
     while (g.phase.kind !== 'results') g = act(g, { type: 'skip', by: 'alice' });
-    const unplayed = Object.entries(g.picks).flatMap(([id, tracks]) =>
-      tracks.filter((t) => !g.rounds.some((r) => r.pickerId === id && r.track.id === t.id)),
-    );
-    expect(unplayed.length).toBeGreaterThan(0);
+    const unplayedBy = (id: string) =>
+      (g.picks[id] ?? []).filter(
+        (t) => !g.rounds.some((r) => r.pickerId === id && r.track.id === t.id),
+      );
+    expect(players.flatMap(unplayedBy).length).toBeGreaterThan(0);
     for (const viewer of players) {
       const view = projectWho(g, viewer);
       const shown = Object.values(view.allPicks!).flat();
-      expect(shown).toHaveLength(g.rounds.length);
-      // Unplayed songs never leave the server, not even the viewer's own.
-      const json = JSON.stringify(view.allPicks);
-      for (const t of unplayed) expect(json).not.toContain(`"${t.id}"`);
+      expect(shown).toHaveLength(g.rounds.length + unplayedBy(viewer).length);
+      // Your own unplayed picks come back to you; other players' never leave the server.
+      expect(view.allPicks![viewer]).toEqual(g.picks[viewer]);
+      const others = JSON.stringify(
+        Object.fromEntries(Object.entries(view.allPicks!).filter(([id]) => id !== viewer)),
+      );
+      for (const id of players.filter((p) => p !== viewer)) {
+        for (const t of unplayedBy(id)) expect(others).not.toContain(`"${t.id}"`);
+      }
       const n = g.settings.picksPerPlayer;
       expect(view.pickCounts).toEqual(Object.fromEntries(players.map((id) => [id, n])));
     }
@@ -331,5 +337,83 @@ describe('revealUnplayed setting', () => {
     expect(off.revealUnplayed).toBe(false);
     const junk = mergeWhoSettings(off, { revealUnplayed: 'yes' as unknown as boolean });
     expect(junk.revealUnplayed).toBe(false);
+  });
+});
+
+describe('revealing at the end', () => {
+  const finish = (g: WhoGame) => {
+    while (g.phase.kind !== 'results') g = act(g, { type: 'skip', by: 'alice' });
+    return g;
+  };
+
+  it('plays songs back to back with no reveal in between', () => {
+    let g = playing({ revealAt: 'end' });
+    expect(g.phase).toMatchObject({ kind: 'playing', index: 0 });
+    // The song ends on its own: straight to the next one.
+    const end = g.phase.kind === 'playing' ? g.phase.endsAt : 0;
+    g = tickWho(g, ctx(end));
+    expect(g.phase).toMatchObject({ kind: 'playing', index: 1 });
+    // The host skipping does the same.
+    g = act(g, { type: 'skip', by: 'alice' });
+    expect(g.phase.kind === 'playing' || g.phase.kind === 'results').toBe(true);
+    expect(g.phase.kind).not.toBe('reveal');
+  });
+
+  it('keeps pickers, guesses and points secret until the results', () => {
+    let g = playing({ revealAt: 'end' });
+    const picker = g.rounds[0]!.pickerId;
+    const guesser = players.find((id) => id !== picker)!;
+    g = act(g, { type: 'vote', by: guesser, index: 0, guessId: picker });
+    g = act(g, { type: 'skip', by: 'alice' }); // song 1 over, song 2 playing
+    if (g.phase.kind === 'playing') {
+      for (const viewer of players) {
+        const view = projectWho(g, viewer);
+        for (const r of view.rounds) {
+          expect(r.pickerId).toBeNull();
+          expect(r.guesses).toBeNull();
+          expect(r.score).toBeNull();
+        }
+        expect(Object.values(view.scores).every((s) => s === 0)).toBe(true);
+      }
+    }
+    g = finish(g);
+    const end = projectWho(g, guesser);
+    expect(end.rounds.every((r) => r.pickerId !== null && r.score !== null)).toBe(true);
+    expect(end.rounds[0]!.guesses).toMatchObject({ [guesser]: picker });
+    expect(end.scores[guesser]).toBeGreaterThan(0);
+  });
+
+  it('scores the same as revealing after each song', () => {
+    const votesFor = (g: WhoGame) => {
+      for (let i = 0; i < g.rounds.length; i++) {
+        if (g.phase.kind !== 'playing') break;
+        const index = g.phase.index;
+        for (const by of players) {
+          const guessId = g.suspects.find((id) => id !== by)!;
+          g = act(g, { type: 'vote', by, index, guessId });
+        }
+        g = act(g, { type: 'skip', by: 'alice' });
+        if (g.phase.kind === 'reveal') g = act(g, { type: 'skip', by: 'alice' });
+      }
+      return g;
+    };
+    const perSong = votesFor(playing());
+    const atEnd = votesFor(playing({ revealAt: 'end' }));
+    expect(atEnd.phase.kind).toBe('results');
+    expect(projectWho(atEnd, 'bob').scores).toEqual(projectWho(perSong, 'bob').scores);
+  });
+
+  it('reveals after each song in games started before the setting existed', () => {
+    const g = playing();
+    const old = { ...g, settings: { ...g.settings } } as WhoGame;
+    delete (old.settings as Partial<WhoSettings>).revealAt;
+    expect(act(old, { type: 'skip', by: 'alice' }).phase.kind).toBe('reveal');
+  });
+
+  it('only accepts known values', () => {
+    expect(mergeWhoSettings(DEFAULT_WHO_SETTINGS, { revealAt: 'end' }).revealAt).toBe('end');
+    expect(
+      mergeWhoSettings(DEFAULT_WHO_SETTINGS, { revealAt: 'later' as unknown as 'end' }).revealAt,
+    ).toBe('song');
   });
 });
