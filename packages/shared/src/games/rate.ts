@@ -28,8 +28,11 @@ export const SONG_COUNT_MIN = 1;
 export const SONG_COUNT_MAX = 50;
 export const TURNS_MIN = 1;
 export const TURNS_MAX = 10;
-/** Time between the server scheduling a song and it starting, so every client can load it. */
-export const START_LEAD_MS = 2_500;
+/**
+ * Time between the server scheduling a song and it starting, so every client can load it. A whole
+ * number of seconds, so the "Starting in 3, 2, 1" count-in gives each number a full second.
+ */
+export const START_LEAD_MS = 3_000;
 /** How long the reveal shows before the next song starts. */
 export const REVEAL_MS = 8_000;
 export const SCORE_MIN = 1;

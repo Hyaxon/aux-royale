@@ -119,25 +119,61 @@ function PreviewPlayer({
 
 function VolumeControl() {
   const { level, muted } = useVolume();
+  const pct = Math.round((muted ? 0 : level) * 100);
+  const toggle = () =>
+    // Unmuting at zero would stay silent, so come back at half volume.
+    setVolume(muted || level === 0 ? { muted: false, level: level || 0.5 } : { muted: true });
   return (
     <div className="volume">
       <button
         type="button"
-        className="btn ghost tiny"
-        aria-pressed={muted}
-        onClick={() => setVolume({ muted: !muted })}
+        className="icon-btn"
+        aria-label={pct === 0 ? 'Unmute' : 'Mute'}
+        aria-pressed={pct === 0}
+        title={pct === 0 ? 'Unmute' : 'Mute'}
+        onClick={toggle}
       >
-        {muted ? 'Unmute' : 'Mute'}
+        <VolumeIcon pct={pct} />
       </button>
       <input
         type="range"
+        className="volume-range"
         min={0}
         max={100}
-        value={Math.round((muted ? 0 : level) * 100)}
+        value={pct}
         aria-label="Volume"
+        aria-valuetext={`${pct}%`}
+        style={{ '--fill': `${pct}%` } as React.CSSProperties}
         onChange={(e) => setVolume({ level: Number(e.target.value) / 100, muted: false })}
       />
     </div>
+  );
+}
+
+/** Speaker with no, one or two waves (or a cross when silent). */
+function VolumeIcon({ pct }: { pct: number }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      aria-hidden
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+      {pct === 0 ? (
+        <path d="M16 9.5l5 5M21 9.5l-5 5" />
+      ) : (
+        <>
+          <path d="M15.5 9.2a4 4 0 0 1 0 5.6" />
+          {pct >= 50 && <path d="M18.3 6.6a7.6 7.6 0 0 1 0 10.8" />}
+        </>
+      )}
+    </svg>
   );
 }
 
