@@ -1519,3 +1519,12 @@ summary:focus-visible {
 .builder-grid button.on {
   border-color: var(--accent);
 }
+
+/* Who Picked It? results, revealing at the end: picker and outcome beside each song. */
+.song-by-song {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  gap: 0.1rem;
+}

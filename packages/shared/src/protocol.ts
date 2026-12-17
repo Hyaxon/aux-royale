@@ -72,6 +72,7 @@ export const ClientMessage = z.discriminatedUnion('t', [
         minPlayed: z.number().int(),
         clipSeconds: z.number().int(),
         revealUnplayed: z.boolean(),
+        revealAt: z.enum(['song', 'end']),
         seed: z.string().max(64),
       })
       .partial()
@@ -112,6 +113,7 @@ const LobbyViewSchema = z.object({
     minPlayed: z.number(),
     clipSeconds: z.number(),
     revealUnplayed: z.boolean(),
+    revealAt: z.enum(['song', 'end']),
     seed: z.string(),
   }),
   // The game view is large and produced only by our own server: check the shape loosely.
