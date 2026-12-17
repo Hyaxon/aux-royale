@@ -11,6 +11,7 @@ import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { useNow } from '../hooks/useNow';
 import { SongPlayer } from '../player/SongPlayer';
 import { Announce, PlaylistForm, ProgressBar } from './GameScreen';
+import { useRememberMyPlaylist } from './useRememberMyPlaylist';
 import { PlayerAvatar } from './PlayerAvatar';
 import { Scoreboard } from './Scoreboard';
 import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
@@ -28,6 +29,8 @@ interface Props {
 /** Battle of the Bangers: songs go head to head in a knockout bracket until one is champion. */
 export function BracketScreen({ lobby, game, send, serverNow }: Props) {
   const isHost = lobby.hostId === lobby.you;
+  // Playlist mode: remember the playlist you brought, like Rate the Playlist does.
+  useRememberMyPlaylist(game.entries[lobby.you]);
   const nameOf: NameOf = (id) =>
     id === lobby.you ? 'You' : (lobby.players.find((p) => p.id === id)?.name ?? 'Someone who left');
   const phase = game.phase;
