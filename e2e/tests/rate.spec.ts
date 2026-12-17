@@ -28,6 +28,11 @@ test('four players complete a game of Rate the Playlist', async ({ browser }) =>
     for (const p of players) {
       await expect(p.page.getByText(`Song ${song + 1} of 3`, { exact: true })).toBeVisible();
     }
+    if (song === 0) {
+      // Songs play through the game's own player (Deezer previews), with a volume control.
+      await expect(sam.page.getByRole('slider', { name: 'Volume' })).toBeVisible();
+      await expect(sam.page.getByText('Previews by Deezer')).toBeVisible();
+    }
     for (const [i, p] of players.entries()) {
       await rate(p, scores[i]!);
     }
