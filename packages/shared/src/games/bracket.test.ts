@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Playlist, Track } from '../music/types';
 import {
+  bothHeard,
   bracketStandings,
   buildFirstRound,
   pairAvoidingOwners,
@@ -379,5 +380,53 @@ describe('matches', () => {
     expect(g.phase.kind).toBe('decided');
     g = act(g, { type: 'skip', by: 'alice' });
     expect(g.phase).toMatchObject({ kind: 'playing', side: 'a' });
+  });
+});
+
+describe('rematches of songs everyone has heard', () => {
+  it('play round one in full, then end later matches as soon as everyone votes', () => {
+    let g = picked();
+    let checkedFirst = false;
+    let quickSeen = false;
+    let guard = 0;
+    while (g.phase.kind !== 'results' && guard++ < 200) {
+      const p = g.phase;
+      if (p.kind === 'playing' && p.side === 'a') {
+        const m = g.matches[p.match]!;
+        const heard = bothHeard(g, p.match);
+        if (m.round === 0) expect(heard).toBe(false);
+        for (const by of players)
+          g = act(g, { type: 'bracketVote', by, match: p.match, side: 'a' });
+        if (heard) {
+          // Everyone voted during song A: straight to the result.
+          expect(g.phase).toMatchObject({ kind: 'decided', match: p.match });
+          expect(projectBracket(g, 'bob').matches[p.match]!.quick).toBe(true);
+          quickSeen = true;
+        } else {
+          // Not yet heard (round one, or a song that had a bye): it keeps playing.
+          expect(g.phase).toMatchObject({ kind: 'playing', side: 'a' });
+          checkedFirst = true;
+          g = runOut(g);
+        }
+        continue;
+      }
+      g = runOut(g);
+    }
+    expect(checkedFirst).toBe(true);
+    expect(quickSeen).toBe(true); // the final is always a rematch of heard songs here
+  });
+
+  it('play a song that had a bye in full the first time', () => {
+    const g = picked();
+    // Six songs: two byes in round one. Mark round one decided and add a round-two match
+    // between a bye song and a round-one winner.
+    const r0 = g.matches.filter((m) => m.round === 0);
+    const bye = r0.find((m) => m.b === null)!;
+    const played = r0.find((m) => m.b !== null)!;
+    const matches = [
+      ...g.matches.map((m) => ({ ...m, winner: m.winner ?? ('a' as const) })),
+      { round: 1, slot: 0, a: bye.a, b: played.a, votes: {}, winner: null, coinFlip: false },
+    ];
+    expect(bothHeard({ matches }, matches.length - 1)).toBe(false);
   });
 });

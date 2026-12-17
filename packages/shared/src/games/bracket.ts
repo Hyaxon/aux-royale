@@ -364,6 +364,19 @@ function allVoted(game: BracketGame, match: number, ctx: RateContext): boolean {
   return voters.length > 0 && voters.every((id) => id in votes);
 }
 
+/**
+ * Whether both songs in a match already played in an earlier match. The first round always plays
+ * in full; later matches between songs everyone has heard can end as soon as everyone votes. A
+ * song that had a bye hasn't played yet, so its first match plays in full too.
+ */
+export function bothHeard(game: Pick<BracketGame, 'matches'>, match: number): boolean {
+  const m = game.matches[match]!;
+  if (m.b === null) return false;
+  const played = (song: number) =>
+    game.matches.slice(0, match).some((x) => x.b !== null && (x.a === song || x.b === song));
+  return played(m.a) && played(m.b);
+}
+
 export function tally(m: Pick<BracketMatch, 'votes'>): { a: number; b: number } {
   const t = { a: 0, b: 0 };
   for (const side of Object.values(m.votes)) t[side]++;
@@ -533,8 +546,9 @@ export function reduceBracket(
         i === action.match ? { ...m, votes: { ...m.votes, [action.by]: action.side } } : m,
       );
       const g = { ...game, matches };
-      // Once song B is over, the last vote closes voting.
-      if (p.kind === 'voting' && allVoted(g, action.match, ctx)) {
+      // The last vote closes voting once song B is over, or straight away in a rematch of songs
+      // everyone has already heard.
+      if ((p.kind === 'voting' || bothHeard(g, action.match)) && allVoted(g, action.match, ctx)) {
         return ok(decide(g, action.match, ctx.now));
       }
       return ok(g);
@@ -557,7 +571,10 @@ export function reduceBracket(
 export function tickBracket(game: BracketGame, ctx: RateContext): BracketGame {
   let g = maybeBegin(game, ctx); // someone who wasn't ready may have left
   const p = g.phase;
-  if (p.kind === 'playing' && ctx.now >= p.endsAt) g = afterSong(g, ctx);
+  // A rematch of heard songs ends once everyone has voted (someone undecided may have left).
+  if (p.kind === 'playing' && bothHeard(g, p.match) && allVoted(g, p.match, ctx)) {
+    g = decide(g, p.match, ctx.now);
+  } else if (p.kind === 'playing' && ctx.now >= p.endsAt) g = afterSong(g, ctx);
   else if (p.kind === 'voting' && (ctx.now >= p.until || allVoted(g, p.match, ctx))) {
     g = decide(g, p.match, ctx.now);
   } else if (p.kind === 'decided' && ctx.now >= p.until) g = next(g, ctx.now);
@@ -587,6 +604,8 @@ export interface BracketMatchView {
   myVote: Side | null;
   /** Vote counts, once decided. */
   tally: { a: number; b: number } | null;
+  /** Both songs played before: the match ends as soon as everyone has voted. */
+  quick: boolean;
 }
 
 export interface BracketGameView {
@@ -670,7 +689,7 @@ export function projectBracket(game: BracketGame, viewerId: string): BracketGame
     ),
     lockedIn: game.lockedIn,
     songs: game.songs.map((s) => s.track),
-    matches: game.matches.map((m) => ({
+    matches: game.matches.map((m, i) => ({
       round: m.round,
       slot: m.slot,
       a: m.a,
@@ -680,6 +699,7 @@ export function projectBracket(game: BracketGame, viewerId: string): BracketGame
       votedIds: Object.keys(m.votes),
       myVote: m.votes[viewerId] ?? null,
       tally: m.winner !== null && m.b !== null ? tally(m) : null,
+      quick: bothHeard(game, i),
     })),
     totalRounds: game.totalRounds,
     champion: finalMatch ? winnerSong(finalMatch) : null,
