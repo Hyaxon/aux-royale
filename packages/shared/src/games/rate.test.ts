@@ -621,3 +621,9 @@ describe('playlist summaries', () => {
     expect(sp).not.toHaveProperty('videoCount');
   });
 });
+
+describe('lead-in', () => {
+  it('is a whole number of seconds, so the 3-2-1 count-in is evenly spaced', () => {
+    expect(START_LEAD_MS % 1000).toBe(0);
+  });
+});
