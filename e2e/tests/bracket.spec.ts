@@ -64,3 +64,40 @@ test('three players crown a champion in Battle of the Bangers', async ({ browser
 
   for (const p of players) await p.close();
 });
+
+test('Battle of the Bangers playlist mode draws from playlists and remembers them', async ({
+  browser,
+}) => {
+  const alice = await newPlayer(browser, 'Alice');
+  const bob = await newPlayer(browser, 'Bob');
+  await gather(alice, [bob]);
+
+  await alice.page.getByRole('radio', { name: 'Battle of the Bangers' }).click();
+  await alice.page.getByRole('radio', { name: 'A playlist' }).click();
+  await alice.page.getByLabel('Number of songs per player').fill('2');
+  await alice.page.getByLabel('Number of songs per player').press('Enter');
+  await expect(bob.page.getByText(/2 songs from each go into the bracket/)).toBeVisible();
+  await alice.page.getByRole('button', { name: 'Start game' }).click();
+
+  const lists: [Player, string][] = [
+    [alice, 'https://open.spotify.com/playlist/E2Eplaylist10000000000'],
+    [bob, 'https://open.spotify.com/playlist/E2Eplaylist20000000000'],
+  ];
+  for (const [p, url] of lists) {
+    await p.page.getByLabel('Playlist or album link').fill(url);
+    await p.page.getByRole('button', { name: 'Use this playlist' }).click();
+  }
+  // Four songs, two from each playlist: the bracket starts with the semifinals.
+  for (const p of [alice, bob]) {
+    await expect(p.page.getByRole('heading', { name: 'Semifinal', level: 1 })).toBeVisible();
+  }
+  // Each player's playlist is remembered on their device.
+  const saved = async (p: Player) =>
+    JSON.parse((await p.page.evaluate(() => localStorage.getItem('aux:playlists'))) ?? '[]') as {
+      name: string;
+    }[];
+  expect((await saved(alice)).map((x) => x.name)).toContain('Test Drive Mix');
+  expect((await saved(bob)).map((x) => x.name)).toContain('Second Opinion');
+
+  for (const p of [alice, bob]) await p.close();
+});

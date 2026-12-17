@@ -21,13 +21,8 @@ import { PlayerAvatar } from './PlayerAvatar';
 import { Scoreboard } from './Scoreboard';
 import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
 import { SavedArt } from '../pages/MyPlaylists';
-import {
-  playlistByline,
-  playlistUrl,
-  savePlaylist,
-  toSavable,
-  useSavedPlaylists,
-} from '../profile';
+import { useRememberMyPlaylist } from './useRememberMyPlaylist';
+import { playlistByline, playlistUrl, useSavedPlaylists } from '../profile';
 import { SongPlayer } from '../player/SongPlayer';
 
 interface Props {
@@ -110,22 +105,6 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
 }
 
 /** Scoreboard rows: standings order, plus what everyone's doing in this phase. */
-/**
- * Remember every playlist of yours that loads, so next time it's one tap away. This lives above
- * the picker because a single-playlist game starts the moment the playlist loads. Views arrive
- * with every server message, so save once per playlist, not once per render.
- */
-function useRememberMyPlaylist(entry: PlaylistEntryView | undefined) {
-  const ready = entry?.status === 'ready' ? entry.playlist : null;
-  const savedKey = useRef<string | null>(null);
-  useEffect(() => {
-    const key = ready && `${ready.source}:${ready.id}`;
-    if (!ready || key === savedKey.current) return;
-    savedKey.current = key;
-    savePlaylist(toSavable(ready));
-  }, [ready]);
-}
-
 function rateScoreRows(
   lobby: LobbyView,
   game: RateGameView,
@@ -320,7 +299,11 @@ function PlaylistChip({
       )}
       <div className="track-text">
         <p className="track-title">{playlist.name}</p>
-        <p className="muted small">{playlist.trackCount} songs</p>
+        <p className="muted small">
+          {playlist.source === 'youtube'
+            ? `${playlist.videoCount ?? '?'} videos · ${playlist.trackCount} songs matched for this game`
+            : `${playlist.trackCount} songs`}
+        </p>
       </div>
     </div>
   );
