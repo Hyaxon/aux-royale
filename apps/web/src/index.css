@@ -347,7 +347,9 @@ select {
 .segmented button:hover:not(:disabled) {
   color: var(--text);
 }
-.segmented button.on {
+/* Selected stays dark-on-white even while hovered (the hover rule above is more specific). */
+.segmented button.on,
+.segmented button.on:hover:not(:disabled) {
   background: var(--text);
   color: #000;
 }
