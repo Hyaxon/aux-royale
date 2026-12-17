@@ -1323,8 +1323,10 @@ summary:focus-visible {
   .game.with-side {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 20rem;
+    /* The header (title and "Song x of y") spans only the main column, so the pill lines up with
+       the player's right edge; the scoreboard runs alongside from the top. */
     grid-template-areas:
-      'header header'
+      'header side'
       'main side';
     align-items: start;
     gap: 1.25rem 2rem;
@@ -1669,4 +1671,9 @@ summary:focus-visible {
 }
 .place-3 .podium-block {
   height: 3.25rem;
+}
+.heart-count {
+  min-width: 2ch;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
 }

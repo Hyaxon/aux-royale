@@ -486,7 +486,12 @@ function Round({
             onToggle={() => send({ t: 'heart', index: round.index, on: !myHeart })}
           />
         </div>
-        {playing && <ProgressBar now={now} startsAt={phase.startsAt} endsAt={phase.endsAt} />}
+        {/* Stays after the song (full), so the card doesn't jump when the round ends. */}
+        {playing ? (
+          <ProgressBar now={now} startsAt={phase.startsAt} endsAt={phase.endsAt} />
+        ) : (
+          <ProgressBar now={1} startsAt={0} endsAt={1} />
+        )}
         <SongPlayer
           key={round.index}
           track={track}
@@ -737,7 +742,10 @@ function HeartButton({
       onClick={onToggle}
     >
       <HeartIcon filled={on} />
-      {count > 0 && <span>{count}</span>}
+      {/* Always takes its space, so the button doesn't grow when the first heart arrives. */}
+      <span className="heart-count" aria-hidden={count === 0}>
+        {count > 0 ? count : ''}
+      </span>
     </button>
   );
 }

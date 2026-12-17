@@ -271,6 +271,8 @@ function Match({
   const a = game.songs[match.a]!;
   const b = game.songs[match.b!]!;
   const playingSide = p.kind === 'playing' ? p.side : null;
+  // The player shown: the song playing, else song B (voting starts once it has played).
+  const side: Side = playingSide ?? 'b';
   const decided = match.winner !== null;
   const stateOf = (side: Side) =>
     decided ? (match.winner === side ? 'won' : 'lost') : playingSide === side ? 'playing' : 'idle';
@@ -302,19 +304,21 @@ function Match({
           </span>
           <SongCard track={b} label="Song B" state={stateOf('b')} />
         </div>
-        {p.kind === 'playing' && (
-          <>
-            <ProgressBar now={now} startsAt={p.startsAt} endsAt={p.endsAt} />
-            <SongPlayer
-              key={`${index}-${p.side}`}
-              track={p.side === 'a' ? a : b}
-              startsAt={p.startsAt}
-              endsAt={p.endsAt}
-              serverNow={serverNow}
-              active
-            />
-          </>
+        {/* Both stay once the songs have played (bar full), so the card doesn't jump; song B
+            keeps playing through the vote. */}
+        {p.kind === 'playing' ? (
+          <ProgressBar now={now} startsAt={p.startsAt} endsAt={p.endsAt} />
+        ) : (
+          <ProgressBar now={1} startsAt={0} endsAt={1} />
         )}
+        <SongPlayer
+          key={`${index}-${side}`}
+          track={side === 'a' ? a : b}
+          startsAt={p.kind === 'playing' ? p.startsAt : 0}
+          endsAt={p.kind === 'playing' ? p.endsAt : 0}
+          serverNow={serverNow}
+          active={p.kind === 'playing'}
+        />
         <p className="muted center bracket-status" role="status">
           {status}
         </p>

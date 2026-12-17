@@ -416,7 +416,12 @@ function Round({
             <p className="muted small">{remaining}</p>
           </div>
         </div>
-        {playing && <ProgressBar now={now} startsAt={phase.startsAt} endsAt={phase.endsAt} />}
+        {/* Stays after the song (full), so the card doesn't jump when the round ends. */}
+        {playing ? (
+          <ProgressBar now={now} startsAt={phase.startsAt} endsAt={phase.endsAt} />
+        ) : (
+          <ProgressBar now={1} startsAt={0} endsAt={1} />
+        )}
         <SongPlayer
           key={round.index}
           track={track}
