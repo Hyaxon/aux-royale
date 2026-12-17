@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Track } from '@aux-royale/shared';
 import { audio, loadPreview, previewUrl, setVolume, useAudioRunning, useVolume } from './audio';
+import { useLeadInTicks } from './leadIn';
 import { loadSpotifyIFrameApi, spotifyTrackUri, type SpotifyEmbedController } from './spotifyEmbed';
 
 interface Props {
@@ -20,6 +21,8 @@ interface Props {
  */
 export function SongPlayer(props: Props) {
   const { track } = props;
+  // A metronome count-in during the pause before the song, whichever player plays it.
+  useLeadInTicks(props.startsAt, props.active, props.serverNow);
   const url = previewUrl(track);
   // The loaded preview, tagged with the song it belongs to; anything else means still loading.
   const [result, setResult] = useState<{ url: string; buffer: AudioBuffer | null } | null>(null);
