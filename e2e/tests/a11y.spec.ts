@@ -71,6 +71,8 @@ test('main screens pass an automated accessibility audit', async ({ browser }) =
     'aria-checked',
     'true',
   );
+  await host.page.getByText('More options').click();
+  await host.page.getByRole('button', { name: 'Manage Bob' }).click();
   await audit(host.page, 'Who Picked It? settings');
   await host.page.getByRole('button', { name: 'Start game' }).click();
   await host.page.getByLabel('Search for a song').fill('night');

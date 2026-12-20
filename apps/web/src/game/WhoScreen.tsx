@@ -10,6 +10,7 @@ import {
 } from '@aux-royale/shared';
 import { useNow } from '../hooks/useNow';
 import { useSecondsUntil } from '../hooks/useSecondsUntil';
+import { NextGame } from './NextGame';
 import { PlayerAvatar } from './PlayerAvatar';
 import { Scoreboard } from './Scoreboard';
 import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
@@ -75,7 +76,8 @@ export function WhoScreen({ lobby, game, send, serverNow }: Props) {
           <Results lobby={lobby} game={game} nameOf={nameOf} send={send} />
         )}
 
-        {isHost && (
+        {isHost && phase.kind === 'results' && <NextGame lobby={lobby} send={send} />}
+        {isHost && phase.kind !== 'results' && (
           <div className="host-actions">
             {(phase.kind === 'playing' || phase.kind === 'reveal') && (
               <button className="btn" onClick={() => send({ t: 'skip' })}>
@@ -84,20 +86,9 @@ export function WhoScreen({ lobby, game, send, serverNow }: Props) {
                   : 'Next song'}
               </button>
             )}
-            {phase.kind === 'results' ? (
-              <>
-                <button className="btn primary" onClick={() => send({ t: 'startGame' })}>
-                  Play again
-                </button>
-                <button className="btn" onClick={() => send({ t: 'endGame' })}>
-                  Back to lobby
-                </button>
-              </>
-            ) : (
-              <button className="btn ghost" onClick={() => send({ t: 'endGame' })}>
-                End game
-              </button>
-            )}
+            <button className="btn ghost" onClick={() => send({ t: 'endGame' })}>
+              End game
+            </button>
           </div>
         )}
       </div>

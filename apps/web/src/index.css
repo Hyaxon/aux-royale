@@ -198,22 +198,6 @@ input:focus {
   color: var(--warn);
   font-size: 0.9rem;
 }
-.modes {
-  display: grid;
-  gap: 0.5rem;
-}
-.modes article {
-  padding: var(--pad-surface);
-  border-radius: var(--r-surface);
-  background: var(--surface);
-}
-.modes article:hover {
-  background: var(--surface-2);
-}
-.modes p {
-  margin: 0;
-  font-size: 0.9rem;
-}
 .lobby-header {
   display: flex;
   justify-content: space-between;
@@ -226,35 +210,9 @@ input:focus {
   font-weight: 800;
   letter-spacing: 0.18em;
 }
-.players {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-.players li {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  padding: var(--pad-row) 0.5rem;
-  min-height: 2.75rem;
-  border-radius: var(--r-nested);
-}
-.players li:hover {
-  background: var(--surface-2);
-}
-.players li.away {
-  opacity: 0.55;
-}
 .player-name {
   font-weight: 600;
   flex: 1;
-}
-.player-actions {
-  display: flex;
-  gap: 0.35rem;
 }
 .dot {
   width: 0.5rem;
@@ -278,12 +236,9 @@ input:focus {
   color: var(--accent);
 }
 
-/* Nesting levels: controls inside a card sit one level in; controls inside a list row, two. */
+/* Nesting levels: controls inside a card sit one level in. */
 .card .btn {
   border-radius: var(--r-nested);
-}
-.players li .btn {
-  border-radius: var(--r-nested-2);
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -1372,30 +1327,22 @@ summary:focus-visible {
     padding: 2rem 2rem 3rem;
   }
 
-  /* Home: start or join on the left, your saved playlists on the right. */
+  /* Home: hello on the left, start or join on the right, then the games in a row. */
   .home {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      'hero hero'
-      'start playlists'
-      'modes playlists';
-    grid-template-rows: auto auto 1fr;
-    align-items: start;
-    gap: 1.25rem 2rem;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 2rem;
   }
-  .home > .hero {
-    grid-area: hero;
-  }
-  .home > .home-start {
-    grid-area: start;
-  }
+  .home > .modes,
   .home > .home-playlists {
-    grid-area: playlists;
+    grid-column: 1 / -1;
   }
-  .home > .modes {
-    grid-area: modes;
-    grid-template-columns: 1fr 1fr;
+  .hero h1 {
+    font-size: 4rem;
+  }
+  .crew > span {
+    max-width: 7rem;
   }
 
   /* Lobby: players on the left, settings and start on the right. */
@@ -1456,7 +1403,7 @@ summary:focus-visible {
     grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
     align-items: start;
   }
-  .game:not(.with-side) > .game-main > .host-actions {
+  .game:not(.with-side) > .game-main > .next-game {
     grid-column: 1 / -1;
   }
 }
@@ -1567,10 +1514,6 @@ summary:focus-visible {
 .avatar-builder {
   display: grid;
   gap: 0.75rem;
-}
-.builder-title {
-  margin: 0;
-  font-weight: 600;
 }
 .builder-top {
   display: flex;
@@ -1797,4 +1740,354 @@ summary:focus-visible {
 .seed-note {
   flex-basis: 100%;
   margin: 0;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Games: their art, the cards on the home page and the host's picker.
+ * ------------------------------------------------------------------------------------------- */
+.mode-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 8 / 5;
+  overflow: hidden;
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+  color: #535353;
+}
+/* Scenes are drawn at 8:5 and stay centered when the frame is wider. */
+.scene {
+  position: relative;
+  display: block;
+  height: 100%;
+  aspect-ratio: 8 / 5;
+  margin: 0 auto;
+}
+.scene > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mode-art .accent {
+  fill: var(--accent);
+}
+.figure {
+  position: absolute;
+  aspect-ratio: 1;
+}
+/* Nobody knows who this is: a dark outline of the character. */
+.figure.mystery {
+  filter: brightness(0);
+}
+/* One small hop, then still: on arrival, or when a game is pointed at or chosen. */
+@keyframes hop {
+  40% {
+    transform: translateY(-8%);
+  }
+}
+
+.home-playlists .row input {
+  flex: 1;
+  max-width: 28rem;
+}
+.crew {
+  display: flex;
+  margin-top: 1rem;
+}
+.crew > span {
+  flex: 1;
+  max-width: 5rem;
+  animation: hop 0.45s ease-out backwards;
+}
+.crew > span:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.crew > span:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.crew > span:nth-child(4) {
+  animation-delay: 0.18s;
+}
+.crew > span:nth-child(5) {
+  animation-delay: 0.24s;
+}
+.hero h1,
+.hero p {
+  margin: 0;
+}
+
+.mode-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.75rem;
+}
+.mode-cards article {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: var(--pad-row);
+  padding-bottom: 0.75rem;
+  border-radius: var(--r-surface);
+  background: var(--surface);
+}
+.mode-cards article:hover .btn {
+  border-color: var(--text);
+}
+.mode-cards .mode-art {
+  border-radius: calc(var(--r-surface) - var(--pad-row));
+}
+.mode-cards h3,
+.mode-cards p {
+  margin: 0 0.5rem;
+}
+.mode-cards h3 {
+  font-size: 1rem;
+}
+.mode-cards p {
+  flex: 1;
+  font-size: 0.85rem;
+}
+.mode-cards .btn {
+  border-radius: var(--r-nested);
+  margin: 0.25rem 0.5rem 0;
+  padding: 0.5rem;
+}
+/* The whole card hosts its game. */
+.mode-cards .btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+@media (max-width: 959px) {
+  /* Two across: a leftover card takes the full row. */
+  .mode-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mode-cards article:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .mode-cards article:last-child:nth-child(odd) .mode-art {
+    aspect-ratio: 5 / 2;
+  }
+}
+
+.game-picker {
+  --pad-tile: 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: 0.5rem;
+}
+.game-picker button {
+  display: flex;
+  flex-direction: column;
+  padding: var(--pad-tile);
+  border: 2px solid transparent;
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.game-picker .mode-art {
+  width: 100%;
+  border-radius: var(--r-min);
+  background: var(--surface);
+}
+.game-picker button:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+.game-picker button[aria-checked='true'] {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.tile-name {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0.4rem 0.1rem 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.game-picker button[aria-checked='true'] .figure,
+.game-intro .figure,
+.mode-cards article:hover .figure {
+  animation: hop 0.45s ease-out;
+}
+.mode-art .figure:nth-of-type(even) {
+  animation-delay: 0.08s;
+}
+.game-tagline {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* Guests: what's coming up and how it plays. */
+.game-intro h2 {
+  font-size: 1.3rem;
+}
+.game-intro p {
+  margin: 0;
+}
+.game-intro > .mode-art {
+  aspect-ratio: 5 / 2;
+}
+.steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+.steps li::marker {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+/* Folded-away parts of the lobby. */
+.more-options,
+.your-look {
+  border-top: 1px solid var(--line);
+  padding-top: 0.9rem;
+}
+.more-options summary,
+.your-look summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.more-summary {
+  margin-left: 0.6rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.more-options[open] .more-summary {
+  display: none;
+}
+.more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding-top: 0.9rem;
+}
+.your-look .avatar-builder {
+  padding-top: 0.9rem;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Lobby: who's here, and the start bar.
+ * ------------------------------------------------------------------------------------------- */
+.players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+  gap: 0.5rem;
+}
+.players li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.6rem 0.25rem;
+  border-radius: var(--r-nested);
+  text-align: center;
+  animation: arrive 0.25s ease-out;
+}
+.players .avatar.has-art {
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0;
+}
+.players .player-name {
+  flex: none;
+  max-width: 100%;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+/* For the host, the whole tile opens that player's actions. */
+.manage {
+  position: absolute;
+  inset: 0;
+  border: none;
+  border-radius: inherit;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.manage::after {
+  content: '⋯';
+  position: absolute;
+  top: 0;
+  right: 0.35rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.manage:hover::after,
+.manage[aria-expanded='true']::after {
+  color: var(--text);
+}
+.players li:has(.manage:hover),
+.players li:has(.manage[aria-expanded='true']) {
+  background: var(--surface-2);
+}
+.manage-panel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+}
+.start-note {
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.start-note strong {
+  color: var(--text);
+}
+.start-note.problem {
+  color: var(--warn);
+}
+.lobby-actions {
+  gap: 0.6rem;
+}
+.lobby-actions > * {
+  margin: 0;
+}
+@media (max-width: 959px) {
+  /* Start stays in reach however long the settings get. */
+  .lobby-actions.hosting {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: 0 -1rem;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crew > span,
+  .players li,
+  .game-picker button[aria-checked='true'] .figure,
+  .game-intro .figure,
+  .mode-cards article:hover .figure {
+    animation: none;
+  }
 }

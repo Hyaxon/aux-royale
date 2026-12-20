@@ -69,13 +69,19 @@ bots[2].close(); // shows the "away" state
 await page.getByText('away').waitFor();
 await page.getByLabel('Number of songs').fill('3');
 await page.getByLabel('Number of songs').press('Enter');
+await page.getByText('More options').click();
 await page.getByRole('radio', { name: '15s' }).click();
+await page.getByText('More options').click();
 await page.mouse.move(0, 0);
+// Tall enough for the whole lobby, so the start bar sits at its end instead of over the settings.
+await page.setViewportSize({ width: 400, height: 1400 });
 await page.locator('main').screenshot({ path: out('lobby.png') });
+await page.setViewportSize({ width: 400, height: 820 });
 console.log('wrote docs/screenshots/lobby.png');
 
 // 2. Results of a short Rate the Playlist game. (The playing screen holds Spotify's cross-origin player, which
 // headless Chrome renders clipped at 2x, so results make the better picture.)
+await page.getByText('More options').click();
 await page.getByLabel('Seed').fill('readme');
 await page.getByLabel('Seed').press('Enter');
 await page.getByRole('button', { name: 'Start game' }).click();
@@ -105,6 +111,7 @@ console.log('wrote docs/screenshots/results.png');
 await page.getByRole('button', { name: 'Back to lobby' }).click();
 await page.getByRole('radio', { name: 'Who Picked It?' }).click();
 await page.getByRole('button', { name: 'Fewer songs per player' }).click(); // 3 -> 2
+await page.getByText('More options').click();
 await page.getByLabel('Seed').fill('readme');
 await page.getByLabel('Seed').press('Enter');
 await page.getByRole('button', { name: 'Start game' }).click();

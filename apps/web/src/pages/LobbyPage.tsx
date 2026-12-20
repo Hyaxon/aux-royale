@@ -1,7 +1,16 @@
-import { useState, type FormEvent } from 'react';
-import { NAME_MAX_LENGTH, nameProblem, PLAYER_COLORS, type PlayerColor } from '@aux-royale/shared';
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  NAME_MAX_LENGTH,
+  nameProblem,
+  PLAYER_COLORS,
+  type ClientMessage,
+  type LobbyView,
+  type PlayerColor,
+} from '@aux-royale/shared';
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
+import { takeFirstGame } from '../game/firstGame';
 import { GameScreen } from '../game/GameScreen';
+import { MODES, startProblem } from '../game/modes';
 import { PlayerAvatar, PlayersProvider, Swatch } from '../game/PlayerAvatar';
 import { SettingsPanel } from '../game/SettingsPanel';
 import { WhoScreen } from '../game/WhoScreen';
@@ -71,6 +80,14 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
   const [copied, setCopied] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
 
+  const seatedAsHost = !!lobby && lobby.hostId === lobby.you;
+  useEffect(() => {
+    // Hosting from a game card on the home page: set the new lobby to that game.
+    if (!seatedAsHost) return;
+    const gameType = takeFirstGame(code);
+    if (gameType) send({ t: 'updateSettings', gameType });
+  }, [seatedAsHost, code, send]);
+
   if (status.kind === 'closed') {
     return (
       <main className="shell">
@@ -127,16 +144,7 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
     );
   }
 
-  const settings = lobby?.rateSettings;
-  const canStart =
-    !!lobby &&
-    (lobby.gameType === 'who-picked'
-      ? lobby.players.length >= 2
-      : !(
-          settings?.playlistMode === 'single' &&
-          settings.pickerMode === 'player' &&
-          !settings.pickerId
-        ));
+  const problem = lobby && startProblem(lobby);
 
   return (
     <main className="shell wide lobby">
@@ -163,40 +171,10 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
             <h2>
               Players <span className="muted">({lobby?.players.length ?? 0})</span>
             </h2>
-            <PlayersProvider players={lobby?.players ?? []}>
-              <ul className="players">
-                {lobby?.players.map((p) => (
-                  <li key={p.id} className={p.connected ? '' : 'away'}>
-                    <PlayerAvatar id={p.id} />
-                    <span className="player-name">
-                      {p.name}
-                      {p.id === lobby.you && <span className="muted"> (you)</span>}
-                    </span>
-                    {p.isHost && <span className="badge">Host</span>}
-                    {!p.connected && <span className="muted small">away</span>}
-                    {amHost && p.id !== lobby.you && (
-                      <span className="player-actions">
-                        <button
-                          className="btn tiny"
-                          onClick={() => send({ t: 'transferHost', playerId: p.id })}
-                        >
-                          Make host
-                        </button>
-                        <button
-                          className="btn tiny danger"
-                          onClick={() => send({ t: 'kick', playerId: p.id })}
-                        >
-                          Kick
-                        </button>
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </PlayersProvider>
+            {lobby && <Crew lobby={lobby} isHost={amHost} send={send} />}
             {me && (
-              <div className="field">
-                <h3 className="muted small builder-title">Your look</h3>
+              <details className="your-look">
+                <summary>Change your look</summary>
                 <AvatarBuilder
                   avatar={avatar}
                   color={me.color}
@@ -215,15 +193,25 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
                     />
                   }
                 />
-              </div>
+              </details>
             )}
           </section>
 
-          <div className="lobby-actions">
+          <div className={amHost ? 'lobby-actions hosting' : 'lobby-actions'}>
+            {lobby && amHost && (
+              <p className={problem ? 'start-note problem' : 'start-note'} role="status">
+                {problem ?? (
+                  <>
+                    <strong>{MODES[lobby.gameType].name}</strong>
+                    {` · ${MODES[lobby.gameType].summary(lobby).join(' · ')}`}
+                  </>
+                )}
+              </p>
+            )}
             {amHost ? (
               <button
                 className="btn primary big"
-                disabled={!canStart}
+                disabled={problem !== null}
                 onClick={() => {
                   // This tap also lets the host's browser play sound.
                   unlockAudio();
@@ -236,16 +224,6 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
             ) : (
               <p className="muted center">Hang tight, the host will start the game.</p>
             )}
-
-            <button
-              className="btn ghost"
-              onClick={() => {
-                leave();
-                navigate('/');
-              }}
-            >
-              Leave lobby
-            </button>
           </div>
         </div>
 
@@ -253,7 +231,78 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
           {lobby && <SettingsPanel lobby={lobby} isHost={amHost} send={send} />}
         </div>
       </div>
+      <button
+        className="btn ghost leave"
+        onClick={() => {
+          leave();
+          navigate('/');
+        }}
+      >
+        Leave lobby
+      </button>
     </main>
+  );
+}
+
+/** Everyone here. The host can tap someone to hand over the lobby or remove them. */
+function Crew({
+  lobby,
+  isHost,
+  send,
+}: {
+  lobby: LobbyView;
+  isHost: boolean;
+  send: (msg: ClientMessage) => void;
+}) {
+  const [managing, setManaging] = useState<string | null>(null);
+  const target = isHost
+    ? lobby.players.find((p) => p.id === managing && p.id !== lobby.you)
+    : undefined;
+  const act = (msg: ClientMessage) => {
+    send(msg);
+    setManaging(null);
+  };
+  return (
+    <PlayersProvider players={lobby.players}>
+      <ul className="players">
+        {lobby.players.map((p) => (
+          <li key={p.id} className={p.connected ? '' : 'away'}>
+            <PlayerAvatar id={p.id} />
+            <span className="player-name">{p.name}</span>
+            {p.id === lobby.you && <span className="muted small">(you)</span>}
+            {p.isHost && <span className="badge">Host</span>}
+            {!p.connected && <span className="muted small">away</span>}
+            {isHost && p.id !== lobby.you && (
+              <button
+                type="button"
+                className="manage"
+                aria-label={`Manage ${p.name}`}
+                title={`Manage ${p.name}`}
+                aria-expanded={target?.id === p.id}
+                onClick={() => setManaging(target?.id === p.id ? null : p.id)}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+      {target && (
+        <div className="manage-panel" role="group" aria-label={`Manage ${target.name}`}>
+          <span className="player-name">{target.name}</span>
+          <button
+            className="btn tiny"
+            onClick={() => act({ t: 'transferHost', playerId: target.id })}
+          >
+            Make host
+          </button>
+          <button
+            className="btn tiny danger"
+            onClick={() => act({ t: 'kick', playerId: target.id })}
+          >
+            Kick
+          </button>
+        </div>
+      )}
+    </PlayersProvider>
   );
 }
 
