@@ -115,6 +115,6 @@ Aux Royale runs on Cloudflare's free Workers plan. To host your own:
 
 3. Add the Worker's secrets: `npx wrangler secret put SPOTIFY_CLIENT_ID`, then the same for `SPOTIFY_CLIENT_SECRET` and, optionally, `YOUTUBE_API_KEY`.
 
-The included GitHub Actions workflow deploys on every push to `main` when the repository has `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets, and skips itself otherwise.
+The included GitHub Actions workflow deploys on every push to `main`, and `develop` to a separate development site (the `dev` environment in `wrangler.jsonc`, with its own domain and secrets), when the repository has `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets, and skips itself otherwise.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, branching strategy and review policy.
