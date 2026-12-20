@@ -66,7 +66,7 @@ Known constraints:
 2. Add its id to `GAME_TYPES`. TypeScript then asks for the rest in `apps/web/src/game/`: its name, steps and settings summary (`modes.ts`), its icon (`ModeIcon.tsx`) and its settings (`SettingsPanel.tsx`). The home page, lobby picker and results screen pick it up from there.
 3. Add its screen to `LobbyPage.tsx`.
 
-Keep settings short: only the choices that shape the game stay visible, and the rest go under "More options".
+Keep settings short: only the choices that shape the game stay visible, and the rest go under "More options", which a host can fold away.
 
 ## Randomness
 

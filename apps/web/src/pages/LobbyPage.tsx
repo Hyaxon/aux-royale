@@ -8,6 +8,7 @@ import {
   type PlayerColor,
 } from '@aux-royale/shared';
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
+import { Fold } from '../game/Fold';
 import { takeFirstGame } from '../game/firstGame';
 import { GameScreen } from '../game/GameScreen';
 import { MODES, startProblem } from '../game/modes';
@@ -36,7 +37,7 @@ export function LobbyPage({ code }: { code: string }) {
   return <LobbyRoom code={code} name={name} />;
 }
 
-/** First time here, hosting or joining: pick a name before going in. */
+/** Someone opened an invite link before choosing a name. */
 function NamePrompt({ code, onDone }: { code: string; onDone: (name: string) => void }) {
   const [draft, setDraft] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -174,8 +175,7 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
             </h2>
             {lobby && <Crew lobby={lobby} isHost={amHost} send={send} />}
             {me && (
-              <details className="your-look">
-                <summary>Your name and look</summary>
+              <Fold id="look" title="Your name and look">
                 <NameField name={me.name} onRename={(next) => send({ t: 'rename', name: next })} />
                 <AvatarBuilder
                   avatar={avatar}
@@ -195,7 +195,7 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
                     />
                   }
                 />
-              </details>
+              </Fold>
             )}
           </section>
 

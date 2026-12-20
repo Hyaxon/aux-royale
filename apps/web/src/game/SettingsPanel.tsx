@@ -18,6 +18,7 @@ import {
   type RateSettings,
   type WhoSettings,
 } from '@aux-royale/shared';
+import { Fold } from './Fold';
 import { GamePicker } from './GamePicker';
 import { ModeIcon } from './ModeIcon';
 import { MODES } from './modes';
@@ -72,19 +73,12 @@ export function SettingsPanel(props: Props) {
   );
 }
 
-/**
- * Settings most games leave alone, folded away. The closed row shows their current values, so
- * nothing is hidden, just out of the way.
- */
+/** Settings most games leave alone. Closed, the row still shows their current values. */
 function MoreOptions({ summary, children }: { summary: string[]; children: ReactNode }) {
   return (
-    <details className="more-options">
-      <summary>
-        <span>More options</span>
-        <span className="more-summary">{summary.join(' · ')}</span>
-      </summary>
-      <div className="more-body">{children}</div>
-    </details>
+    <Fold id="options" title="More options" summary={summary.join(' · ')}>
+      {children}
+    </Fold>
   );
 }
 

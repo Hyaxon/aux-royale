@@ -1,24 +1,40 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   GAME_TYPES,
   LOBBY_CODE_LENGTH,
+  NAME_MAX_LENGTH,
+  nameProblem,
   normalizeLobbyCode,
   type GameType,
 } from '@aux-royale/shared';
 import { rememberFirstGame } from '../game/firstGame';
 import { GameRow } from '../game/GameRow';
 import { hostClaimKey } from '../net/lobbyConnection';
+import { loadName, saveName } from '../profile';
 import { MyPlaylists } from './MyPlaylists';
 import { navigate } from '../router';
 
-/** Pick a game to host it, or join with a code. The lobby asks for a name if there isn't one yet. */
+/** Your name, then either join with a code or pick a game to host it. */
 export function HomePage() {
+  const [name, setName] = useState(loadName);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [hostError, setHostError] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
 
+  /** Save the name, or point at the field if it can't be used. Joining and hosting both need it. */
+  const requireName = (): boolean => {
+    const problem = nameProblem(name);
+    setNameError(problem);
+    if (problem) nameInput.current?.focus();
+    else saveName(name);
+    return !problem;
+  };
+
   async function host(game: GameType) {
+    if (!requireName()) return;
     setBusy(true);
     setHostError(null);
     try {
@@ -41,6 +57,7 @@ export function HomePage() {
 
   function join(e: FormEvent) {
     e.preventDefault();
+    if (!requireName()) return;
     const c = normalizeLobbyCode(code);
     if (!c) return setJoinError(`Lobby codes are ${LOBBY_CODE_LENGTH} characters.`);
     navigate(`/${c}`);
@@ -54,6 +71,28 @@ export function HomePage() {
       </header>
 
       <div className="home-play">
+        <section className="card">
+          <label className="field">
+            <span>Your name</span>
+            <input
+              ref={nameInput}
+              value={name}
+              maxLength={NAME_MAX_LENGTH}
+              autoComplete="nickname"
+              placeholder="What should we call you?"
+              onChange={(e) => {
+                setName(e.target.value);
+                setNameError(null);
+              }}
+            />
+          </label>
+          {nameError && (
+            <p className="error" role="alert">
+              {nameError}
+            </p>
+          )}
+        </section>
+
         <section className="card" aria-labelledby="join">
           <h2 id="join">Join a lobby</h2>
           <form className="row" onSubmit={join}>
@@ -97,7 +136,7 @@ export function HomePage() {
         </section>
       </div>
 
-      <MyPlaylists />
+      <MyPlaylists onImported={() => setName((current) => current || loadName())} />
     </main>
   );
 }

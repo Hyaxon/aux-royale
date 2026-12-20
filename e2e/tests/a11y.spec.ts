@@ -72,7 +72,6 @@ test('main screens pass an automated accessibility audit', async ({ browser }) =
   await host.page.keyboard.press('Enter');
   await expect(picker).toBeFocused();
   await expect(picker).toContainText('Who Picked It?');
-  await host.page.getByText('More options').click();
   await host.page.getByRole('button', { name: 'Manage Bob' }).click();
   await audit(host.page, 'Who Picked It? settings');
   await host.page.getByRole('button', { name: 'Start game' }).click();

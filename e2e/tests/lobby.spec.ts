@@ -59,22 +59,48 @@ test('the host picks games from home, the lobby and the results', async ({ brows
   await bob.close();
 });
 
-test('a first-time host is asked for a name, and can change it in the lobby', async ({
-  browser,
-}) => {
+test('nobody gets in without a name, and it can be changed in the lobby', async ({ browser }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
+
+  // Hosting and joining both need the name on the home page.
   await page.goto('/');
+  const name = page.getByLabel('Your name');
   await page.getByRole('button', { name: 'Who Picked It?' }).click();
-  await page.getByLabel('Your name').fill('Alice');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText(/^Pick a name/)).toBeVisible();
+  await expect(name).toBeFocused();
+  await page.getByLabel('Lobby code').fill('ABCDE');
+  await page.getByRole('button', { name: 'Join' }).click();
+  await expect(page.getByText(/^Pick a name/)).toBeVisible();
+  await name.fill('Alice');
+  await page.getByRole('button', { name: 'Who Picked It?' }).click();
   await expect(page.getByRole('button', { name: /Change game/ })).toContainText('Who Picked It?');
 
-  await page.getByText('Your name and look').click();
-  await page.getByLabel('Your name').fill('Carol');
-  await page.getByLabel('Your name').press('Enter');
+  // "Your name and look" and "More options" start open, and stay closed once closed.
+  await name.fill('Carol');
+  await name.press('Enter');
   await expect(page.locator('.players')).toContainText('Carol');
+  await page.getByText('Your name and look').click();
+  await expect(name).toBeHidden();
+  const clips = page.getByRole('radiogroup', { name: 'Clip length' });
+  await expect(clips).toBeVisible();
+  await page.getByText('More options').click();
+  await expect(clips).toBeHidden();
   await page.reload();
   await expect(page.locator('.players')).toContainText('Carol');
+  await expect(name).toBeHidden();
+
+  await expect(clips).toBeHidden();
+
+  // Someone new opening the invite link is asked first.
+  const guest = await (await browser.newContext()).newPage();
+  await guest.goto(page.url());
+  await guest.getByRole('button', { name: 'Continue' }).click();
+  await expect(guest.getByText(/^Pick a name/)).toBeVisible();
+  await guest.getByLabel('Your name').fill('Bob');
+  await guest.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('.players')).toContainText('Bob');
+
+  await guest.context().close();
   await context.close();
 });

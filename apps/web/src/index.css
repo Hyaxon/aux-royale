@@ -1849,35 +1849,29 @@ summary:focus-visible {
   font-weight: 700;
 }
 
-/* Folded-away parts of the lobby. */
-.more-options,
-.your-look {
+/* Parts of the lobby that can be folded away. */
+.fold {
   border-top: 1px solid var(--line);
   padding-top: 0.9rem;
 }
-.more-options summary,
-.your-look summary {
+.fold summary {
   cursor: pointer;
   font-size: 0.9rem;
   font-weight: 700;
 }
-.more-summary {
+.fold-summary {
   margin-left: 0.6rem;
   color: var(--muted);
   font-size: 0.8rem;
   font-weight: 400;
 }
-.more-options[open] .more-summary {
+.fold[open] .fold-summary {
   display: none;
 }
-.more-body {
+.fold-body {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
-  padding-top: 0.9rem;
-}
-.your-look > .field,
-.your-look .avatar-builder {
   padding-top: 0.9rem;
 }
 
@@ -1965,15 +1959,18 @@ summary:focus-visible {
 .lobby-actions > * {
   margin: 0;
 }
+/* Start stays in reach however long the lobby gets. */
+.lobby-actions.hosting {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom));
+  background: var(--bg);
+}
 @media (max-width: 959px) {
-  /* Start stays in reach however long the settings get. */
   .lobby-actions.hosting {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
     margin: 0 -1rem;
-    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+    padding-inline: 1rem;
     border-top: 1px solid var(--line);
-    background: var(--bg);
   }
 }

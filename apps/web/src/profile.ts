@@ -50,6 +50,14 @@ export function saveName(raw: string): string | null {
   return name;
 }
 
+/** Foldable lobby sections start open. Only closing one is remembered. */
+const foldKey = (id: string) => `aux:closed:${id}`;
+export const isFoldOpen = (id: string): boolean => localStorage.getItem(foldKey(id)) === null;
+export function saveFoldOpen(id: string, open: boolean) {
+  if (open) localStorage.removeItem(foldKey(id));
+  else localStorage.setItem(foldKey(id), '1');
+}
+
 const AVATAR_KEY = 'aux:avatar';
 
 /** This device's avatar, sent when joining. A random one is made (and kept) on first visit. */
