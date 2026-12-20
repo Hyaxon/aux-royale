@@ -57,11 +57,11 @@ develop ────●──●──●──●──●───●───
 
 ## Review & merge policy
 
-| PR kind                                                                                                                    | Who merges                                                                |
-| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Foundation / tooling / infra / core plumbing (`type:chore`, early `type:feature` with no player-facing behavior decisions) | The maintainer or their coding agent, after CI is green and a self-review |
-| Anything labeled **`needs-owner-approval`**: game rules, scoring, UX flows, player-visible behavior changes                | Repository owner approves and merges                                      |
-| Release PRs `develop → main`                                                                                               | Repository owner                                                          |
+| PR kind                                                                                                                    | Who merges                           |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Foundation / tooling / infra / core plumbing (`type:chore`, early `type:feature` with no player-facing behavior decisions) | The maintainer, after CI is green    |
+| Anything labeled **`needs-owner-approval`**: game rules, scoring, UX flows, player-visible behavior changes                | Repository owner approves and merges |
+| Release PRs `develop → main`                                                                                               | Repository owner                     |
 
 As the project matures, the balance shifts toward owner approval.
 

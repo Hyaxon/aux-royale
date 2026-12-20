@@ -10,8 +10,8 @@ Project: Aux Royale, a browser-based multiplayer music game. Read `docs/architec
 - Branch from `develop` as `<type>/<issue#>-<slug>`; PR back into `develop` with `Closes #N`; squash merge.
 - PR titles use Conventional Commits with scope (`engine|worker|web|music|ci|deps|docs`).
 - Move board items: In Progress when starting, In Review when PR opens, Done on merge.
-- The maintainer's own agents may merge chore/foundation PRs after CI is green; anyone else's leave merging to the maintainer. PRs labeled `needs-owner-approval`
-  (game rules, scoring, UX, player-visible behavior) and release PRs (`develop → main`) are merged by the owner only.
+- Agents never merge PRs. Open the PR and leave merging to the maintainer.
+- Label PRs that change game rules, scoring, UX or anything players see `needs-owner-approval`.
 - Issues labeled `needs-input` have open questions for the owner: ask, don't guess.
 
 ## Code rules
