@@ -43,6 +43,13 @@ import {
 } from './games/who';
 
 export const MAX_PLAYERS = 12;
+/**
+ * The viewer id for TV mode: a screen that watches without a seat. It's never a player, so
+ * projecting the lobby for it gives exactly what everyone can see (no picks, no unrevealed votes).
+ */
+export const SPECTATOR_ID = 'spectator';
+/** TV mode screens allowed per lobby. */
+export const MAX_SPECTATORS = 4;
 /** Placeholder non-hosts see instead of a custom seed. */
 export const HIDDEN_SEED = '••••••';
 export const NAME_MAX_LENGTH = 20;

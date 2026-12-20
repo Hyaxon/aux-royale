@@ -5,18 +5,54 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
 **Play it at [aux.hyaxon.dev](https://aux.hyaxon.dev).**
 
 <p>
-  <img src="docs/screenshots/lobby.png" alt="Lobby: invite code, the players, the chosen game and its settings" width="280">
-  &nbsp;
-  <img src="docs/screenshots/results.png" alt="Rate the Playlist results: final standings, the songs ranked by average rating, hearts and the seed" width="280">
-  &nbsp;
-  <img src="docs/screenshots/who-results.png" alt="Who Picked It? results: final standings and everyone's picks, with which ones were played" width="280">
+  <img src="docs/screenshots/desktop/lobby.png" alt="Lobby: invite code, players, the chosen game and its settings" width="49%">
+  <img src="docs/screenshots/desktop/rating.png" alt="Rate the Playlist: a song playing, the 1 to 10 rating buttons and the live scoreboard" width="49%">
 </p>
+
+<details>
+<summary>More desktop screenshots</summary>
+
+**Home**
+
+<img src="docs/screenshots/desktop/home.png" alt="Home: your name, joining with a code, the games to host and saved playlists" width="100%">
+
+**Rate the Playlist: results**
+
+<img src="docs/screenshots/desktop/results.png" alt="Rate the Playlist results: final standings, awards, the songs by average rating, and the next game" width="100%">
+
+**Who Picked It?: results**
+
+<img src="docs/screenshots/desktop/who-results.png" alt="Who Picked It? results: final standings and everyone's picks" width="100%">
+
+**Battle of the Bangers**
+
+<img src="docs/screenshots/desktop/bracket.png" alt="Battle of the Bangers: two songs going head to head" width="100%">
+
+**TV mode**
+
+<img src="docs/screenshots/desktop/tv.png" alt="TV mode: the song playing, big, for a shared screen" width="100%">
+
+</details>
+
+<details>
+<summary>Mobile screenshots</summary>
+
+<p>
+  <img src="docs/screenshots/mobile/home.png" alt="Home: your name, joining with a code, the games to host and saved playlists (phone)" width="32%">
+  <img src="docs/screenshots/mobile/lobby.png" alt="Lobby: invite code, players, the chosen game and its settings (phone)" width="32%">
+  <img src="docs/screenshots/mobile/rating.png" alt="Rate the Playlist: a song playing, the 1 to 10 rating buttons and the live scoreboard (phone)" width="32%">
+  <img src="docs/screenshots/mobile/results.png" alt="Rate the Playlist results: final standings, awards, the songs by average rating, and the next game (phone)" width="32%">
+  <img src="docs/screenshots/mobile/who-results.png" alt="Who Picked It? results: final standings and everyone's picks (phone)" width="32%">
+  <img src="docs/screenshots/mobile/bracket.png" alt="Battle of the Bangers: two songs going head to head (phone)" width="32%">
+</p>
+
+</details>
 
 <sub>Current build. Regenerate with <code>npm run screenshots</code> while <code>npm run dev</code> is running.</sub>
 
 ## Game modes
 
-> **Playable now:** Rate the Playlist (both playlist modes, both scoring styles, bonus awards), Who Picked It? and Battle of the Bangers. Songs play as 30-second previews, with volume control.
+> **Playable now:** Rate the Playlist (both playlist modes, both scoring styles, bonus awards), Who Picked It? and Battle of the Bangers. Songs play as 30-second previews, with volume control. Got a TV or laptop in the room? **TV mode** shows the game big and plays the music while everyone plays on their phones.
 
 ### Rate the Playlist
 

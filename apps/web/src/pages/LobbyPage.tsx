@@ -19,7 +19,6 @@ import { useLobby } from '../hooks/useLobby';
 import type { ConnectionStatus } from '../net/lobbyConnection';
 import { loadAvatar, loadName, saveAvatar, saveColor, saveName } from '../profile';
 import { AvatarBuilder } from '../avatar/AvatarBuilder';
-import { unlockAudio } from '../player/audio';
 import { BracketScreen } from '../game/BracketScreen';
 import { navigate } from '../router';
 
@@ -80,11 +79,10 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
   const [avatar, setAvatar] = useState(loadAvatar);
   const { status, lobby, error, send, leave, serverNow } = useLobby(code, name);
   const [copied, setCopied] = useState(false);
-  const [soundOn, setSoundOn] = useState(false);
 
   const seatedAsHost = !!lobby && lobby.hostId === lobby.you;
   useEffect(() => {
-    // Hosting from a game card on the home page: set the new lobby to that game.
+    // Hosting a game picked on the home page: set the new lobby to that game.
     if (!seatedAsHost) return;
     const gameType = takeFirstGame(code);
     if (gameType) send({ t: 'updateSettings', gameType });
@@ -121,18 +119,6 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
             {error}
           </p>
         )}
-        {!soundOn && lobby.game.phase.kind !== 'results' && (
-          // Browsers only allow audio after a tap; this also starts the first song in sync.
-          <button
-            className="btn primary big sound-on"
-            onClick={() => {
-              unlockAudio();
-              setSoundOn(true);
-            }}
-          >
-            Tap to turn on sound
-          </button>
-        )}
         <PlayersProvider players={lobby.players}>
           {lobby.game.type === 'rate-playlist' ? (
             <GameScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
@@ -165,6 +151,9 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
           >
             Leave lobby
           </button>
+          <a className="btn" href={`/${code}/tv`} target="_blank" rel="noreferrer">
+            TV mode
+          </a>
           <button className="btn" onClick={copyInvite}>
             {copied ? 'Copied' : 'Copy invite link'}
           </button>
@@ -225,12 +214,7 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
               <button
                 className="btn primary big"
                 disabled={problem !== null}
-                onClick={() => {
-                  // This tap also lets the host's browser play sound.
-                  unlockAudio();
-                  setSoundOn(true);
-                  send({ t: 'startGame' });
-                }}
+                onClick={() => send({ t: 'startGame' })}
               >
                 Start game
               </button>
