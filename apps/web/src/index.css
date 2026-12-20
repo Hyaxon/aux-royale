@@ -297,9 +297,6 @@ select {
   font-size: 0.8rem;
   color: var(--muted);
 }
-.settings-summary {
-  margin: 0;
-}
 /* A segmented control is a nested surface: its padding sets its buttons' radius. */
 .segmented {
   --pad-seg: 3px;
@@ -1630,6 +1627,8 @@ summary:focus-visible {
 }
 .bracket-status {
   margin: 0.75rem 0 0;
+  /* Room for the longest message, so the vote below never moves as the text changes. */
+  min-height: 3em;
 }
 .champion {
   flex-direction: row;
@@ -1994,7 +1993,11 @@ a.btn {
   align-items: center;
 }
 
-/* TV mode: the game big, for a shared screen. Sizes scale with the screen. */
+/* TV mode: the game big, for a shared screen. Everything scales with the screen, including the
+   pieces shared with players' screens. */
+html:has(.tv) {
+  font-size: clamp(16px, 1.15vw, 44px);
+}
 .tv {
   min-height: 100vh;
   box-sizing: border-box;
@@ -2002,7 +2005,7 @@ a.btn {
   display: flex;
   flex-direction: column;
   gap: clamp(1rem, 2.5vh, 2rem);
-  font-size: clamp(1rem, 1.4vw, 1.6rem);
+  font-size: 1.15rem;
 }
 .tv-center {
   align-items: center;
@@ -2056,11 +2059,15 @@ a.btn {
   color: var(--muted);
   font-size: 1.15em;
 }
-.tv-countdown {
+.tv-time {
   margin: 0;
   font-weight: 800;
-  color: var(--accent);
+  color: var(--muted);
   font-size: 1.4em;
+  font-variant-numeric: tabular-nums;
+}
+.tv-time.counting {
+  color: var(--accent);
 }
 .tv-song {
   display: flex;
@@ -2100,8 +2107,7 @@ a.btn {
   font-weight: 700;
 }
 .tv-players .avatar,
-.tv-standings .avatar,
-.tv-ratings .avatar {
+.tv-standings .avatar {
   width: 2.6em;
   height: 2.6em;
 }
@@ -2111,35 +2117,158 @@ a.btn {
 .tv-players li.done span {
   color: var(--accent);
 }
-.tv-reveal {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25em;
-  text-align: center;
+/* The reveal takes over from the song, which shrinks to make room. */
+.tv-stage {
+  position: relative; /* hearts float up it */
 }
-.tv-big {
+.tv-stage h2 {
   margin: 0;
-  font-size: clamp(2.5rem, 7vw, 7rem);
-  font-weight: 800;
-  line-height: 1;
 }
-.tv-ratings {
+.tv-revealed .tv-art {
+  width: clamp(80px, 14vh, 200px);
+  height: clamp(80px, 14vh, 200px);
+}
+.tv-revealed .tv-title {
+  font-size: clamp(1.5rem, 2.4vw, 2.5rem);
+}
+.tv-stage > .card {
+  padding: 0;
+}
+.tv .nl-chip .avatar {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.tv .nl-name,
+.tv .nl-axis,
+.tv .nl-mean span {
+  font-size: 1rem;
+}
+.tv .reveal-card .reveal-list,
+.tv-results .track-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.25rem 1.5rem;
+}
+.tv-start {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+}
+.tv-start input {
+  text-align: center;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.tv-hint {
+  margin: 0;
+}
+.tv-hint strong {
+  color: var(--text);
+  letter-spacing: 0.08em;
+}
+.tv-game {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+.tv-game .mode-icon {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+.tv-game .mode-icon svg {
+  width: 55%;
+  height: 55%;
+}
+.tv-results {
+  display: grid;
+  gap: clamp(1rem, 2vw, 2rem);
+  align-items: start;
+}
+.tv-results .card {
+  padding: clamp(1rem, 2.5vw, 2.5rem);
+}
+.tv-column {
+  display: grid;
+  gap: inherit;
+}
+@media (min-width: 900px) {
+  .tv-results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.tv-with-scores {
+  display: grid;
+  gap: clamp(1rem, 2vw, 2rem);
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .tv-with-scores {
+    grid-template-columns: minmax(0, 1fr) minmax(19rem, 32%);
+  }
+}
+.tv-scoreboard ol {
+  --row-gap: 0.35em;
   list-style: none;
-  margin: 1em 0 0;
+  margin: 0;
   padding: 0;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1.25em;
+  flex-direction: column;
+  gap: var(--row-gap);
 }
-.tv-ratings li {
+.tv-scoreboard li {
   display: flex;
   align-items: center;
-  gap: 0.5em;
+  gap: 0.6em;
+  /* Short enough for a full lobby of 12 to fit on the screen. */
+  height: clamp(2rem, 5vh, 3.5rem);
 }
-.tv-ratings strong {
-  font-size: 1.4em;
+.tv-scoreboard .avatar {
+  width: clamp(1.8rem, 4.4vh, 3rem);
+  height: clamp(1.8rem, 4.4vh, 3rem);
+  flex: none;
+}
+.tv-scoreboard .tv-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-scoreboard .tv-score {
+  min-width: 2em;
+  text-align: right;
+  color: var(--text);
+  font-size: 1.2em;
+}
+.tv-voted,
+.tv-gain.up,
+.tv-places.up {
+  color: var(--accent);
+}
+.tv-gain,
+.tv-places {
+  flex: none;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.tv-places {
+  font-size: 0.8em;
+}
+.tv-gain.down,
+.tv-places.down {
+  color: var(--muted);
+}
+.tv-scoreboard li.moved {
+  animation: tv-move 0.7s 0.4s ease-in-out backwards;
+}
+@keyframes tv-move {
+  from {
+    transform: translateY(calc(var(--places) * (100% + var(--row-gap))));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-scoreboard li.moved {
+    animation: none;
+  }
 }
 .tv-standings {
   list-style: none;
@@ -2219,4 +2348,40 @@ a.btn {
   text-align: center;
   color: var(--text);
   font-weight: 700;
+}
+
+/* Players' devices while a TV runs the show: just the controls. Wide screens keep the scores. */
+.rating-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.on-the-tv {
+  margin: 0;
+  font-weight: 700;
+}
+@media (max-width: 959px) {
+  .tv-on .scoreboard,
+  .tv-on .final-standings {
+    display: none;
+  }
+}
+
+/* The chosen game's settings, for everyone to see. */
+.game-details {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem 1.25rem;
+}
+.game-details dt {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.game-details dd {
+  margin: 0;
+  font-weight: 700;
+}
+.tv .game-details {
+  font-size: 1.3em;
 }

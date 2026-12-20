@@ -12,6 +12,7 @@ import { useNow } from '../hooks/useNow';
 import { useSecondsUntil } from '../hooks/useSecondsUntil';
 import { NextGame } from './NextGame';
 import { PlayerAvatar } from './PlayerAvatar';
+import { OnTheTv } from './OnTheTv';
 import { Scoreboard } from './Scoreboard';
 import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
 import { SongPlayer } from '../player/SongPlayer';
@@ -36,7 +37,9 @@ export function WhoScreen({ lobby, game, send, serverNow }: Props) {
     phase.kind === 'playing' || phase.kind === 'reveal' ? game.rounds[phase.index] : undefined;
 
   return (
-    <div className={phase.kind === 'results' ? 'game' : 'game with-side'}>
+    <div
+      className={`game ${phase.kind === 'results' ? '' : 'with-side'} ${lobby.tvOn ? 'tv-on' : ''}`}
+    >
       <Announce text={announceWho(game, current, nameOf)} />
       <header className="game-header">
         <div>
@@ -395,36 +398,40 @@ function Round({
       : `${Math.max(0, Math.ceil((phase.endsAt - now) / 1000))}s left`
     : `Next in ${Math.max(0, Math.ceil((phase.until - now) / 1000))}s`;
 
+  if (lobby.tvOn && !playing) return <OnTheTv>The answer’s up on the TV.</OnTheTv>;
+
   return (
     <>
-      <section className="card now-playing">
-        <div className="track">
-          {track.artworkUrl ? (
-            <img className="artwork" src={track.artworkUrl} alt="" width={96} height={96} />
-          ) : (
-            <div className="artwork placeholder" />
-          )}
-          <div className="track-text">
-            <p className="track-title">{track.title}</p>
-            <p className="muted">{track.artists.join(', ')}</p>
-            <p className="muted small">{remaining}</p>
+      {!lobby.tvOn && (
+        <section className="card now-playing">
+          <div className="track">
+            {track.artworkUrl ? (
+              <img className="artwork" src={track.artworkUrl} alt="" width={96} height={96} />
+            ) : (
+              <div className="artwork placeholder" />
+            )}
+            <div className="track-text">
+              <p className="track-title">{track.title}</p>
+              <p className="muted">{track.artists.join(', ')}</p>
+              <p className="muted small">{remaining}</p>
+            </div>
           </div>
-        </div>
-        {/* Stays after the song (full), so the card doesn't jump when the round ends. */}
-        {playing ? (
-          <ProgressBar now={now} startsAt={phase.startsAt} endsAt={phase.endsAt} />
-        ) : (
-          <ProgressBar now={1} startsAt={0} endsAt={1} />
-        )}
-        <SongPlayer
-          key={round.index}
-          track={track}
-          startsAt={playing ? phase.startsAt : 0}
-          endsAt={playing ? phase.endsAt : 0}
-          serverNow={serverNow}
-          active={playing}
-        />
-      </section>
+          {/* Stays after the song (full), so the card doesn't jump when the round ends. */}
+          {playing ? (
+            <ProgressBar now={now} startsAt={phase.startsAt} endsAt={phase.endsAt} />
+          ) : (
+            <ProgressBar now={1} startsAt={0} endsAt={1} />
+          )}
+          <SongPlayer
+            key={round.index}
+            track={track}
+            startsAt={playing ? phase.startsAt : 0}
+            endsAt={playing ? phase.endsAt : 0}
+            serverNow={serverNow}
+            active={playing}
+          />
+        </section>
+      )}
 
       {playing ? (
         <section className="card">
@@ -461,13 +468,21 @@ function Round({
           </div>
         </section>
       ) : (
-        <Reveal round={round} nameOf={nameOf} you={lobby.you} />
+        <WhoReveal round={round} nameOf={nameOf} you={lobby.you} />
       )}
     </>
   );
 }
 
-function Reveal({ round, nameOf, you }: { round: WhoRoundView; nameOf: NameOf; you: string }) {
+export function WhoReveal({
+  round,
+  nameOf,
+  you,
+}: {
+  round: WhoRoundView;
+  nameOf: NameOf;
+  you: string;
+}) {
   if (!round.pickerId || !round.score) return null;
   const { score } = round;
   const picker = round.pickerId;
@@ -544,7 +559,7 @@ function Results({
   const played = new Set(game.rounds.map((r) => r.track.id));
   return (
     <>
-      <section className="card">
+      <section className="card final-standings">
         <h2>Final standings</h2>
         <Standings game={game} nameOf={nameOf} you={lobby.you} />
       </section>
@@ -580,7 +595,15 @@ function Results({
 }
 
 /** Revealing at the end: the reveal for every song at once, in play order. */
-function SongBySong({ game, nameOf, you }: { game: WhoGameView; nameOf: NameOf; you: string }) {
+export function SongBySong({
+  game,
+  nameOf,
+  you,
+}: {
+  game: WhoGameView;
+  nameOf: NameOf;
+  you: string;
+}) {
   const name = (id: string) => (id === you ? 'You' : nameOf(id));
   return (
     <section className="card">

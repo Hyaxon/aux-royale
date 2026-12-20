@@ -1,16 +1,31 @@
 import { useState } from 'react';
 import {
+  LOBBY_CODE_LENGTH,
   roundName,
+  SPECTATOR_ID,
   type BracketGameView,
   type LobbyView,
   type RateGameView,
   type Track,
+  standingsChange,
   type WhoGameView,
 } from '@aux-royale/shared';
-import { ProgressBar } from '../game/GameScreen';
+import { Podium, SongOwners } from '../game/BracketScreen';
+import { GameDetails } from '../game/GameDetails';
+import {
+  AwardsSummary,
+  HeartBurst,
+  ProgressBar,
+  RateReveal,
+  SongRatings,
+} from '../game/GameScreen';
+import { matchStatus } from '../game/matchStatus';
+import { ModeIcon } from '../game/ModeIcon';
 import { MODES } from '../game/modes';
 import { PlayerAvatar, PlayersProvider } from '../game/PlayerAvatar';
+import { SongBySong, WhoReveal } from '../game/WhoScreen';
 import { useLobby } from '../hooks/useLobby';
+import { tvSessionKey } from '../net/lobbyConnection';
 import { useNow } from '../hooks/useNow';
 import { useSecondsUntil } from '../hooks/useSecondsUntil';
 import { unlockAudio } from '../player/audio';
@@ -24,37 +39,68 @@ import { navigate } from '../router';
  */
 export function TvPage({ code }: { code: string }) {
   const [started, setStarted] = useState(false);
-  const { status, lobby, serverNow } = useLobby(code, 'TV', true);
+  // The host's link carries the key after the #. On another device it's typed in by hand. A TV
+  // that was already let in doesn't need it again.
+  const [key, setKey] = useState(() => location.hash.slice(1).toUpperCase());
+  const [needsKey] = useState(() => !key && !sessionStorage.getItem(tvSessionKey(code)));
+  // Only a started TV joins the lobby: players' devices go quiet when it does, so it has to be
+  // able to play sound by then.
+  if (started) return <TvScreen code={code} tvKey={key} />;
+  const start = () => {
+    // This tap lets the browser play sound; fullscreen is a bonus where allowed.
+    unlockAudio();
+    void document.documentElement.requestFullscreen?.().catch(() => {});
+    // The key is for the host, not for everyone looking at this screen's address bar.
+    history.replaceState(null, '', location.pathname);
+    setStarted(true);
+  };
+  return (
+    <main className="tv tv-center">
+      <p className="tv-kicker">Aux Royale · TV mode</p>
+      <h1 className="tv-title">Lobby {code}</h1>
+      <p className="tv-message">
+        Shows the game big and plays the music. Everyone’s phones become the controllers.
+      </p>
+      <form
+        className="tv-start"
+        onSubmit={(e) => {
+          e.preventDefault();
+          start();
+        }}
+      >
+        {needsKey && (
+          <label className="field">
+            <span>TV code (the host can see it in the lobby)</span>
+            <input
+              value={key}
+              onChange={(e) => setKey(e.target.value.trim().toUpperCase())}
+              maxLength={LOBBY_CODE_LENGTH}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              required
+            />
+          </label>
+        )}
+        <button className="btn primary big">Start TV mode</button>
+      </form>
+    </main>
+  );
+}
+
+function TvScreen({ code, tvKey }: { code: string; tvKey: string }) {
+  const { status, lobby, error, serverNow } = useLobby(code, 'TV', tvKey);
 
   if (status.kind === 'closed') {
     return (
       <main className="tv tv-center">
-        <p className="tv-message">This lobby has closed.</p>
+        <p className="tv-message">
+          {status.reason === 'tv_denied'
+            ? (error ?? 'Only the host can start TV mode.')
+            : 'This lobby has closed.'}
+        </p>
         <button className="btn" onClick={() => navigate('/')}>
           Back to home
-        </button>
-      </main>
-    );
-  }
-
-  if (!started) {
-    return (
-      <main className="tv tv-center">
-        <p className="tv-kicker">Aux Royale · TV mode</p>
-        <h1 className="tv-title">Lobby {code}</h1>
-        <p className="tv-message">
-          Shows the game big and plays the music. Everyone plays on their phones.
-        </p>
-        <button
-          className="btn primary big"
-          onClick={() => {
-            // This tap lets the browser play sound; fullscreen is a bonus where allowed.
-            unlockAudio();
-            void document.documentElement.requestFullscreen?.().catch(() => {});
-            setStarted(true);
-          }}
-        >
-          Start TV mode
         </button>
       </main>
     );
@@ -91,16 +137,32 @@ function TvTop({ code }: { code: string }) {
 
 type NameOf = (id: string) => string;
 
+/** Best-rated songs listed at the end: what fits on a screen nobody can scroll. */
+const TOP_SONGS = 8;
+
 function TvBody({ lobby, serverNow }: { lobby: LobbyView; serverNow: () => number }) {
   const nameOf: NameOf = (id) => lobby.players.find((p) => p.id === id)?.name ?? 'Someone who left';
   const game = lobby.game;
   if (!game) {
     return (
-      <section className="tv-stage tv-center">
-        <p className="tv-kicker">{MODES[lobby.gameType].name}</p>
-        <h1 className="tv-title">Waiting for the host to start</h1>
-        <PlayerGrid ids={lobby.players.map((p) => p.id)} nameOf={nameOf} />
-      </section>
+      <div className="tv-with-scores">
+        <section className="tv-stage">
+          <div className="tv-game">
+            <ModeIcon type={lobby.gameType} />
+            <div>
+              <p className="tv-kicker">Up next</p>
+              <h1 className="tv-title">{MODES[lobby.gameType].name}</h1>
+            </div>
+          </div>
+          <p className="tv-message">{MODES[lobby.gameType].tagline}</p>
+          <GameDetails lobby={lobby} />
+        </section>
+        <section className="tv-stage">
+          <h2>Players ({lobby.players.length})</h2>
+          <PlayerGrid ids={lobby.players.map((p) => p.id)} nameOf={nameOf} />
+          <p className="tv-message">Waiting for the host to start</p>
+        </section>
+      </div>
     );
   }
   if (game.type === 'rate-playlist')
@@ -142,8 +204,10 @@ function TvSong({
   kicker,
   playing,
   serverNow,
+  hearts = 0,
   children,
 }: {
+  hearts?: number;
   track: Track;
   kicker: string;
   playing: { startsAt: number; endsAt: number } | null;
@@ -153,7 +217,7 @@ function TvSong({
   const now = useNow(serverNow);
   const startIn = useSecondsUntil(playing?.startsAt ?? 0, serverNow);
   return (
-    <section className="tv-stage">
+    <section className={`tv-stage ${playing ? '' : 'tv-revealed'}`}>
       <div className="tv-song">
         {track.artworkUrl ? (
           <img className="tv-art" src={track.artworkUrl} alt="" />
@@ -164,7 +228,14 @@ function TvSong({
           <p className="tv-kicker">{kicker}</p>
           <h1 className="tv-title">{track.title}</h1>
           <p className="tv-artist">{track.artists.join(', ')}</p>
-          {playing && startIn > 0 && <p className="tv-countdown">Starting in {startIn}</p>}
+          {/* Always one line of the same size, so nothing moves when the count-in ends. */}
+          {playing && (
+            <p className={`tv-time ${startIn > 0 ? 'counting' : ''}`}>
+              {startIn > 0
+                ? `Starting in ${startIn}`
+                : `${Math.max(0, Math.ceil((playing.endsAt - now) / 1000))}s left`}
+            </p>
+          )}
         </div>
       </div>
       {playing ? (
@@ -180,7 +251,71 @@ function TvSong({
         active={playing !== null}
       />
       {children}
+      <HeartBurst count={hearts} />
     </section>
+  );
+}
+
+/**
+ * The running scores, beside the song: who has voted while it plays, then what the song changed.
+ * Rows slide from their old place to the new one.
+ */
+function TvScoreboard({
+  game,
+  nameOf,
+  votedIds,
+  hidden = false,
+}: {
+  game: RateGameView | WhoGameView;
+  nameOf: NameOf;
+  votedIds: string[];
+  /** Scores stay secret until the end. */
+  hidden?: boolean;
+}) {
+  const playing = game.phase.kind === 'playing';
+  const changes = game.previous ? standingsChange(game.previous, game) : null;
+  return (
+    <aside className="tv-stage tv-scoreboard" aria-labelledby="tv-scoreboard-title">
+      <h2 id="tv-scoreboard-title">Scoreboard</h2>
+      <ol>
+        {game.ranking.map((id, i) => {
+          const { points = 0, places = 0 } = changes?.[id] ?? {};
+          const voted = playing && votedIds.includes(id);
+          return (
+            <li
+              key={id}
+              className={places ? 'moved' : ''}
+              style={{ '--places': places } as React.CSSProperties}
+            >
+              <span className="tv-rank">{i + 1}</span>
+              <PlayerAvatar id={id} />
+              <span className="tv-name">{nameOf(id)}</span>
+              {voted && (
+                <span className="tv-voted" role="img" aria-label="Voted">
+                  ✓
+                </span>
+              )}
+              {places !== 0 && (
+                <span
+                  className={`tv-places ${places > 0 ? 'up' : 'down'}`}
+                  role="img"
+                  aria-label={`${places > 0 ? 'Up' : 'Down'} ${Math.abs(places)}`}
+                >
+                  {places > 0 ? '▲' : '▼'} {Math.abs(places)}
+                </span>
+              )}
+              {points !== 0 && (
+                <span className={`tv-gain ${points > 0 ? 'up' : 'down'}`}>
+                  {points > 0 ? '+' : '−'}
+                  {Math.abs(points)}
+                </span>
+              )}
+              <span className="tv-score">{hidden ? '–' : (game.scores[id] ?? 0)}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </aside>
   );
 }
 
@@ -188,16 +323,14 @@ function Standings({
   ranking,
   scores,
   nameOf,
-  title = 'Final standings',
 }: {
   ranking: string[];
-  scores: Record<string, number | string>;
+  scores: Record<string, number>;
   nameOf: NameOf;
-  title?: string;
 }) {
   return (
     <section className="tv-stage">
-      <h1 className="tv-title">{title}</h1>
+      <h1 className="tv-title">Final standings</h1>
       <ol className="tv-standings">
         {ranking.map((id, i) => (
           <li key={id}>
@@ -262,47 +395,45 @@ function TvRate({
     );
   }
   if (p.kind === 'results') {
-    return <Standings ranking={game.ranking} scores={game.scores} nameOf={nameOf} />;
+    return (
+      <div className="tv-results">
+        <Standings ranking={game.ranking} scores={game.scores} nameOf={nameOf} />
+        <div className="tv-column">
+          <section className="tv-stage">
+            <h2>{game.rounds.length > TOP_SONGS ? 'Top songs' : 'The songs'}</h2>
+            <SongRatings game={game} nameOf={nameOf} you={SPECTATOR_ID} limit={TOP_SONGS} />
+          </section>
+          {game.streaks && <AwardsSummary game={game} nameOf={nameOf} />}
+        </div>
+      </div>
+    );
   }
   const round = game.rounds.find((r) => r.index === p.index);
   if (!round) return null;
   const playing = p.kind === 'playing' ? { startsAt: p.startsAt, endsAt: p.endsAt } : null;
-  const kicker =
+  const source =
     game.settings.playlistMode === 'turns'
-      ? `Song ${round.index + 1} of ${game.totalRounds} · ${nameOf(round.ownerId)}’s pick`
-      : `Song ${round.index + 1} of ${game.totalRounds}`;
+      ? `${nameOf(round.ownerId)}’s pick`
+      : game.playlist?.name;
+  const kicker = [`Song ${round.number} of ${game.totalRounds}`, source]
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <TvSong
-      key={round.index}
-      track={round.track}
-      kicker={kicker}
-      playing={playing}
-      serverNow={serverNow}
-    >
-      {p.kind === 'reveal' && round.ratings ? (
-        <div className="tv-reveal">
-          <p className="tv-big">{round.mean?.toFixed(1) ?? '–'}</p>
-          <p className="tv-message">average</p>
-          <ul className="tv-ratings">
-            {Object.entries(round.ratings)
-              .sort((a, b) => b[1] - a[1])
-              .map(([id, score]) => (
-                <li key={id}>
-                  <PlayerAvatar id={id} />
-                  <span>{nameOf(id)}</span>
-                  <strong>{score}</strong>
-                </li>
-              ))}
-          </ul>
-        </div>
-      ) : (
-        <PlayerGrid
-          ids={game.participants}
-          nameOf={nameOf}
-          done={(id) => round.votedIds.includes(id)}
-        />
-      )}
-    </TvSong>
+    <div className="tv-with-scores">
+      <TvSong
+        key={round.index}
+        track={round.track}
+        kicker={kicker}
+        playing={playing}
+        serverNow={serverNow}
+        hearts={round.heartIds.length}
+      >
+        {p.kind === 'reveal' && (
+          <RateReveal game={game} round={round} nameOf={nameOf} you={SPECTATOR_ID} onTv />
+        )}
+      </TvSong>
+      <TvScoreboard game={game} nameOf={nameOf} votedIds={round.votedIds} />
+    </div>
   );
 }
 
@@ -327,33 +458,34 @@ function TvWho({
     );
   }
   if (p.kind === 'results') {
-    return <Standings ranking={game.ranking} scores={game.scores} nameOf={nameOf} />;
+    return (
+      <div className="tv-results">
+        <Standings ranking={game.ranking} scores={game.scores} nameOf={nameOf} />
+        <SongBySong game={game} nameOf={nameOf} you={SPECTATOR_ID} />
+      </div>
+    );
   }
   const round = game.rounds[p.index];
   if (!round) return null;
   const playing = p.kind === 'playing' ? { startsAt: p.startsAt, endsAt: p.endsAt } : null;
   return (
-    <TvSong
-      key={round.index}
-      track={round.track}
-      kicker={`Song ${round.index + 1} of ${game.totalRounds} · Who picked it?`}
-      playing={playing}
-      serverNow={serverNow}
-    >
-      {p.kind === 'reveal' && round.pickerId ? (
-        <div className="tv-reveal">
-          <p className="tv-message">Picked by</p>
-          <p className="tv-big">{nameOf(round.pickerId)}</p>
-          {round.score?.undetected && <p className="tv-message">Nobody saw it coming.</p>}
-        </div>
-      ) : (
-        <PlayerGrid
-          ids={game.participants}
-          nameOf={nameOf}
-          done={(id) => round.votedIds.includes(id)}
-        />
-      )}
-    </TvSong>
+    <div className="tv-with-scores">
+      <TvSong
+        key={round.index}
+        track={round.track}
+        kicker={`Song ${round.index + 1} of ${game.totalRounds} · Who picked it?`}
+        playing={playing}
+        serverNow={serverNow}
+      >
+        {p.kind === 'reveal' && <WhoReveal round={round} nameOf={nameOf} you={SPECTATOR_ID} />}
+      </TvSong>
+      <TvScoreboard
+        game={game}
+        nameOf={nameOf}
+        votedIds={round.votedIds}
+        hidden={game.settings.revealAt === 'end'}
+      />
+    </div>
   );
 }
 
@@ -408,16 +540,13 @@ function TvBracket({
             </div>
           </section>
         )}
-        {game.ranking && game.points && (
-          <Standings
-            title="Leaderboard"
-            ranking={game.ranking}
-            scores={Object.fromEntries(
-              Object.entries(game.points).map(([id, n]) => [id, `${n} pt${n === 1 ? '' : 's'}`]),
-            )}
-            nameOf={nameOf}
-          />
-        )}
+        <div className="tv-results">
+          <Podium game={game} nameOf={nameOf} />
+          <section className="card">
+            <h2>Who brought what</h2>
+            <SongOwners game={game} nameOf={nameOf} />
+          </section>
+        </div>
       </>
     );
   }
@@ -457,9 +586,6 @@ function TvBracket({
       <p className="tv-kicker">
         {roundName(m.round, game.totalRounds)} · Match {played.indexOf(m) + 1} of{' '}
         {game.songs.length - 1}
-        {p.kind === 'playing' &&
-          startIn > 0 &&
-          ` · Song ${p.side.toUpperCase()} starting in ${startIn}`}
       </p>
       <div className="tv-match">
         {card('a')}
@@ -479,13 +605,8 @@ function TvBracket({
         serverNow={serverNow}
         active={p.kind === 'playing'}
       />
-      {m.winner && m.tally ? (
-        <p className="tv-message tv-result">
-          {m.coinFlip
-            ? `A tie, ${m.tally.a}–${m.tally.b}. A coin flip decided it.`
-            : `${game.songs[m.winner === 'a' ? m.a : m.b]!.title} wins, ${Math.max(m.tally.a, m.tally.b)}–${Math.min(m.tally.a, m.tally.b)}`}
-        </p>
-      ) : (
+      <p className="tv-message tv-result">{matchStatus(game, m, startIn, now)}</p>
+      {!m.winner && (
         <PlayerGrid
           ids={game.participants}
           nameOf={nameOf}

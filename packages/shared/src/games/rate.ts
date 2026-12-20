@@ -2,6 +2,7 @@ import { isSongList, NOT_A_LIST, parseMusicLink } from '../music/links';
 import type { MusicSource } from '../music/links';
 import type { Playlist, Track } from '../music/types';
 import { createRng, normalizeSeed } from '../rng';
+import type { Standings } from '../standings';
 import { awardBonuses, computeAwards, type Award, type AwardsSummary } from './awards';
 
 /* ------------------------------------------------------------------------------------------------
@@ -633,13 +634,6 @@ export function roundPoints(game: RateGame, round: RateRound): Record<string, nu
     : consensusPoints(round, unscoredRater(game, round) ?? undefined);
 }
 
-export interface Standings {
-  /** Consensus: total points. Top Ratings: average rating your songs received. */
-  scores: Record<string, number>;
-  /** Participants best-first, with ties broken deterministically. */
-  ranking: string[];
-}
-
 /** Whether this game hands out Consensus bonus awards. */
 const awardsOn = (game: RateGame) =>
   game.settings.scoring === 'consensus' && game.settings.awards !== false;
@@ -765,6 +759,8 @@ export interface RateGameView {
   /** Running standings over revealed rounds. */
   scores: Record<string, number>;
   ranking: string[];
+  /** During a reveal: the standings from before this song, to show what it changed. */
+  previous: Standings | null;
   /** Streaks of 2+ still running over revealed songs (null when awards are off). */
   streaks: AwardsSummary['streaks'] | null;
 }
@@ -842,6 +838,7 @@ export function projectRate(game: RateGame, viewerId: string): RateGameView {
     rounds,
     scores,
     ranking,
+    previous: p.kind === 'reveal' ? standings(game, revealed - 1) : null,
     streaks: awards?.streaks ?? null,
   };
 }

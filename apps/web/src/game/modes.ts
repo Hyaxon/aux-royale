@@ -12,11 +12,18 @@ export interface GameMode {
   minPlayers: number;
   /** The current settings as short labels, most important first. */
   summary: (lobby: LobbyView) => string[];
+  /** Every setting that changes how it plays, for players to check (and ask the host about). */
+  details: (lobby: LobbyView) => [label: string, value: string][];
+  /** Something for players to get ready while they wait. */
+  tip: (lobby: LobbyView) => string | null;
   /** Something besides the player count that stops the game from starting. */
   blocker?: (lobby: LobbyView) => string | null;
 }
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** Only that there is one: what it is stays with the host until the game is over. */
+const seed = (s: { seed: string }): [string, string][] => (s.seed ? [['Seed', 'Custom']] : []);
 
 export const MODES: Record<GameType, GameMode> = {
   'rate-playlist': {
@@ -35,6 +42,38 @@ export const MODES: Record<GameType, GameMode> = {
       `${s.clipSeconds}s clips`,
       s.scoring === 'top-ratings' ? 'Top Ratings' : 'Consensus',
     ],
+    details: ({ rateSettings: s, players, hostId }) => {
+      const nameOf = (id: string | null) => players.find((p) => p.id === id)?.name;
+      const owner =
+        s.pickerMode === 'random'
+          ? 'A random player’s'
+          : s.pickerMode === 'host'
+            ? `${nameOf(hostId) ?? 'The host'}’s`
+            : nameOf(s.pickerId)
+              ? `${nameOf(s.pickerId)}’s`
+              : 'Not chosen yet';
+      return [
+        ...(s.playlistMode === 'turns'
+          ? ([
+              ['Playlists', 'Everyone brings one'],
+              ['Turns each', String(s.turnsPerPlayer)],
+            ] as [string, string][])
+          : ([
+              ['Playlist', owner],
+              ['Songs', String(s.songCount)],
+            ] as [string, string][])),
+        ['Clip length', `${s.clipSeconds} seconds`],
+        ['Scoring', s.scoring === 'top-ratings' ? 'Top Ratings' : 'Consensus'],
+        ...(s.scoring === 'consensus'
+          ? ([['Bonus awards', s.awards ? 'On' : 'Off']] as [string, string][])
+          : []),
+        ...seed(s),
+      ];
+    },
+    tip: ({ rateSettings: s }) =>
+      s.playlistMode === 'turns'
+        ? 'Have a public Spotify playlist, album or YouTube Music playlist ready for when the game starts.'
+        : null,
     blocker: ({ rateSettings: s, players }) =>
       s.playlistMode === 'single' &&
       s.pickerMode === 'player' &&
@@ -56,6 +95,18 @@ export const MODES: Record<GameType, GameMode> = {
       `${s.clipSeconds}s clips`,
       s.revealAt === 'end' ? 'Reveals at the end' : 'Reveals after each song',
     ],
+    details: ({ whoSettings: s }) => [
+      ['Songs each', String(s.picksPerPlayer)],
+      [
+        'Played from each player',
+        s.minPlayed === s.picksPerPlayer ? 'All' : `${s.minPlayed} to ${s.picksPerPlayer}`,
+      ],
+      ['Clip length', `${s.clipSeconds} seconds`],
+      ['Reveals', s.revealAt === 'end' ? 'At the end' : 'After each song'],
+      ['Unplayed picks', s.revealUnplayed ? 'Shown at the end' : 'Kept secret'],
+      ...seed(s),
+    ],
+    tip: () => 'Start thinking of songs nobody would expect from you.',
   },
   bracket: {
     name: 'Battle of the Bangers',
@@ -71,6 +122,13 @@ export const MODES: Record<GameType, GameMode> = {
       `${s.clipSeconds}s clips`,
       s.source === 'playlist' ? 'From playlists' : 'Picked by hand',
     ],
+    details: ({ bracketSettings: s }) => [
+      ['Songs come from', s.source === 'playlist' ? 'Everyone’s playlists' : 'Everyone’s picks'],
+      ['Songs each', String(s.songsPerPlayer)],
+      ['Clip length', `${s.clipSeconds} seconds`],
+      ...seed(s),
+    ],
+    tip: () => 'Bring your bangers. Only one song gets the crown.',
   },
 };
 

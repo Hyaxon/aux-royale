@@ -19,6 +19,7 @@ import {
   type WhoSettings,
 } from '@aux-royale/shared';
 import { Fold } from './Fold';
+import { GameDetails } from './GameDetails';
 import { GamePicker } from './GamePicker';
 import { ModeIcon } from './ModeIcon';
 import { MODES } from './modes';
@@ -45,6 +46,7 @@ export function SettingsPanel(props: Props) {
   const { lobby, isHost, send } = props;
   const mode = MODES[lobby.gameType];
   const Panel = PANELS[lobby.gameType];
+  const tip = mode.tip(lobby);
   if (!isHost) {
     return (
       <section className="card game-intro">
@@ -60,7 +62,9 @@ export function SettingsPanel(props: Props) {
             <li key={step}>{step}</li>
           ))}
         </ol>
-        <Panel {...props} />
+        <h3 className="setting-label">Settings</h3>
+        <GameDetails lobby={lobby} />
+        {tip && <p className="hint">{tip}</p>}
       </section>
     );
   }
@@ -82,41 +86,12 @@ function MoreOptions({ summary, children }: { summary: string[]; children: React
   );
 }
 
-function RateSettingsPanel({ lobby, isHost, send }: Props) {
+function RateSettingsPanel({ lobby, send }: Props) {
   const s = lobby.rateSettings;
   const update = (rate: Partial<RateSettings>) => send({ t: 'updateSettings', rate });
-  const nameOf = (id: string | null) => lobby.players.find((p) => p.id === id)?.name ?? 'someone';
 
   const turns = s.playlistMode === 'turns';
   const scoringName = s.scoring === 'top-ratings' ? 'Top Ratings' : 'Consensus';
-
-  if (!isHost) {
-    const whose =
-      s.pickerMode === 'host'
-        ? 'the host’s playlist'
-        : s.pickerMode === 'random'
-          ? 'a random player’s playlist'
-          : s.pickerId === lobby.you
-            ? 'your playlist'
-            : `${nameOf(s.pickerId)}’s playlist`;
-    const what = turns
-      ? `Everyone brings a playlist, ${s.turnsPerPlayer} turn${s.turnsPerPlayer === 1 ? '' : 's'} each`
-      : `${s.songCount} songs from ${whose}`;
-    return (
-      <>
-        <p className="muted settings-summary">
-          {what}, {clipLabel(s.clipSeconds).toLowerCase()} clips, {scoringName} scoring
-          {s.seed ? ', custom seed' : ''}.
-        </p>
-        {turns && (
-          <p className="hint">
-            Have a public Spotify playlist, album or YouTube Music playlist ready for when the game
-            starts.
-          </p>
-        )}
-      </>
-    );
-  }
 
   return (
     <>
@@ -259,27 +234,13 @@ function RateSettingsPanel({ lobby, isHost, send }: Props) {
   );
 }
 
-function WhoSettingsPanel({ lobby, isHost, send }: Props) {
+function WhoSettingsPanel({ lobby, send }: Props) {
   const s = lobby.whoSettings;
   const update = (who: Partial<WhoSettings>) => send({ t: 'updateSettings', who });
   const range =
     s.minPlayed === s.picksPerPlayer
       ? `all ${s.picksPerPlayer}`
       : `${s.minPlayed} to ${s.picksPerPlayer}`;
-
-  if (!isHost) {
-    return (
-      <>
-        <p className="muted settings-summary">
-          Everyone secretly picks {s.picksPerPlayer} song{s.picksPerPlayer === 1 ? '' : 's'};{' '}
-          {range} of each player’s get played, {clipLabel(s.clipSeconds).toLowerCase()} clips
-          {s.revealAt === 'end' ? ', reveals saved for the end' : ''}
-          {s.seed ? ', custom seed' : ''}.
-        </p>
-        <p className="hint">Start thinking of songs nobody would expect from you.</p>
-      </>
-    );
-  }
 
   return (
     <>
@@ -369,24 +330,10 @@ function WhoSettingsPanel({ lobby, isHost, send }: Props) {
   );
 }
 
-function BracketSettingsPanel({ lobby, isHost, send }: Props) {
+function BracketSettingsPanel({ lobby, send }: Props) {
   const s = lobby.bracketSettings;
   const update = (bracket: Partial<BracketSettings>) => send({ t: 'updateSettings', bracket });
   const songs = `${s.songsPerPlayer} song${s.songsPerPlayer === 1 ? '' : 's'}`;
-
-  if (!isHost) {
-    return (
-      <>
-        <p className="muted settings-summary">
-          {s.source === 'playlist'
-            ? `Everyone brings a playlist; ${songs} from each go into the bracket`
-            : `Everyone picks ${songs} for the bracket`}
-          , {clipLabel(s.clipSeconds).toLowerCase()} clips{s.seed ? ', custom seed' : ''}.
-        </p>
-        <p className="hint">Bring your bangers. Only one song gets the crown.</p>
-      </>
-    );
-  }
 
   return (
     <>

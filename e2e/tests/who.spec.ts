@@ -12,7 +12,7 @@ test('three players complete a game of Who Picked It?', async ({ browser }) => {
   await pickGame(alice.page, 'Who Picked It?');
   await alice.page.getByLabel('Number of songs per player').fill('1');
   await alice.page.getByLabel('Number of songs per player').press('Enter');
-  await expect(bob.page.getByText(/picks 1 song;/)).toBeVisible();
+  await expect(bob.page.locator('.game-details')).toContainText('Songs each1');
   await alice.page.getByRole('button', { name: 'Start game' }).click();
 
   // Each player searches for a song, adds it and locks in.

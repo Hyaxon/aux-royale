@@ -173,6 +173,12 @@ export interface ReducerContext {
 }
 
 /** What one particular player is allowed to see. */
+/** What the server knows about TVs: not part of the lobby's own state. */
+export interface TvInfo {
+  on: boolean;
+  key: string | null;
+}
+
 export interface LobbyView {
   code: string;
   you: string;
@@ -182,6 +188,10 @@ export interface LobbyView {
   whoSettings: WhoSettings;
   bracketSettings: BracketSettings;
   game: RateGameView | WhoGameView | BracketGameView | null;
+  /** A TV is showing this lobby: it plays the music, so players' devices become controllers. */
+  tvOn: boolean;
+  /** Starts TV mode. Only the host gets it, and only in the lobby. */
+  tvKey: string | null;
   players: {
     id: string;
     name: string;
@@ -545,7 +555,11 @@ export function nextDeadline(state: LobbyState): number | null {
 }
 
 /** Per-player view: strips secrets such as session tokens. */
-export function projectLobby(state: LobbyState, viewerId: string): LobbyView {
+export function projectLobby(
+  state: LobbyState,
+  viewerId: string,
+  tv: TvInfo = { on: false, key: null },
+): LobbyView {
   return {
     code: state.code,
     you: viewerId,
@@ -571,6 +585,8 @@ export function projectLobby(state: LobbyState, viewerId: string): LobbyView {
         : state.game.type === 'who-picked'
           ? projectWho(state.game, viewerId)
           : projectRate(state.game, viewerId),
+    tvOn: tv.on,
+    tvKey: viewerId === state.hostId && !state.game ? tv.key : null,
     players: state.players.map((p) => ({
       id: p.id,
       name: p.name,

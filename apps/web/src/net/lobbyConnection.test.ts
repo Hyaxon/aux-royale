@@ -48,6 +48,8 @@ const lobby = {
   whoSettings: DEFAULT_WHO_SETTINGS,
   bracketSettings: DEFAULT_BRACKET_SETTINGS,
   game: null,
+  tvOn: false,
+  tvKey: null,
   players: [],
 };
 const welcome = { t: 'welcome', protocol: 1, playerId: 'p1', sessionToken: 'tok', lobby };

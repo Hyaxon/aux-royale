@@ -28,6 +28,7 @@ const CLOSED_MESSAGES: Record<Extract<ConnectionStatus, { kind: 'closed' }>['rea
   replaced: "You've got this lobby open in another tab.",
   protocol: "There's a new version. Refresh to keep playing.",
   left: 'You left the lobby.',
+  tv_denied: 'Only the host can start TV mode.',
 };
 
 export function LobbyPage({ code }: { code: string }) {
@@ -151,14 +152,22 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
           >
             Leave lobby
           </button>
-          <a className="btn" href={`/${code}/tv`} target="_blank" rel="noreferrer">
-            TV mode
-          </a>
+          {lobby?.tvKey && (
+            <a className="btn" href={`/${code}/tv#${lobby.tvKey}`} target="_blank" rel="noreferrer">
+              TV mode
+            </a>
+          )}
           <button className="btn" onClick={copyInvite}>
             {copied ? 'Copied' : 'Copy invite link'}
           </button>
         </div>
       </header>
+      {lobby?.tvKey && (
+        <p className="muted small tv-hint">
+          TV on another device? Open {location.host}/{code}/tv there and enter{' '}
+          <strong>{lobby.tvKey}</strong>.
+        </p>
+      )}
 
       <ConnectionBanner status={status} />
       {error && (

@@ -13,7 +13,10 @@ export type ConnectionStatus =
   | { kind: 'open' }
   | { kind: 'reconnecting'; attempt: number; inMs: number }
   /** Terminal: we will not reconnect. */
-  | { kind: 'closed'; reason: 'no_such_lobby' | 'kicked' | 'replaced' | 'protocol' | 'left' };
+  | {
+      kind: 'closed';
+      reason: 'no_such_lobby' | 'kicked' | 'replaced' | 'protocol' | 'left' | 'tv_denied';
+    };
 
 interface StoredSession {
   playerId: string;
@@ -33,8 +36,11 @@ export interface SocketLike {
 export interface LobbyConnectionOptions {
   code: string;
   name: string;
-  /** TV mode: watch without a seat (sends `watch`, never `hello`; nothing is saved). */
-  watch?: boolean;
+  /**
+   * TV mode: watch without a seat (sends `watch`, never `hello`), using the host's TV key. Empty
+   * when this TV was let in before and is only coming back.
+   */
+  tvKey?: string | null;
   onMessage: (msg: ServerMessage) => void;
   onStatus: (status: ConnectionStatus) => void;
   /** Injected for tests. */
@@ -50,10 +56,13 @@ const TERMINAL_CLOSE: Record<number, Extract<ConnectionStatus, { kind: 'closed' 
   4001: 'kicked',
   4002: 'replaced',
   4400: 'protocol',
+  4403: 'tv_denied',
 };
 const BASE_DELAY_MS = 500;
 const MAX_DELAY_MS = 15_000;
 
+/** Lets a TV that the host let in come back after a dropped connection or a reload. */
+export const tvSessionKey = (code: string) => `aux:tv:${code}`;
 export const sessionKey = (code: string) => `aux:session:${code}`;
 /** One-time host claim saved by whoever created the lobby on this device. */
 export const hostClaimKey = (code: string) => `aux:hostClaim:${code}`;
@@ -87,7 +96,7 @@ export class LobbyConnection {
         : '',
       random: Math.random,
       schedule: (fn, ms) => setTimeout(fn, ms),
-      watch: false,
+      tvKey: null,
       ...options,
     };
   }
@@ -128,6 +137,7 @@ export class LobbyConnection {
   private stop(reason: Extract<ConnectionStatus, { kind: 'closed' }>['reason']) {
     this.stopped = true;
     if (reason !== 'replaced') this.opts.storage.removeItem(sessionKey(this.opts.code));
+    if (reason === 'tv_denied') this.opts.storage.removeItem(tvSessionKey(this.opts.code));
     try {
       this.socket?.close(1000);
     } catch {
@@ -144,8 +154,14 @@ export class LobbyConnection {
     this.socket = socket;
 
     socket.onopen = () => {
-      if (this.opts.watch) {
-        this.send({ t: 'watch', protocol: PROTOCOL_VERSION });
+      if (this.opts.tvKey !== null) {
+        const resume = this.opts.storage.getItem(tvSessionKey(this.opts.code));
+        this.send({
+          t: 'watch',
+          protocol: PROTOCOL_VERSION,
+          key: this.opts.tvKey,
+          ...(resume && { resume }),
+        });
         return;
       }
       const session = this.loadSession();
@@ -180,6 +196,7 @@ export class LobbyConnection {
         this.bestRtt = Infinity;
         this.pingsLeft = 5;
         this.ping();
+        this.opts.storage.setItem(tvSessionKey(this.opts.code), msg.resume);
         onStatus({ kind: 'open' });
       }
       if (msg.t === 'welcome') {
