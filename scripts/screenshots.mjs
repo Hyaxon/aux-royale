@@ -53,6 +53,8 @@ const page = await context.newPage();
 /** Capture what's on screen at both sizes, each tall enough to show the whole page. */
 async function shoot(name) {
   await page.mouse.move(0, 0);
+  // Covers still loading would show up as gaps.
+  await page.waitForFunction(() => [...globalThis.document.images].every((i) => i.complete));
   for (const [size, width] of Object.entries(SIZES)) {
     await page.setViewportSize({ width, height: 600 });
     const height = await page.evaluate(() => globalThis.document.documentElement.scrollHeight);
