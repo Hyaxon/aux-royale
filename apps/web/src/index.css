@@ -2385,3 +2385,203 @@ html:has(.tv) {
 .tv .game-details {
   font-size: 1.3em;
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * Know Your Friends
+ * ------------------------------------------------------------------------------------------- */
+/* One line whatever the title, so the spots below never move. */
+.rank-prompt {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rating-pad.spot-pad {
+  grid-template-columns: repeat(5, 1fr);
+}
+.rank-list,
+.round-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.rank-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.rank-song,
+.rank-empty {
+  flex: 1;
+  min-width: 0;
+  height: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 0.75rem;
+  border-radius: var(--r-nested);
+  border: 1px solid transparent;
+}
+.rank-song {
+  font: inherit;
+  text-align: left;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+}
+.rank-song .track-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.95rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank-song:hover {
+  border-color: var(--text);
+}
+.rank-song[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.rank-empty {
+  border: 1px dashed #3e3e3e;
+  font-size: 0.85rem;
+}
+.rank-closest {
+  margin: 0;
+  font-weight: 700;
+}
+.rank-scroll {
+  overflow-x: auto;
+}
+.rank-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+}
+.rank-table th,
+.rank-table td {
+  padding: 0.4rem 0.35rem;
+}
+.rank-table thead .avatar {
+  margin: 0 auto;
+}
+.rank-name {
+  display: block;
+  max-width: 4.5rem;
+  margin: 0.2rem auto 0;
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank-table tbody tr {
+  border-top: 1px solid var(--line);
+}
+.rank-table tbody th {
+  width: 100%;
+  min-width: 8rem;
+  max-width: 0;
+  text-align: left;
+  font-weight: 400;
+}
+.rank-table tbody th span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank-table tbody td:not(.rank) {
+  min-width: 3rem;
+  color: var(--muted);
+  font-weight: 700;
+}
+.rank-table tbody td.exact {
+  color: var(--accent);
+}
+.rank-table tfoot tr {
+  border-top: 1px solid var(--line);
+}
+.rank-table tfoot th {
+  text-align: left;
+}
+.rank-table tfoot td {
+  font-weight: 800;
+}
+.round-list {
+  gap: 1rem;
+}
+.round-list .picks-owner {
+  margin: 0 0 0.35rem;
+}
+.round-order {
+  margin: 0;
+  padding-left: 1.4rem;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+.tv-lineup {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(0.5rem, 1.2vw, 1.25rem);
+}
+.tv-lineup li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  color: var(--muted);
+  font-weight: 700;
+}
+.tv-lineup li.playing {
+  color: var(--text);
+}
+.tv-lineup img,
+.tv-lineup-art {
+  width: 100%;
+  max-width: 18vh;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+  display: grid;
+  place-items: center;
+  font-size: 1.6em;
+}
+.tv-lineup li.playing img,
+.tv-lineup li.playing .tv-lineup-art {
+  outline: 2px solid var(--accent);
+}
+.tv-lineup-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv .rank-name {
+  font-size: 1rem;
+  max-width: 6rem;
+}
+/* Nobody can scroll a TV: a full lobby's columns share the width, and rows stay short. */
+.tv .rank-table {
+  table-layout: fixed;
+}
+.tv .rank-table th,
+.tv .rank-table td {
+  padding: 0.25rem 0.15rem;
+}
+.tv .rank-col-spot {
+  width: 5%;
+}
+.tv .rank-col-song {
+  width: 27%;
+}
+.tv .rank-table tbody th,
+.tv .rank-table tbody td:not(.rank) {
+  width: auto;
+  min-width: 0;
+}

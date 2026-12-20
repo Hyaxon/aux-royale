@@ -5,6 +5,8 @@ import {
   BRACKET_SONGS_MIN,
   CLIP_SECONDS_OPTIONS,
   HIDDEN_SEED,
+  JUDGE_TURNS_MAX,
+  JUDGE_TURNS_MIN,
   SONG_COUNT_MAX,
   SONG_COUNT_MIN,
   PICKS_MAX,
@@ -13,6 +15,7 @@ import {
   TURNS_MIN,
   type BracketSettings,
   type ClientMessage,
+  type FriendsSettings,
   type GameType,
   type LobbyView,
   type RateSettings,
@@ -36,6 +39,7 @@ const PANELS: Record<GameType, (props: Props) => ReactNode> = {
   'rate-playlist': RateSettingsPanel,
   'who-picked': WhoSettingsPanel,
   bracket: BracketSettingsPanel,
+  'know-your-friends': FriendsSettingsPanel,
 };
 
 /**
@@ -136,18 +140,11 @@ function RateSettingsPanel({ lobby, send }: Props) {
               onChange={(pickerMode) => update({ pickerMode })}
             />
             {s.pickerMode === 'player' && (
-              <select
-                value={s.pickerId ?? ''}
-                onChange={(e) => update({ pickerId: e.target.value || null })}
-                aria-label="Player whose playlist to use"
-              >
-                <option value="">Choose a player…</option>
-                {lobby.players.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <PlayerSelect
+                lobby={lobby}
+                value={s.pickerId}
+                onChange={(pickerId) => update({ pickerId })}
+              />
             )}
           </Field>
 
@@ -385,6 +382,96 @@ function BracketSettingsPanel({ lobby, send }: Props) {
         </Field>
       </MoreOptions>
     </>
+  );
+}
+
+function FriendsSettingsPanel({ lobby, send }: Props) {
+  const s = lobby.friendsSettings;
+  const update = (friends: Partial<FriendsSettings>) => send({ t: 'updateSettings', friends });
+
+  return (
+    <>
+      <Field label="Songs come from">
+        <Segmented
+          label="Songs come from"
+          value={s.source}
+          options={[
+            { value: 'judge', label: 'The judge' },
+            { value: 'player', label: 'Pick a player' },
+            { value: 'random', label: 'Random player' },
+          ]}
+          onChange={(source) => update({ source })}
+        />
+        {s.source === 'player' && (
+          <PlayerSelect
+            lobby={lobby}
+            value={s.pickerId}
+            onChange={(pickerId) => update({ pickerId })}
+          />
+        )}
+        <p className="hint">
+          {s.source === 'judge'
+            ? 'Everyone brings a playlist. Yours plays when you’re the judge.'
+            : 'One playlist supplies the songs for every round.'}
+        </p>
+      </Field>
+
+      <Field label="Turns each as judge">
+        <NumberStepper
+          value={s.turnsPerPlayer}
+          min={JUDGE_TURNS_MIN}
+          max={JUDGE_TURNS_MAX}
+          label="turns each as judge"
+          onChange={(turnsPerPlayer) => update({ turnsPerPlayer })}
+        />
+      </Field>
+
+      <MoreOptions
+        summary={[`${clipLabel(s.clipSeconds)} clips`, s.seed ? 'Custom seed' : 'Random draw']}
+      >
+        <Field label="Clip length">
+          <Segmented
+            label="Clip length"
+            value={s.clipSeconds}
+            options={CLIP_SECONDS_OPTIONS.map((c) => ({ value: c, label: clipLabel(c) }))}
+            onChange={(clipSeconds) => update({ clipSeconds })}
+          />
+          <p className="hint">Each round plays five clips back to back.</p>
+        </Field>
+
+        <Field label="Seed (optional)">
+          <SeedInput
+            value={s.seed === HIDDEN_SEED ? '' : s.seed}
+            onCommit={(seed) => update({ seed })}
+          />
+        </Field>
+      </MoreOptions>
+    </>
+  );
+}
+
+function PlayerSelect({
+  lobby,
+  value,
+  onChange,
+}: {
+  lobby: LobbyView;
+  value: string | null;
+  onChange: (id: string | null) => void;
+}) {
+  return (
+    <select
+      value={value ?? ''}
+      onChange={(e) => onChange(e.target.value || null)}
+      aria-label="Player whose playlist to use"
+    >
+      <option value="">Choose a player…</option>
+      {lobby.players.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name}
+        </option>
+      ))}
+    </select>
   );
 }
 

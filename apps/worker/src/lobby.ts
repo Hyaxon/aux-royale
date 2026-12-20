@@ -3,6 +3,7 @@ import {
   createLobby,
   defaultAvatar,
   freeColor,
+  friendsSongsToDraw,
   isAvatar,
   isPlayerColor,
   isLobbyIdle,
@@ -177,11 +178,7 @@ export class Lobby extends DurableObject<Env> {
     if (action.type === 'leave') ws.close(1000, 'left');
     this.broadcast();
 
-    const game = result.state.game;
-    const entry =
-      game?.type === 'rate-playlist' || game?.type === 'bracket'
-        ? game.entries[playerId]
-        : undefined;
+    const entry = playlistGame(result.state)?.entries[playerId];
     if (action.type === 'submitPlaylist' && entry?.status === 'loading') {
       this.ctx.waitUntil(this.loadGamePlaylist(playerId, entry.url));
     }
@@ -240,14 +237,19 @@ export class Lobby extends DurableObject<Env> {
 
   /** Read a YouTube playlist and match its first batch of songs; the alarm does the rest. */
   private async startYouTube(playerId: string, url: string, playlistId: string) {
-    const game = this.state?.game;
-    if (game?.type !== 'rate-playlist' && game?.type !== 'bracket') return;
+    const game = playlistGame(this.state);
+    if (!game) return;
     try {
       const started = await startMatchJob(this.env, {
         playerId,
         url,
         playlistId,
-        need: game.type === 'bracket' ? game.settings.songsPerPlayer : songsToDraw(game),
+        need:
+          game.type === 'bracket'
+            ? game.settings.songsPerPlayer
+            : game.type === 'know-your-friends'
+              ? friendsSongsToDraw(game)
+              : songsToDraw(game),
         seed: game.seed,
       });
       if (!started.ok) {
@@ -274,11 +276,7 @@ export class Lobby extends DurableObject<Env> {
 
   /** Keep, finish or drop a matching job after a step. */
   private async afterStep(job: MatchJob) {
-    const game = this.state?.game;
-    const entry =
-      game?.type === 'rate-playlist' || game?.type === 'bracket'
-        ? game.entries[job.playerId]
-        : undefined;
+    const entry = playlistGame(this.state)?.entries[job.playerId];
     const current = entry?.status === 'loading' && entry.url === job.url;
     // The job for the player's current link wins; a stale one only ever removes itself.
     const stored = this.jobs[job.playerId];
@@ -577,6 +575,12 @@ export class Lobby extends DurableObject<Env> {
   }
 }
 
+/** The running game, if it's one that players bring playlists to. */
+function playlistGame(state: LobbyState | undefined) {
+  const game = state?.game;
+  return game && game.type !== 'who-picked' ? game : undefined;
+}
+
 function toAction(
   msg: Exclude<ClientMessage, { t: 'hello' | 'ping' | 'addPick' | 'watch' }>,
   playerId: string,
@@ -591,6 +595,7 @@ function toAction(
         ...(msg.rate && { rate: msg.rate }),
         ...(msg.who && { who: msg.who }),
         ...(msg.bracket && { bracket: msg.bracket }),
+        ...(msg.friends && { friends: msg.friends }),
       };
     case 'removePick':
       return { type: 'removePick', by, trackId: msg.trackId };
@@ -600,6 +605,8 @@ function toAction(
       return { type: 'vote', by, index: msg.index, guessId: msg.guessId };
     case 'bracketVote':
       return { type: 'bracketVote', by, match: msg.match, side: msg.side };
+    case 'placeSong':
+      return { type: 'placeSong', by, round: msg.round, song: msg.song, spot: msg.spot };
     case 'startGame':
       return {
         type: 'startGame',
@@ -668,6 +675,7 @@ export function migrate(stored: LobbyState): LobbyState {
       clipSeconds: normalizeClipSeconds(stored.whoSettings?.clipSeconds),
     },
     bracketSettings: { ...base.bracketSettings, ...stored.bracketSettings },
+    friendsSettings: { ...base.friendsSettings, ...stored.friendsSettings },
     game,
   };
 }
