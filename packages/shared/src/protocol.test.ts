@@ -31,6 +31,8 @@ describe('parseServerMessage', () => {
         whoSettings: DEFAULT_WHO_SETTINGS,
         bracketSettings: DEFAULT_BRACKET_SETTINGS,
         game: null,
+        tvOn: false,
+        tvKey: null,
         players: [
           {
             id: 'a',
@@ -59,6 +61,8 @@ describe('parseServerMessage', () => {
         bracketSettings: DEFAULT_BRACKET_SETTINGS,
         // Stand-in for a long game's worth of rounds.
         game: { rounds: Array.from({ length: 50 }, (_, i) => ({ title: 'x'.repeat(200), i })) },
+        tvOn: false,
+        tvKey: null,
         players: [
           {
             id: 'a',

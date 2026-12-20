@@ -1,5 +1,6 @@
 import type { Track } from '../music/types';
 import { createRng, normalizeSeed } from '../rng';
+import type { Standings } from '../standings';
 import { CLIP_SECONDS_OPTIONS, clipMs, REVEAL_MS, START_LEAD_MS, type RateContext } from './rate';
 
 /* ------------------------------------------------------------------------------------------------
@@ -371,6 +372,8 @@ export interface WhoGameView {
   rounds: WhoRoundView[];
   scores: Record<string, number>;
   ranking: string[];
+  /** During a reveal: the standings from before this song, to show what it changed. */
+  previous: Standings | null;
   /**
    * At the end: everyone's picks, and how many of each were played. With `revealUnplayed` off,
    * only the songs that were played, plus the viewer's own unplayed picks (other players'
@@ -449,6 +452,7 @@ export function projectWho(game: WhoGame, viewerId: string): WhoGameView {
     }),
     scores,
     ranking,
+    previous: p.kind === 'reveal' && revealed > 0 ? whoStandings(game, revealed - 1) : null,
     allPicks: over ? endPicks(game, viewerId) : null,
     playedCounts: over ? playedCounts : null,
   };

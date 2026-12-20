@@ -112,17 +112,7 @@ await page.getByLabel('Number of songs').press('Enter');
 await page.getByRole('radio', { name: '15s' }).click();
 await shoot('lobby');
 
-// TV mode, watching the same lobby.
-const tvContext = await browser.newContext({
-  viewport: { width: 1280, height: 720 },
-  deviceScaleFactor: 2,
-  colorScheme: 'dark',
-});
-const tv = await tvContext.newPage();
-await tv.goto(`${base}/${code}/tv`);
-await tv.getByRole('button', { name: 'Start TV mode' }).click();
-
-// 2. A short Rate the Playlist game: a song playing (also on the TV), then the results.
+// 2. A short Rate the Playlist game: a song playing, then the results.
 await page.getByLabel('Seed').fill('readme');
 await page.getByLabel('Seed').press('Enter');
 await page.getByRole('button', { name: 'Start game' }).click();
@@ -142,13 +132,6 @@ for (const [i, [mine, riley, jordan]] of ratings.entries()) {
   if (i === 0) {
     await countInOver();
     await shoot('rating');
-    // Show the address players would really see, not this machine's.
-    await tv.locator('.tv-join').evaluate((el) => {
-      el.firstChild.textContent = 'Join at aux.hyaxon.dev';
-      el.childNodes[1].textContent = '';
-    });
-    await tv.screenshot({ path: out('desktop', 'tv') });
-    console.log('wrote docs/screenshots/desktop/tv.png');
   }
   await page.getByRole('button', { name: 'Skip to reveal' }).click();
   await page.getByRole('heading', { name: 'Ratings' }).waitFor();
@@ -224,5 +207,51 @@ await page.getByRole('heading', { name: 'Host a game' }).waitFor();
 await page.waitForLoadState('networkidle');
 await shoot('home');
 
-for (const b of bots) b.close();
+// 6. TV mode, in its own lobby since it turns players' screens into controllers.
+await page.getByRole('button', { name: 'Rate the Playlist' }).click();
+await page.waitForURL(/\/[A-Z0-9]{5}$/);
+const tvCode = new URL(page.url()).pathname.slice(1);
+await page.getByText('(you)').waitFor();
+const tvBots = [];
+for (const name of ['Riley', 'Jordan', 'Alex']) tvBots.push(await joinBot(tvCode, name));
+const tvContext = await browser.newContext({
+  viewport: { width: 1280, height: 720 },
+  deviceScaleFactor: 2,
+  colorScheme: 'dark',
+});
+const tv = await tvContext.newPage();
+await tv.goto(base + (await page.getByRole('link', { name: 'TV mode' }).getAttribute('href')));
+await tv.getByRole('button', { name: 'Start TV mode' }).click();
+await tv.getByText('Waiting for the host to start').waitFor();
+await page.getByRole('button', { name: 'Start game' }).click();
+await page.getByLabel('Playlist or album link').fill(PLAYLIST);
+await page.getByRole('button', { name: 'Use this playlist' }).click();
+const tvRatings = [
+  [5, 9, 7, 8],
+  [8, 2, 9, 7],
+];
+for (const [i, [mine, ...others]] of tvRatings.entries()) {
+  await tv.getByText(`Song ${i + 1} of`).waitFor({ timeout: 20_000 });
+  await page.getByRole('radio', { name: String(mine), exact: true }).click();
+  for (const [b, score] of others.entries()) tvBots[b].send({ t: 'rate', index: i, score });
+  await tv.locator('.tv-voted').nth(3).waitFor(); // all four are in
+  if (i === 0) {
+    await page.setViewportSize({ width: SIZES.mobile, height: 480 });
+    await page.screenshot({ path: out('mobile', 'controller') });
+    console.log('wrote docs/screenshots/mobile/controller.png');
+  }
+  await page.getByRole('button', { name: 'Skip to reveal' }).click();
+  await tv.locator('.number-line').waitFor();
+  if (i === 0) await page.getByRole('button', { name: 'Next song' }).click();
+}
+// Show the address players would really see, not this machine's.
+await tv.locator('.tv-join').evaluate((el) => {
+  el.firstChild.textContent = 'Join at aux.hyaxon.dev';
+  el.childNodes[1].textContent = '';
+});
+await tv.waitForFunction(() => [...globalThis.document.images].every((i) => i.complete));
+await tv.screenshot({ path: out('desktop', 'tv'), animations: 'disabled' });
+console.log('wrote docs/screenshots/desktop/tv.png');
+
+for (const b of [...bots, ...tvBots]) b.close();
 await browser.close();

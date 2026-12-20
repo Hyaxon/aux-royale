@@ -22,7 +22,9 @@ import {
   type LobbyState,
   type ProtocolErrorCode,
   type ServerMessage,
+  type TvInfo,
 } from '@aux-royale/shared';
+import { generateLobbyCode } from './codes';
 import { loadPlaylist } from './music/playlistRoute';
 import { loadTrack } from './music/trackRoutes';
 import {
@@ -44,7 +46,13 @@ interface Attachment {
   spectator?: boolean;
 }
 
-const CLOSE = { NO_LOBBY: 4404, PROTOCOL: 4400, KICKED: 4001, REPLACED: 4002 } as const;
+const CLOSE = {
+  NO_LOBBY: 4404,
+  PROTOCOL: 4400,
+  KICKED: 4001,
+  REPLACED: 4002,
+  TV_DENIED: 4403,
+} as const;
 const STORAGE_KEY = 'lobby';
 /** Per-socket message limits: plenty for tapping ratings, not enough to flood a lobby. */
 const MESSAGE_BURST = 20;
@@ -55,10 +63,28 @@ const LOOKUPS_PER_SECOND = 0.5;
 const CLAIM_KEY = 'hostClaim';
 /** YouTube playlists still being matched to Spotify, by player. */
 const JOBS_KEY = 'youtubeJobs';
+const TV_KEY = 'tv';
+/** TVs remembered so they can come back after a drop. */
+const TV_PASSES_KEPT = MAX_SPECTATORS * 2;
 /** Pause between matching steps, so a lobby never spins. */
 const STEP_DELAY_MS = 300;
 /** The creator must connect within this window for their host claim to count. */
 const HOST_CLAIM_TTL_MS = 10 * 60_000;
+
+/** Who may show this lobby on a TV. */
+interface TvAccess {
+  /** Shown to the host only. Changes when the host does. */
+  key: string;
+  hostId: string | null;
+  /** Passes of TVs that were let in. */
+  passes: string[];
+}
+
+const newTvAccess = (hostId: string | null): TvAccess => ({
+  key: generateLobbyCode(),
+  hostId,
+  passes: [],
+});
 
 interface HostClaim {
   token: string;
@@ -73,6 +99,7 @@ interface HostClaim {
 export class Lobby extends DurableObject<Env> {
   private state: LobbyState | undefined;
   private jobs: Record<string, MatchJob> = {};
+  private tv: TvAccess = newTvAccess(null);
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -80,6 +107,9 @@ export class Lobby extends DurableObject<Env> {
       const stored = await ctx.storage.get<LobbyState>(STORAGE_KEY);
       this.state = stored && migrate(stored);
       this.jobs = (await ctx.storage.get<Record<string, MatchJob>>(JOBS_KEY)) ?? {};
+      const tv = await ctx.storage.get<TvAccess>(TV_KEY);
+      if (tv) this.tv = tv;
+      else if (this.state) await this.saveTv(newTvAccess(this.state.hostId));
     });
   }
 
@@ -358,7 +388,7 @@ export class Lobby extends DurableObject<Env> {
       protocol: PROTOCOL_VERSION,
       playerId,
       sessionToken,
-      lobby: projectLobby(result.state, playerId),
+      lobby: projectLobby(result.state, playerId, this.tvInfo()),
     });
     this.broadcast(ws);
   }
@@ -372,6 +402,11 @@ export class Lobby extends DurableObject<Env> {
   }
 
   private async handleGone(ws: WebSocket) {
+    if (this.isSpectator(ws)) {
+      ws.serializeAttachment({} satisfies Attachment);
+      this.broadcast(ws); // the last TV leaving gives players their sound back
+      return;
+    }
     const playerId = this.playerOf(ws);
     if (!playerId || !this.state) return;
     ws.serializeAttachment({} satisfies Attachment);
@@ -420,12 +455,22 @@ export class Lobby extends DurableObject<Env> {
     }
     this.state = undefined;
     this.jobs = {};
+    this.tv = newTvAccess(null);
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
   }
 
+  private async saveTv(tv: TvAccess) {
+    this.tv = tv;
+    await this.ctx.storage.put(TV_KEY, tv);
+  }
+
   private async commit(state: LobbyState) {
     this.state = state;
+    // A former host's key stops working; TVs already in stay.
+    if (state.hostId !== this.tv.hostId) {
+      await this.saveTv({ ...newTvAccess(state.hostId), passes: this.tv.passes });
+    }
     await this.ctx.storage.put(STORAGE_KEY, state);
     let deadline = nextDeadline(state);
     // Matching YouTube playlists continues on the alarm, soon.
@@ -447,17 +492,23 @@ export class Lobby extends DurableObject<Env> {
   /** Send every joined socket its own projected view. */
   private broadcast(except?: WebSocket) {
     if (!this.state) return;
+    const tv = this.tvInfo();
     let publicView: ReturnType<typeof projectLobby> | null = null;
     for (const s of this.ctx.getWebSockets()) {
       if (s === except) continue;
       if (this.isSpectator(s)) {
-        publicView ??= projectLobby(this.state, SPECTATOR_ID);
+        publicView ??= projectLobby(this.state, SPECTATOR_ID, tv);
         this.send(s, { t: 'lobby', lobby: publicView });
         continue;
       }
       const id = this.playerOf(s);
-      if (id) this.send(s, { t: 'lobby', lobby: projectLobby(this.state, id) });
+      if (id) this.send(s, { t: 'lobby', lobby: projectLobby(this.state, id, tv) });
     }
+  }
+
+  /** (A TV that's closing is unmarked first, in handleGone.) */
+  private tvInfo(): TvInfo {
+    return { on: this.ctx.getWebSockets().some((s) => this.isSpectator(s)), key: this.tv.key };
   }
 
   private isSpectator(ws: WebSocket): boolean {
@@ -465,7 +516,7 @@ export class Lobby extends DurableObject<Env> {
   }
 
   /** TV mode: watch without a seat. Never a player, voter or host; just the public view. */
-  private handleWatch(ws: WebSocket, msg: Extract<ClientMessage, { t: 'watch' }>) {
+  private async handleWatch(ws: WebSocket, msg: Extract<ClientMessage, { t: 'watch' }>) {
     if (!this.state) return;
     if (msg.protocol !== PROTOCOL_VERSION) {
       this.sendError(ws, 'bad_message', 'Please reload the page to get the latest version.');
@@ -473,6 +524,20 @@ export class Lobby extends DurableObject<Env> {
       return;
     }
     if (this.playerOf(ws)) return this.sendError(ws, 'bad_message', 'Already joined as a player.');
+    // Only the host can start TV mode, and only from the lobby. Coming back is fine any time.
+    const back = msg.resume !== undefined && this.tv.passes.includes(msg.resume);
+    if (!back) {
+      const denied = this.state.game
+        ? 'TV mode starts from the lobby, before the game.'
+        : msg.key !== this.tv.key
+          ? 'Only the host can start TV mode. Check the TV code with them.'
+          : null;
+      if (denied) {
+        this.sendError(ws, 'tv_denied', denied);
+        ws.close(CLOSE.TV_DENIED, 'tv_denied');
+        return;
+      }
+    }
     const screens = this.ctx.getWebSockets().filter((s) => s !== ws && this.isSpectator(s)).length;
     if (screens >= MAX_SPECTATORS) {
       return this.sendError(
@@ -482,11 +547,21 @@ export class Lobby extends DurableObject<Env> {
       );
     }
     ws.serializeAttachment({ spectator: true } satisfies Attachment);
+    const resume = back ? msg.resume! : crypto.randomUUID();
+    if (!back) {
+      await this.saveTv({
+        ...this.tv,
+        passes: [...this.tv.passes, resume].slice(-TV_PASSES_KEPT),
+      });
+    }
     this.send(ws, {
       t: 'watching',
       protocol: PROTOCOL_VERSION,
-      lobby: projectLobby(this.state, SPECTATOR_ID),
+      resume,
+      lobby: projectLobby(this.state, SPECTATOR_ID, this.tvInfo()),
     });
+    // Players' devices go quiet and turn into controllers.
+    this.broadcast(ws);
   }
 
   private send(ws: WebSocket, msg: ServerMessage) {

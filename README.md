@@ -30,7 +30,7 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
 
 **TV mode**
 
-<img src="docs/screenshots/desktop/tv.png" alt="TV mode: the song playing, big, for a shared screen" width="100%">
+<img src="docs/screenshots/desktop/tv.png" alt="TV mode: everyone’s ratings on a line, next to the scoreboard with points gained and places moved" width="100%">
 
 </details>
 
@@ -41,6 +41,7 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
   <img src="docs/screenshots/mobile/home.png" alt="Home: your name, joining with a code, the games to host and saved playlists (phone)" width="32%">
   <img src="docs/screenshots/mobile/lobby.png" alt="Lobby: invite code, players, the chosen game and its settings (phone)" width="32%">
   <img src="docs/screenshots/mobile/rating.png" alt="Rate the Playlist: a song playing, the 1 to 10 rating buttons and the live scoreboard (phone)" width="32%">
+  <img src="docs/screenshots/mobile/controller.png" alt="With a TV on: just the rating buttons" width="32%">
   <img src="docs/screenshots/mobile/results.png" alt="Rate the Playlist results: final standings, awards, the songs by average rating, and the next game (phone)" width="32%">
   <img src="docs/screenshots/mobile/who-results.png" alt="Who Picked It? results: final standings and everyone's picks (phone)" width="32%">
   <img src="docs/screenshots/mobile/bracket.png" alt="Battle of the Bangers: two songs going head to head (phone)" width="32%">
@@ -52,7 +53,7 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
 
 ## Game modes
 
-> **Playable now:** Rate the Playlist (both playlist modes, both scoring styles, bonus awards), Who Picked It? and Battle of the Bangers. Songs play as 30-second previews, with volume control. Got a TV or laptop in the room? **TV mode** shows the game big and plays the music while everyone plays on their phones.
+> **Playable now:** Rate the Playlist (both playlist modes, both scoring styles, bonus awards), Who Picked It? and Battle of the Bangers. Songs play as 30-second previews, with volume control. Got a TV or laptop in the room? **TV mode** shows the game and the scoreboard big and plays the music, and everyone’s phones become the controllers.
 
 ### Rate the Playlist
 

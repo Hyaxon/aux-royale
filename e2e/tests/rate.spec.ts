@@ -12,7 +12,7 @@ test('four players complete a game of Rate the Playlist', async ({ browser }) =>
   // Host: three songs from the host's playlist, Consensus scoring with awards (the defaults).
   await sam.page.getByLabel('Number of songs').fill('3');
   await sam.page.getByLabel('Number of songs').press('Enter');
-  await expect(riley.page.getByText(/3 songs/)).toBeVisible();
+  await expect(riley.page.locator('.game-details')).toContainText('Songs3');
   await sam.page.getByRole('button', { name: 'Start game' }).click();
   await sam.page.getByLabel('Playlist or album link').fill(FIXTURE_PLAYLIST);
   await sam.page.getByRole('button', { name: 'Use this playlist' }).click();

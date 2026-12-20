@@ -13,7 +13,7 @@ test('Who Picked It? can save every reveal for the end', async ({ browser }) => 
   await alice.page.getByLabel('Number of songs per player').press('Enter');
   await alice.page.getByRole('radio', { name: 'At the end' }).click();
   await expect(alice.page.getByText(/stay secret until the very end/)).toBeVisible();
-  await expect(bob.page.getByText(/reveals saved for the end/)).toBeVisible();
+  await expect(bob.page.locator('.game-details')).toContainText('RevealsAt the end');
   await alice.page.getByRole('button', { name: 'Start game' }).click();
 
   const picks = new Map<string, Player>([
