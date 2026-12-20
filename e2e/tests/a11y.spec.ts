@@ -63,14 +63,16 @@ test('main screens pass an automated accessibility audit', async ({ browser }) =
   await expect(announcer).toHaveText(/^Ratings are in\. Average 6\.0\./);
   await host.page.getByRole('button', { name: 'End game' }).click();
 
-  // Switching games by keyboard keeps focus on the picker.
-  await host.page.getByRole('radio', { name: 'Rate the Playlist' }).focus();
-  await host.page.keyboard.press('ArrowRight');
-  await expect(host.page.getByRole('radio', { name: 'Who Picked It?' })).toBeFocused();
-  await expect(host.page.getByRole('radio', { name: 'Who Picked It?' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
+  // Switching games by keyboard works, and leaves focus on the picker.
+  const picker = host.page.getByRole('button', { name: /Change game/ });
+  await picker.focus();
+  await host.page.keyboard.press('Enter');
+  await audit(host.page, 'game list');
+  await host.page.keyboard.press('Tab');
+  await host.page.keyboard.press('Enter');
+  await expect(picker).toBeFocused();
+  await expect(picker).toContainText('Who Picked It?');
+  await host.page.getByRole('button', { name: 'Manage Bob' }).click();
   await audit(host.page, 'Who Picked It? settings');
   await host.page.getByRole('button', { name: 'Start game' }).click();
   await host.page.getByLabel('Search for a song').fill('night');

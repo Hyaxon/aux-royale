@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import {
   BRACKET_SONGS_MAX,
@@ -13,10 +13,15 @@ import {
   TURNS_MIN,
   type BracketSettings,
   type ClientMessage,
+  type GameType,
   type LobbyView,
   type RateSettings,
   type WhoSettings,
 } from '@aux-royale/shared';
+import { Fold } from './Fold';
+import { GamePicker } from './GamePicker';
+import { ModeIcon } from './ModeIcon';
+import { MODES } from './modes';
 
 const clipLabel = (s: number) => `${s}s`;
 
@@ -26,24 +31,54 @@ interface Props {
   send: (msg: ClientMessage) => void;
 }
 
+const PANELS: Record<GameType, (props: Props) => ReactNode> = {
+  'rate-playlist': RateSettingsPanel,
+  'who-picked': WhoSettingsPanel,
+  bracket: BracketSettingsPanel,
+};
+
 /**
- * The host's panel keeps one frame (and the game picker) mounted across game types, so keyboard
- * focus stays on the picker when switching games.
+ * The host picks and sets up the game here; everyone else sees what's coming up. The picker stays
+ * mounted across game types, so keyboard focus stays on it when switching games.
  */
 export function SettingsPanel(props: Props) {
-  const Panel =
-    props.lobby.gameType === 'bracket'
-      ? BracketSettingsPanel
-      : props.lobby.gameType === 'who-picked'
-        ? WhoSettingsPanel
-        : RateSettingsPanel;
-  if (!props.isHost) return <Panel {...props} />;
+  const { lobby, isHost, send } = props;
+  const mode = MODES[lobby.gameType];
+  const Panel = PANELS[lobby.gameType];
+  if (!isHost) {
+    return (
+      <section className="card game-intro">
+        <div className="game-intro-head">
+          <ModeIcon type={lobby.gameType} />
+          <div>
+            <h2>{mode.name}</h2>
+            <p className="muted">{mode.tagline}</p>
+          </div>
+        </div>
+        <ol className="steps">
+          {mode.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <Panel {...props} />
+      </section>
+    );
+  }
   return (
     <section className="card settings">
-      <h2>Game settings</h2>
-      <GamePicker lobby={props.lobby} send={props.send} />
+      <h2>Game</h2>
+      <GamePicker lobby={lobby} send={send} />
       <Panel {...props} />
     </section>
+  );
+}
+
+/** Settings most games leave alone. Closed, the row still shows their current values. */
+function MoreOptions({ summary, children }: { summary: string[]; children: ReactNode }) {
+  return (
+    <Fold id="options" title="More options" summary={summary.join(' · ')}>
+      {children}
+    </Fold>
   );
 }
 
@@ -68,8 +103,7 @@ function RateSettingsPanel({ lobby, isHost, send }: Props) {
       ? `Everyone brings a playlist, ${s.turnsPerPlayer} turn${s.turnsPerPlayer === 1 ? '' : 's'} each`
       : `${s.songCount} songs from ${whose}`;
     return (
-      <section className="card">
-        <h2>Rate the Playlist</h2>
+      <>
         <p className="muted settings-summary">
           {what}, {clipLabel(s.clipSeconds).toLowerCase()} clips, {scoringName} scoring
           {s.seed ? ', custom seed' : ''}.
@@ -80,7 +114,7 @@ function RateSettingsPanel({ lobby, isHost, send }: Props) {
             starts.
           </p>
         )}
-      </section>
+      </>
     );
   }
 
@@ -154,82 +188,74 @@ function RateSettingsPanel({ lobby, isHost, send }: Props) {
         </>
       )}
 
-      <Field label="Clip length">
-        <Segmented
-          label="Clip length"
-          value={s.clipSeconds}
-          options={CLIP_SECONDS_OPTIONS.map((c) => ({ value: c, label: clipLabel(c) }))}
-          onChange={(clipSeconds) => update({ clipSeconds })}
-        />
-      </Field>
-
-      <Field label="Scoring">
-        <Segmented
-          label="Scoring"
-          value={s.scoring}
-          options={[
-            { value: 'consensus', label: 'Consensus' },
-            {
-              value: 'top-ratings',
-              label: 'Top Ratings',
-              disabled: !turns,
-              hint: turns ? undefined : 'Needs “Everyone brings one”',
-            },
-          ]}
-          onChange={(scoring) => update({ scoring })}
-        />
-        <p className="hint">
-          {s.scoring === 'top-ratings'
-            ? 'Your score is the average rating your picks get from everyone else. You rate your own picks too, just for fun: they don’t score.'
-            : 'Points for rating close to the group’s average. Everyone scores on every song, your own picks included.'}
-        </p>
-      </Field>
-
-      {s.scoring === 'consensus' && (
-        <Field label="Bonus awards">
+      <MoreOptions
+        summary={[
+          `${clipLabel(s.clipSeconds)} clips`,
+          scoringName,
+          ...(s.scoring === 'consensus' ? [s.awards ? 'Awards on' : 'Awards off'] : []),
+          ...(s.seed ? ['Custom seed'] : []),
+        ]}
+      >
+        <Field label="Clip length">
           <Segmented
-            label="Bonus awards"
-            value={s.awards ? 'on' : 'off'}
+            label="Clip length"
+            value={s.clipSeconds}
+            options={CLIP_SECONDS_OPTIONS.map((c) => ({ value: c, label: clipLabel(c) }))}
+            onChange={(clipSeconds) => update({ clipSeconds })}
+          />
+        </Field>
+
+        <Field label="Scoring">
+          <Segmented
+            label="Scoring"
+            value={s.scoring}
             options={[
-              { value: 'on', label: 'On' },
-              { value: 'off', label: 'Off' },
+              { value: 'consensus', label: 'Consensus' },
+              {
+                value: 'top-ratings',
+                label: 'Top Ratings',
+                disabled: !turns,
+                hint: turns ? undefined : 'Needs “Everyone brings one”',
+              },
             ]}
-            onChange={(v) => update({ awards: v === 'on' })}
+            onChange={(scoring) => update({ scoring })}
           />
           <p className="hint">
-            Extra points for a Hot Take, a Bullseye, a Cluster, and streaks like In Sync and On the
-            Pulse.
+            {s.scoring === 'top-ratings'
+              ? 'Your score is the average rating your picks get from everyone else. You rate your own picks too, just for fun: they don’t score.'
+              : 'Points for rating close to the group’s average. Everyone scores on every song, your own picks included.'}
           </p>
         </Field>
-      )}
 
-      <Field label="Seed (optional)">
-        <SeedInput
-          value={s.seed === HIDDEN_SEED ? '' : s.seed}
-          onCommit={(seed) => update({ seed })}
-        />
-        <p className="hint">
-          Same seed and playlists, same songs. Leave it empty for a random draw.
-        </p>
-      </Field>
+        {s.scoring === 'consensus' && (
+          <Field label="Bonus awards">
+            <Segmented
+              label="Bonus awards"
+              value={s.awards ? 'on' : 'off'}
+              options={[
+                { value: 'on', label: 'On' },
+                { value: 'off', label: 'Off' },
+              ]}
+              onChange={(v) => update({ awards: v === 'on' })}
+            />
+            <p className="hint">
+              Extra points for a Hot Take, a Bullseye, a Cluster, and streaks like In Sync and On
+              the Pulse.
+            </p>
+          </Field>
+        )}
+
+        <Field label="Seed (optional)">
+          <SeedInput
+            value={s.seed === HIDDEN_SEED ? '' : s.seed}
+            onCommit={(seed) => update({ seed })}
+          />
+          <p className="hint">
+            Same seed and playlists, same songs. Leave it empty for a random draw.
+          </p>
+        </Field>
+      </MoreOptions>
     </>
-  );
-}
-
-function GamePicker({ lobby, send }: Pick<Props, 'lobby' | 'send'>) {
-  return (
-    <Field label="Game">
-      <Segmented
-        label="Game"
-        value={lobby.gameType}
-        options={[
-          { value: 'rate-playlist', label: 'Rate the Playlist' },
-          { value: 'who-picked', label: 'Who Picked It?' },
-          { value: 'bracket', label: 'Battle of the Bangers' },
-        ]}
-        onChange={(gameType) => send({ t: 'updateSettings', gameType })}
-      />
-    </Field>
   );
 }
 
@@ -243,8 +269,7 @@ function WhoSettingsPanel({ lobby, isHost, send }: Props) {
 
   if (!isHost) {
     return (
-      <section className="card">
-        <h2>Who Picked It?</h2>
+      <>
         <p className="muted settings-summary">
           Everyone secretly picks {s.picksPerPlayer} song{s.picksPerPlayer === 1 ? '' : 's'};{' '}
           {range} of each player’s get played, {clipLabel(s.clipSeconds).toLowerCase()} clips
@@ -252,16 +277,12 @@ function WhoSettingsPanel({ lobby, isHost, send }: Props) {
           {s.seed ? ', custom seed' : ''}.
         </p>
         <p className="hint">Start thinking of songs nobody would expect from you.</p>
-      </section>
+      </>
     );
   }
 
   return (
     <>
-      <p className="hint">
-        Everyone secretly picks songs, then guesses who picked each one. Fool people for points.
-      </p>
-
       <Field label="Songs per player">
         <NumberStepper
           value={s.picksPerPlayer}
@@ -269,29 +290,6 @@ function WhoSettingsPanel({ lobby, isHost, send }: Props) {
           max={PICKS_MAX}
           label="songs per player"
           onChange={(picksPerPlayer) => update({ picksPerPlayer })}
-        />
-      </Field>
-
-      <Field label="Fewest played per player">
-        <NumberStepper
-          value={s.minPlayed}
-          min={0}
-          max={s.picksPerPlayer}
-          label="songs played at least"
-          onChange={(minPlayed) => update({ minPlayed })}
-        />
-        <p className="hint">
-          Between {range} of each player’s songs get played, at random, so counting songs won’t give
-          anyone away.
-        </p>
-      </Field>
-
-      <Field label="Clip length">
-        <Segmented
-          label="Clip length"
-          value={s.clipSeconds}
-          options={CLIP_SECONDS_OPTIONS.map((c) => ({ value: c, label: clipLabel(c) }))}
-          onChange={(clipSeconds) => update({ clipSeconds })}
         />
       </Field>
 
@@ -312,29 +310,61 @@ function WhoSettingsPanel({ lobby, isHost, send }: Props) {
         </p>
       </Field>
 
-      <Field label="Unplayed picks at the end">
-        <Segmented
-          label="Unplayed picks at the end"
-          value={s.revealUnplayed ? 'show' : 'hide'}
-          options={[
-            { value: 'show', label: 'Show' },
-            { value: 'hide', label: 'Keep secret' },
-          ]}
-          onChange={(v) => update({ revealUnplayed: v === 'show' })}
-        />
-        <p className="hint">
-          {s.revealUnplayed
-            ? 'The results list every song people picked, played or not.'
-            : 'The results only list songs that were played. You still see your own unplayed picks, to use another time.'}
-        </p>
-      </Field>
+      <MoreOptions
+        summary={[
+          `${clipLabel(s.clipSeconds)} clips`,
+          `${range} played each`,
+          s.revealUnplayed ? 'Unplayed shown' : 'Unplayed secret',
+          ...(s.seed ? ['Custom seed'] : []),
+        ]}
+      >
+        <Field label="Fewest played per player">
+          <NumberStepper
+            value={s.minPlayed}
+            min={0}
+            max={s.picksPerPlayer}
+            label="songs played at least"
+            onChange={(minPlayed) => update({ minPlayed })}
+          />
+          <p className="hint">
+            Between {range} of each player’s songs get played, at random, so counting songs won’t
+            give anyone away.
+          </p>
+        </Field>
 
-      <Field label="Seed (optional)">
-        <SeedInput
-          value={s.seed === HIDDEN_SEED ? '' : s.seed}
-          onCommit={(seed) => update({ seed })}
-        />
-      </Field>
+        <Field label="Clip length">
+          <Segmented
+            label="Clip length"
+            value={s.clipSeconds}
+            options={CLIP_SECONDS_OPTIONS.map((c) => ({ value: c, label: clipLabel(c) }))}
+            onChange={(clipSeconds) => update({ clipSeconds })}
+          />
+        </Field>
+
+        <Field label="Unplayed picks at the end">
+          <Segmented
+            label="Unplayed picks at the end"
+            value={s.revealUnplayed ? 'show' : 'hide'}
+            options={[
+              { value: 'show', label: 'Show' },
+              { value: 'hide', label: 'Keep secret' },
+            ]}
+            onChange={(v) => update({ revealUnplayed: v === 'show' })}
+          />
+          <p className="hint">
+            {s.revealUnplayed
+              ? 'The results list every song people picked, played or not.'
+              : 'The results only list songs that were played. You still see your own unplayed picks, to use another time.'}
+          </p>
+        </Field>
+
+        <Field label="Seed (optional)">
+          <SeedInput
+            value={s.seed === HIDDEN_SEED ? '' : s.seed}
+            onCommit={(seed) => update({ seed })}
+          />
+        </Field>
+      </MoreOptions>
     </>
   );
 }
@@ -346,8 +376,7 @@ function BracketSettingsPanel({ lobby, isHost, send }: Props) {
 
   if (!isHost) {
     return (
-      <section className="card">
-        <h2>Battle of the Bangers</h2>
+      <>
         <p className="muted settings-summary">
           {s.source === 'playlist'
             ? `Everyone brings a playlist; ${songs} from each go into the bracket`
@@ -355,17 +384,12 @@ function BracketSettingsPanel({ lobby, isHost, send }: Props) {
           , {clipLabel(s.clipSeconds).toLowerCase()} clips{s.seed ? ', custom seed' : ''}.
         </p>
         <p className="hint">Bring your bangers. Only one song gets the crown.</p>
-      </section>
+      </>
     );
   }
 
   return (
     <>
-      <p className="hint">
-        Everyone’s songs go into a knockout bracket. Two songs play, everyone votes, the winner
-        advances. The last song standing is the lobby’s champion.
-      </p>
-
       <Field label="Songs come from">
         <Segmented
           label="Songs come from"
@@ -393,27 +417,31 @@ function BracketSettingsPanel({ lobby, isHost, send }: Props) {
         />
       </Field>
 
-      <Field label="Clip length">
-        <Segmented
-          label="Clip length"
-          value={s.clipSeconds}
-          options={CLIP_SECONDS_OPTIONS.map((c) => ({ value: c, label: clipLabel(c) }))}
-          onChange={(clipSeconds) => update({ clipSeconds })}
-        />
-        <p className="hint">Each match plays two clips back to back.</p>
-      </Field>
+      <MoreOptions
+        summary={[`${clipLabel(s.clipSeconds)} clips`, s.seed ? 'Custom seed' : 'Random draw']}
+      >
+        <Field label="Clip length">
+          <Segmented
+            label="Clip length"
+            value={s.clipSeconds}
+            options={CLIP_SECONDS_OPTIONS.map((c) => ({ value: c, label: clipLabel(c) }))}
+            onChange={(clipSeconds) => update({ clipSeconds })}
+          />
+          <p className="hint">Each match plays two clips back to back.</p>
+        </Field>
 
-      <Field label="Seed (optional)">
-        <SeedInput
-          value={s.seed === HIDDEN_SEED ? '' : s.seed}
-          onCommit={(seed) => update({ seed })}
-        />
-      </Field>
+        <Field label="Seed (optional)">
+          <SeedInput
+            value={s.seed === HIDDEN_SEED ? '' : s.seed}
+            onCommit={(seed) => update({ seed })}
+          />
+        </Field>
+      </MoreOptions>
     </>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="setting">
       <span className="setting-label">{label}</span>

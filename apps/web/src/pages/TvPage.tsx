@@ -8,6 +8,7 @@ import {
   type WhoGameView,
 } from '@aux-royale/shared';
 import { ProgressBar } from '../game/GameScreen';
+import { MODES } from '../game/modes';
 import { PlayerAvatar, PlayersProvider } from '../game/PlayerAvatar';
 import { useLobby } from '../hooks/useLobby';
 import { useNow } from '../hooks/useNow';
@@ -90,19 +91,13 @@ function TvTop({ code }: { code: string }) {
 
 type NameOf = (id: string) => string;
 
-const GAME_NAMES: Record<LobbyView['gameType'], string> = {
-  'rate-playlist': 'Rate the Playlist',
-  'who-picked': 'Who Picked It?',
-  bracket: 'Battle of the Bangers',
-};
-
 function TvBody({ lobby, serverNow }: { lobby: LobbyView; serverNow: () => number }) {
   const nameOf: NameOf = (id) => lobby.players.find((p) => p.id === id)?.name ?? 'Someone who left';
   const game = lobby.game;
   if (!game) {
     return (
       <section className="tv-stage tv-center">
-        <p className="tv-kicker">{GAME_NAMES[lobby.gameType]}</p>
+        <p className="tv-kicker">{MODES[lobby.gameType].name}</p>
         <h1 className="tv-title">Waiting for the host to start</h1>
         <PlayerGrid ids={lobby.players.map((p) => p.id)} nameOf={nameOf} />
       </section>

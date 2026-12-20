@@ -17,6 +17,7 @@ import {
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { useNow } from '../hooks/useNow';
 import { useSecondsUntil } from '../hooks/useSecondsUntil';
+import { NextGame } from './NextGame';
 import { NumberLine } from './NumberLine';
 import { PlayerAvatar } from './PlayerAvatar';
 import { Scoreboard } from './Scoreboard';
@@ -80,27 +81,17 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
           <Results lobby={lobby} game={game} nameOf={nameOf} send={send} />
         )}
 
-        {isHost && (
+        {isHost && phase.kind === 'results' && <NextGame lobby={lobby} send={send} />}
+        {isHost && phase.kind !== 'results' && (
           <div className="host-actions">
             {(phase.kind === 'playing' || phase.kind === 'reveal') && (
               <button className="btn" onClick={() => send({ t: 'skip' })}>
                 {phase.kind === 'playing' ? 'Skip to reveal' : 'Next song'}
               </button>
             )}
-            {phase.kind === 'results' ? (
-              <>
-                <button className="btn primary" onClick={() => send({ t: 'startGame' })}>
-                  Play again
-                </button>
-                <button className="btn" onClick={() => send({ t: 'endGame' })}>
-                  Back to lobby
-                </button>
-              </>
-            ) : (
-              <button className="btn ghost" onClick={() => send({ t: 'endGame' })}>
-                End game
-              </button>
-            )}
+            <button className="btn ghost" onClick={() => send({ t: 'endGame' })}>
+              End game
+            </button>
           </div>
         )}
       </div>

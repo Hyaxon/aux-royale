@@ -25,10 +25,17 @@ export async function newPlayer(browser: Browser, name: string): Promise<Player>
   return { name, page, close: () => context.close() };
 }
 
-/** Host starts a lobby; everyone else joins by its URL. Returns the lobby code. */
+/** The host switches the lobby (or the results screen) to another game. */
+export async function pickGame(page: Page, name: string) {
+  await page.getByRole('button', { name: /Change game/ }).click();
+  await page.getByRole('list', { name: 'Other games' }).getByRole('button', { name }).click();
+  await expect(page.getByRole('button', { name: /Change game/ })).toContainText(name);
+}
+
+/** Host starts a lobby (set to Rate the Playlist); everyone else joins by its URL. Returns the lobby code. */
 export async function gather(host: Player, guests: Player[]): Promise<string> {
   await host.page.goto('/');
-  await host.page.getByRole('button', { name: 'Start a lobby' }).click();
+  await host.page.getByRole('button', { name: 'Rate the Playlist' }).click();
   await expect(host.page.getByText('(you)')).toBeVisible();
   const code = new URL(host.page.url()).pathname.slice(1);
   for (const g of guests) {
