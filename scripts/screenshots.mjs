@@ -243,12 +243,12 @@ for (const [song, [mine, ...others]] of spots.entries()) {
   }
   if (song === 2) {
     await countInOver();
-    await shoot('friends-ranking', ['mobile']);
+    await shoot('frequency-ranking', ['mobile']);
   }
   await page.getByRole('button', { name: song < 4 ? 'Skip song' : 'Skip to reveal' }).click();
 }
 await page.locator('.rank-table').waitFor();
-await shoot('friends');
+await shoot('frequency');
 
 // 6. Home, with the playlist from the first game remembered.
 await page.goto(base);

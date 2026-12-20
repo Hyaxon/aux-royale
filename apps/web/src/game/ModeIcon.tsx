@@ -10,7 +10,7 @@ const ICONS: Record<GameType, ReactNode> = {
   // Two into one.
   bracket: <path d="M4 6h6v12H4M10 12h10" />,
   // A ranked list, longest first.
-  'know-your-friends': <path d="M4 6h16M4 12h11M4 18h6" />,
+  'same-frequency': <path d="M4 6h16M4 12h11M4 18h6" />,
 };
 
 /** A game's icon in a square the size of playlist artwork. Decorative: its name is next to it. */

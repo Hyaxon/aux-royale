@@ -27,10 +27,10 @@ import {
  * --------------------------------------------------------------------------------------------- */
 
 /** Whose playlist songs come from: each round's judge, one chosen player, or a random one. */
-export type FriendsSource = 'judge' | 'player' | 'random';
+export type FrequencySource = 'judge' | 'player' | 'random';
 
-export interface FriendsSettings {
-  source: FriendsSource;
+export interface FrequencySettings {
+  source: FrequencySource;
   /** For source 'player'. */
   pickerId: string | null;
   /** Rounds each player judges. The same for everyone, since judges don't score. */
@@ -46,11 +46,11 @@ export const JUDGE_TURNS_MAX = 5;
 /** A perfect prediction. Every spot a song is off by costs a point. */
 export const RANK_POINTS_MAX = 10;
 /** There's more to read than after a single song, so this stays up longer than other reveals. */
-export const FRIENDS_REVEAL_MS = 15_000;
+export const FREQUENCY_REVEAL_MS = 15_000;
 /** Extra songs drawn per player, so one that two players share can be swapped for another. */
 const SPARE_CANDIDATES = 5;
 
-export const DEFAULT_FRIENDS_SETTINGS: FriendsSettings = {
+export const DEFAULT_FREQUENCY_SETTINGS: FrequencySettings = {
   source: 'judge',
   pickerId: null,
   turnsPerPlayer: 1,
@@ -58,10 +58,10 @@ export const DEFAULT_FRIENDS_SETTINGS: FriendsSettings = {
   seed: '',
 };
 
-export function mergeFriendsSettings(
-  prev: FriendsSettings,
-  patch: Partial<FriendsSettings>,
-): FriendsSettings {
+export function mergeFrequencySettings(
+  prev: FrequencySettings,
+  patch: Partial<FrequencySettings>,
+): FrequencySettings {
   const next = { ...prev };
   if (patch.source && ['judge', 'player', 'random'].includes(patch.source)) {
     next.source = patch.source;
@@ -131,7 +131,7 @@ export const orderDistance = (guess: number[], actual: number[]): number =>
  * State
  * --------------------------------------------------------------------------------------------- */
 
-export interface FriendsRound {
+export interface FrequencyRound {
   judgeId: string;
   /** Whose playlist the songs came from. */
   ownerId: string;
@@ -142,25 +142,25 @@ export interface FriendsRound {
   skipped?: boolean;
 }
 
-export type FriendsPhase =
+export type FrequencyPhase =
   | { kind: 'choosing' }
   | { kind: 'playing'; round: number; song: number; startsAt: number; endsAt: number }
   | { kind: 'reveal'; round: number; until: number }
   | { kind: 'results' };
 
-export interface FriendsGame {
-  type: 'know-your-friends';
-  settings: FriendsSettings;
+export interface FrequencyGame {
+  type: 'same-frequency';
+  settings: FrequencySettings;
   seed: string;
   /** Whose playlist every round uses. Null when each judge brings their own. */
   pickerId: string | null;
   participants: string[];
   entries: Record<string, PlaylistEntry>;
-  rounds: FriendsRound[];
-  phase: FriendsPhase;
+  rounds: FrequencyRound[];
+  phase: FrequencyPhase;
 }
 
-export type FriendsAction =
+export type FrequencyAction =
   | { type: 'submitPlaylist'; by: string; url: string }
   /** Server-only: a submitted playlist finished loading. */
   | { type: 'playlistLoaded'; playerId: string; url: string; playlist: Playlist }
@@ -171,14 +171,14 @@ export type FriendsAction =
   /** Host: start without players who aren't ready / skip the song or the reveal. */
   | { type: 'skip'; by: string };
 
-export type FriendsResult = { ok: true; game: FriendsGame } | { ok: false; message: string };
-const fail = (message: string): FriendsResult => ({ ok: false, message });
-const ok = (game: FriendsGame): FriendsResult => ({ ok: true, game });
+export type FrequencyResult = { ok: true; game: FrequencyGame } | { ok: false; message: string };
+const fail = (message: string): FrequencyResult => ({ ok: false, message });
+const ok = (game: FrequencyGame): FrequencyResult => ({ ok: true, game });
 
-export function startFriendsGame(
-  settings: FriendsSettings,
+export function startFrequencyGame(
+  settings: FrequencySettings,
   ctx: { presentIds: string[]; generatedSeed: string },
-): FriendsResult {
+): FrequencyResult {
   if (ctx.presentIds.length < 2) return fail('Same Frequency needs at least two players.');
   const seed = settings.seed || ctx.generatedSeed;
   let pickerId: string | null = null;
@@ -191,7 +191,7 @@ export function startFriendsGame(
     pickerId = createRng(seed, 'picker').pick(ctx.presentIds) ?? null;
   }
   return ok({
-    type: 'know-your-friends',
+    type: 'same-frequency',
     settings,
     seed,
     pickerId,
@@ -207,24 +207,24 @@ export function startFriendsGame(
  * --------------------------------------------------------------------------------------------- */
 
 /** Songs a playlist must have: every round's, or its owner's turns as judge. */
-export function friendsSongsNeeded(game: FriendsGame): number {
+export function frequencySongsNeeded(game: FrequencyGame): number {
   const rounds = game.settings.turnsPerPlayer * (game.pickerId ? game.participants.length : 1);
   return rounds * RANK_SONGS;
 }
 
 /** Songs drawn from a playlist: what it needs, plus spares when others bring one too. */
-export const friendsSongsToDraw = (game: FriendsGame): number =>
-  friendsSongsNeeded(game) + (game.pickerId ? 0 : SPARE_CANDIDATES);
+export const frequencySongsToDraw = (game: FrequencyGame): number =>
+  frequencySongsNeeded(game) + (game.pickerId ? 0 : SPARE_CANDIDATES);
 
 type ReadyEntry = Extract<PlaylistEntry, { status: 'ready' }>;
 
-const readyEntry = (game: FriendsGame, id: string): ReadyEntry | undefined => {
+const readyEntry = (game: FrequencyGame, id: string): ReadyEntry | undefined => {
   const e = game.entries[id];
   return e?.status === 'ready' ? e : undefined;
 };
 
 /** Deal out the songs and start the first round. Everyone judges once before anyone judges again. */
-function begin(game: FriendsGame, ctx: RateContext): FriendsGame {
+function begin(game: FrequencyGame, ctx: RateContext): FrequencyGame {
   // Shuffled in participant order, so the result doesn't depend on whose playlist loaded first.
   const judges = createRng(game.seed, 'judges').shuffle(
     game.participants.filter(
@@ -235,7 +235,7 @@ function begin(game: FriendsGame, ctx: RateContext): FriendsGame {
     Object.keys(game.entries).map((id) => [id, [...(readyEntry(game, id)?.candidates ?? [])]]),
   );
   const used = new Set<string>();
-  const rounds: FriendsRound[] = [];
+  const rounds: FrequencyRound[] = [];
   for (let turn = 0; turn < game.settings.turnsPerPlayer; turn++) {
     for (const judgeId of judges) {
       const ownerId = game.pickerId ?? judgeId;
@@ -264,7 +264,7 @@ function begin(game: FriendsGame, ctx: RateContext): FriendsGame {
   return playRound({ ...game, entries, rounds }, 0, ctx);
 }
 
-function maybeBegin(game: FriendsGame, ctx: RateContext): FriendsGame {
+function maybeBegin(game: FrequencyGame, ctx: RateContext): FrequencyGame {
   if (game.phase.kind !== 'choosing') return game;
   const expected = game.pickerId
     ? [game.pickerId]
@@ -278,7 +278,7 @@ function maybeBegin(game: FriendsGame, ctx: RateContext): FriendsGame {
  * --------------------------------------------------------------------------------------------- */
 
 /** Start the first round at or after `index` whose judge is still here. */
-function playRound(game: FriendsGame, index: number, ctx: RateContext): FriendsGame {
+function playRound(game: FrequencyGame, index: number, ctx: RateContext): FrequencyGame {
   const rounds = [...game.rounds];
   let i = index;
   while (i < rounds.length && !ctx.presentIds.includes(rounds[i]!.judgeId)) {
@@ -289,18 +289,18 @@ function playRound(game: FriendsGame, index: number, ctx: RateContext): FriendsG
   return i < rounds.length ? playSong(g, i, 0, ctx.now) : { ...g, phase: { kind: 'results' } };
 }
 
-function playSong(game: FriendsGame, round: number, song: number, now: number): FriendsGame {
+function playSong(game: FrequencyGame, round: number, song: number, now: number): FrequencyGame {
   const startsAt = now + START_LEAD_MS;
   const endsAt = startsAt + clipMs(game.settings.clipSeconds, game.rounds[round]!.songs[song]!);
   return { ...game, phase: { kind: 'playing', round, song, startsAt, endsAt } };
 }
 
 /** On to the next song, or to the reveal after the last one. */
-function afterSong(game: FriendsGame, now: number): FriendsGame {
+function afterSong(game: FrequencyGame, now: number): FrequencyGame {
   const p = game.phase;
   if (p.kind !== 'playing') return game;
   if (p.song + 1 < RANK_SONGS) return playSong(game, p.round, p.song + 1, now);
-  return { ...game, phase: { kind: 'reveal', round: p.round, until: now + FRIENDS_REVEAL_MS } };
+  return { ...game, phase: { kind: 'reveal', round: p.round, until: now + FREQUENCY_REVEAL_MS } };
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -309,11 +309,11 @@ function afterSong(game: FriendsGame, now: number): FriendsGame {
 
 const inRange = (n: number, size: number) => Number.isInteger(n) && n >= 0 && n < size;
 
-export function reduceFriends(
-  game: FriendsGame,
-  action: FriendsAction,
+export function reduceFrequency(
+  game: FrequencyGame,
+  action: FrequencyAction,
   ctx: RateContext,
-): FriendsResult {
+): FrequencyResult {
   const p = game.phase;
   switch (action.type) {
     case 'submitPlaylist': {
@@ -351,10 +351,10 @@ export function reduceFriends(
       let updated: PlaylistEntry;
       if (action.type === 'playlistFailed') {
         updated = { status: 'error', url, error: action.message };
-      } else if (action.playlist.tracks.length < friendsSongsNeeded(game)) {
+      } else if (action.playlist.tracks.length < frequencySongsNeeded(game)) {
         const error = shortPlaylistMessage(
           action.playlist,
-          friendsSongsNeeded(game),
+          frequencySongsNeeded(game),
           'fewer turns as judge',
         );
         updated = { status: 'error', url, error };
@@ -365,7 +365,7 @@ export function reduceFriends(
           playlist: summarize(action.playlist),
           candidates: createRng(game.seed, 'draw', action.playerId).sample(
             action.playlist.tracks,
-            friendsSongsToDraw(game),
+            frequencySongsToDraw(game),
           ),
         };
       }
@@ -406,7 +406,7 @@ export function reduceFriends(
 }
 
 /** Apply time- and presence-based transitions. */
-export function tickFriends(game: FriendsGame, ctx: RateContext): FriendsGame {
+export function tickFrequency(game: FrequencyGame, ctx: RateContext): FrequencyGame {
   let g = game;
   if (g.phase.kind === 'choosing') {
     // If the player bringing the playlist left, the host brings one instead.
@@ -426,8 +426,8 @@ export function tickFriends(game: FriendsGame, ctx: RateContext): FriendsGame {
   return g;
 }
 
-/** Next moment `tickFriends` would change something. */
-export function friendsDeadline(game: FriendsGame): number | null {
+/** Next moment `tickFrequency` would change something. */
+export function frequencyDeadline(game: FrequencyGame): number | null {
   const p = game.phase;
   if (p.kind === 'playing') return p.endsAt;
   if (p.kind === 'reveal') return p.until;
@@ -442,7 +442,7 @@ export function friendsDeadline(game: FriendsGame): number | null {
  * Points for everyone who made a prediction: 10, minus one for every spot each song is off by.
  * The judge doesn't score, and if they never placed a song, nobody does.
  */
-export function friendsPoints(round: FriendsRound): Record<string, number> {
+export function frequencyPoints(round: FrequencyRound): Record<string, number> {
   const actual = round.skipped ? null : finalOrder(round.orders[round.judgeId]);
   const out: Record<string, number> = {};
   if (!actual) return out;
@@ -454,11 +454,11 @@ export function friendsPoints(round: FriendsRound): Record<string, number> {
 }
 
 /** Standings over the first `upTo` rounds. Ties go to more round wins, then join order. */
-export function friendsStandings(game: FriendsGame, upTo = game.rounds.length): Standings {
+export function frequencyStandings(game: FrequencyGame, upTo = game.rounds.length): Standings {
   const scores = Object.fromEntries(game.participants.map((id) => [id, 0]));
   const wins = { ...scores };
   for (const round of game.rounds.slice(0, upTo)) {
-    const points = friendsPoints(round);
+    const points = frequencyPoints(round);
     for (const [id, n] of Object.entries(points)) scores[id] = (scores[id] ?? 0) + n;
     for (const id of closest(points)) wins[id] = (wins[id] ?? 0) + 1;
   }
@@ -478,7 +478,7 @@ export function closest(points: Record<string, number>): string[] {
  * Per-player view
  * --------------------------------------------------------------------------------------------- */
 
-export interface FriendsReveal {
+export interface FrequencyReveal {
   /** The judge's order, favorite first. Null if they never placed a song. */
   order: number[] | null;
   /** Everyone's predictions, same format. Players who placed nothing aren't listed. */
@@ -488,7 +488,7 @@ export interface FriendsReveal {
   closest: string[];
 }
 
-export interface FriendsRoundView {
+export interface FrequencyRoundView {
   /** Position in the game's round list; used when placing songs. */
   index: number;
   /** 1-based count of rounds actually played, for "Round 2 of 4". */
@@ -503,12 +503,12 @@ export interface FriendsRoundView {
   placedIds: string[];
   canPlace: boolean;
   /** Everyone's order, once the round is over. */
-  reveal: FriendsReveal | null;
+  reveal: FrequencyReveal | null;
 }
 
-export interface FriendsGameView {
-  type: 'know-your-friends';
-  settings: Omit<FriendsSettings, 'seed'>;
+export interface FrequencyGameView {
+  type: 'same-frequency';
+  settings: Omit<FrequencySettings, 'seed'>;
   /** Only shown once the game is over. */
   seed: string | null;
   pickerId: string | null;
@@ -517,11 +517,11 @@ export interface FriendsGameView {
   entries: Record<string, PlaylistEntryView>;
   /** The playlist every round uses, when there's just one. */
   playlist: PlaylistSummary | null;
-  phase: FriendsPhase;
+  phase: FrequencyPhase;
   /** Rounds that will be played in total. */
   totalRounds: number;
   /** Rounds played so far. */
-  rounds: FriendsRoundView[];
+  rounds: FrequencyRoundView[];
   /** During a reveal: who judges next, if anyone. */
   nextJudgeId: string | null;
   scores: Record<string, number>;
@@ -530,8 +530,8 @@ export interface FriendsGameView {
   previous: Standings | null;
 }
 
-function revealOf(round: FriendsRound): FriendsReveal {
-  const points = friendsPoints(round);
+function revealOf(round: FrequencyRound): FrequencyReveal {
+  const points = frequencyPoints(round);
   const guesses: Record<string, number[]> = {};
   for (const [id, spots] of Object.entries(round.orders)) {
     const order = id === round.judgeId ? null : finalOrder(spots);
@@ -545,16 +545,16 @@ function revealOf(round: FriendsRound): FriendsReveal {
   };
 }
 
-export function projectFriends(game: FriendsGame, viewerId: string): FriendsGameView {
+export function projectFrequency(game: FrequencyGame, viewerId: string): FrequencyGameView {
   const p = game.phase;
   const total = game.rounds.length;
   const started = p.kind === 'results' ? total : p.kind === 'choosing' ? 0 : p.round + 1;
   const revealed = p.kind === 'playing' ? p.round : started;
-  const settings: Omit<FriendsSettings, 'seed'> = { ...game.settings };
-  delete (settings as Partial<FriendsSettings>).seed;
+  const settings: Omit<FrequencySettings, 'seed'> = { ...game.settings };
+  delete (settings as Partial<FrequencySettings>).seed;
 
   let number = 0;
-  const rounds: FriendsRoundView[] = [];
+  const rounds: FrequencyRoundView[] = [];
   game.rounds.slice(0, started).forEach((r, index) => {
     if (r.skipped) return;
     number++;
@@ -576,7 +576,7 @@ export function projectFriends(game: FriendsGame, viewerId: string): FriendsGame
   });
 
   return {
-    type: 'know-your-friends',
+    type: 'same-frequency',
     settings,
     seed: p.kind === 'results' ? game.seed : null,
     pickerId: game.pickerId,
@@ -587,7 +587,7 @@ export function projectFriends(game: FriendsGame, viewerId: string): FriendsGame
     totalRounds: game.rounds.filter((r) => !r.skipped).length,
     rounds,
     nextJudgeId: p.kind === 'reveal' ? (game.rounds[p.round + 1]?.judgeId ?? null) : null,
-    ...friendsStandings(game, revealed),
-    previous: p.kind === 'reveal' ? friendsStandings(game, p.round) : null,
+    ...frequencyStandings(game, revealed),
+    previous: p.kind === 'reveal' ? frequencyStandings(game, p.round) : null,
   };
 }

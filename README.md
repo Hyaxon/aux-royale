@@ -30,7 +30,7 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
 
 **Same Frequency**
 
-<img src="docs/screenshots/desktop/friends.png" alt="Same Frequency: the judge's order next to what everyone predicted" width="100%">
+<img src="docs/screenshots/desktop/frequency.png" alt="Same Frequency: the judge's order next to what everyone predicted" width="100%">
 
 **TV mode**
 
@@ -49,8 +49,8 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
   <img src="docs/screenshots/mobile/results.png" alt="Rate the Playlist results: final standings, awards, the songs by average rating, and the next game (phone)" width="32%">
   <img src="docs/screenshots/mobile/who-results.png" alt="Who Picked It? results: final standings and everyone's picks (phone)" width="32%">
   <img src="docs/screenshots/mobile/bracket.png" alt="Battle of the Bangers: two songs going head to head (phone)" width="32%">
-  <img src="docs/screenshots/mobile/friends-ranking.png" alt="Same Frequency: five spots to put the songs in (phone)" width="32%">
-  <img src="docs/screenshots/mobile/friends.png" alt="Same Frequency: the judge's order next to what everyone predicted (phone)" width="32%">
+  <img src="docs/screenshots/mobile/frequency-ranking.png" alt="Same Frequency: five spots to put the songs in (phone)" width="32%">
+  <img src="docs/screenshots/mobile/frequency.png" alt="Same Frequency: the judge's order next to what everyone predicted (phone)" width="32%">
 </p>
 
 </details>

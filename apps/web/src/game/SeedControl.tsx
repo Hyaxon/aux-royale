@@ -21,8 +21,8 @@ export function SeedControl({
       ? lobby.bracketSettings.seed
       : lobby.gameType === 'who-picked'
         ? lobby.whoSettings.seed
-        : lobby.gameType === 'know-your-friends'
-          ? lobby.friendsSettings.seed
+        : lobby.gameType === 'same-frequency'
+          ? lobby.frequencySettings.seed
           : lobby.rateSettings.seed;
   const [draft, setDraft] = useState<string | null>(null);
 
@@ -35,8 +35,8 @@ export function SeedControl({
         ? { t: 'updateSettings', bracket: patch }
         : lobby.gameType === 'who-picked'
           ? { t: 'updateSettings', who: patch }
-          : lobby.gameType === 'know-your-friends'
-            ? { t: 'updateSettings', friends: patch }
+          : lobby.gameType === 'same-frequency'
+            ? { t: 'updateSettings', frequency: patch }
             : { t: 'updateSettings', rate: patch },
     );
   };

@@ -15,7 +15,7 @@ import {
   TURNS_MIN,
   type BracketSettings,
   type ClientMessage,
-  type FriendsSettings,
+  type FrequencySettings,
   type GameType,
   type LobbyView,
   type RateSettings,
@@ -39,7 +39,7 @@ const PANELS: Record<GameType, (props: Props) => ReactNode> = {
   'rate-playlist': RateSettingsPanel,
   'who-picked': WhoSettingsPanel,
   bracket: BracketSettingsPanel,
-  'know-your-friends': FriendsSettingsPanel,
+  'same-frequency': FrequencySettingsPanel,
 };
 
 /**
@@ -385,9 +385,10 @@ function BracketSettingsPanel({ lobby, send }: Props) {
   );
 }
 
-function FriendsSettingsPanel({ lobby, send }: Props) {
-  const s = lobby.friendsSettings;
-  const update = (friends: Partial<FriendsSettings>) => send({ t: 'updateSettings', friends });
+function FrequencySettingsPanel({ lobby, send }: Props) {
+  const s = lobby.frequencySettings;
+  const update = (frequency: Partial<FrequencySettings>) =>
+    send({ t: 'updateSettings', frequency });
 
   return (
     <>
