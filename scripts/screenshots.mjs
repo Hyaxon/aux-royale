@@ -20,6 +20,7 @@ const CHROME_PATHS = {
   win32: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
 };
 
+const SITE = 'aux.hyaxon.dev';
 const PLAYLIST = 'https://open.spotify.com/playlist/1Fh8wz098qGKlPmFZurvTw';
 
 /** A bot player that joins over WebSocket so the lobby looks lived-in. */
@@ -50,12 +51,25 @@ const context = await browser.newContext({
 await context.addInitScript(() => localStorage.setItem('aux:name', 'Sam'));
 const page = await context.newPage();
 
+/** Show the address players would really see, not this machine's. */
+const useRealAddress = (p) =>
+  p.evaluate((site) => {
+    const { document, location, NodeFilter } = globalThis;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.data.includes(location.host)) node.data = node.data.replaceAll(location.host, site);
+    }
+  }, SITE);
+
 /** Capture what's on screen at both sizes, each tall enough to show the whole page. */
-async function shoot(name) {
+async function shoot(name, sizes = Object.keys(SIZES)) {
   await page.mouse.move(0, 0);
+  await useRealAddress(page);
   // Covers still loading would show up as gaps.
   await page.waitForFunction(() => [...globalThis.document.images].every((i) => i.complete));
-  for (const [size, width] of Object.entries(SIZES)) {
+  for (const size of sizes) {
+    const width = SIZES[size];
     await page.setViewportSize({ width, height: 600 });
     const height = await page.evaluate(() => globalThis.document.documentElement.scrollHeight);
     await page.setViewportSize({ width, height });
@@ -201,13 +215,48 @@ await countInOver();
 await ballot.getByRole('radio').first().click();
 await shoot('bracket');
 
-// 5. Home, with the playlist from the first game remembered.
+// 5. Know Your Friends: ranking the third song, then the reveal. One playlist, so only the host
+// has to bring one, and whoever judges first, everyone has an order.
+await page.getByRole('button', { name: 'End game' }).click();
+await page.getByRole('button', { name: /Change game/ }).click();
+await page.getByRole('button', { name: 'Know Your Friends' }).click();
+await page.getByRole('radio', { name: 'Pick a player' }).click();
+await page.getByLabel('Player whose playlist to use').selectOption({ label: 'Sam' });
+await page.getByLabel('Seed').fill('readme');
+await page.getByLabel('Seed').press('Enter');
+await page.getByRole('button', { name: 'Start game' }).click();
+await page.getByLabel('Playlist or album link').fill(PLAYLIST);
+await page.getByRole('button', { name: 'Use this playlist' }).click();
+// Spots for each song in turn: Sam, Riley, Jordan.
+const spots = [
+  [3, 3, 2],
+  [1, 2, 3],
+  [2, 1, 1],
+  [5, 4, 5],
+  [4, 5, 4],
+];
+for (const [song, [mine, ...others]] of spots.entries()) {
+  await page.getByText(`Song ${song + 1} of 5`, { exact: true }).waitFor({ timeout: 20_000 });
+  await page.getByRole('radio', { name: String(mine), exact: true }).click();
+  for (const [b, spot] of others.entries()) {
+    bots[b].send({ t: 'placeSong', round: 0, song, spot: spot - 1 });
+  }
+  if (song === 2) {
+    await countInOver();
+    await shoot('friends-ranking', ['mobile']);
+  }
+  await page.getByRole('button', { name: song < 4 ? 'Skip song' : 'Skip to reveal' }).click();
+}
+await page.locator('.rank-table').waitFor();
+await shoot('friends');
+
+// 6. Home, with the playlist from the first game remembered.
 await page.goto(base);
 await page.getByRole('heading', { name: 'Host a game' }).waitFor();
 await page.waitForLoadState('networkidle');
 await shoot('home');
 
-// 6. TV mode, in its own lobby since it turns players' screens into controllers.
+// 7. TV mode, in its own lobby since it turns players' screens into controllers.
 await page.getByRole('button', { name: 'Rate the Playlist' }).click();
 await page.waitForURL(/\/[A-Z0-9]{5}$/);
 const tvCode = new URL(page.url()).pathname.slice(1);
@@ -244,11 +293,7 @@ for (const [i, [mine, ...others]] of tvRatings.entries()) {
   await tv.locator('.number-line').waitFor();
   if (i === 0) await page.getByRole('button', { name: 'Next song' }).click();
 }
-// Show the address players would really see, not this machine's.
-await tv.locator('.tv-join').evaluate((el) => {
-  el.firstChild.textContent = 'Join at aux.hyaxon.dev';
-  el.childNodes[1].textContent = '';
-});
+await useRealAddress(tv);
 await tv.waitForFunction(() => [...globalThis.document.images].every((i) => i.complete));
 await tv.screenshot({ path: out('desktop', 'tv'), animations: 'disabled' });
 console.log('wrote docs/screenshots/desktop/tv.png');

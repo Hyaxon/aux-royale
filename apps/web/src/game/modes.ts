@@ -1,4 +1,4 @@
-import type { GameType, LobbyView } from '@aux-royale/shared';
+import { RANK_SONGS, type GameType, type LobbyView } from '@aux-royale/shared';
 
 /**
  * Everything the home page, lobby and results screen say about a game. Adding a game type to
@@ -129,6 +129,48 @@ export const MODES: Record<GameType, GameMode> = {
       ...seed(s),
     ],
     tip: () => 'Bring your bangers. Only one song gets the crown.',
+  },
+  'know-your-friends': {
+    name: 'Know Your Friends',
+    tagline: 'One player ranks five songs. Predict their order.',
+    steps: [
+      'Each round has a judge, and five songs play one by one.',
+      'The judge ranks them. Everyone else predicts the judge’s order.',
+      'All the orders are revealed at once. The closer you were, the more you score.',
+    ],
+    minPlayers: 2,
+    summary: ({ friendsSettings: s }) => [
+      `${plural(s.turnsPerPlayer, 'turn')} each as judge`,
+      `${s.clipSeconds}s clips`,
+      s.source === 'judge' ? 'The judge’s songs' : 'One playlist',
+    ],
+    details: ({ friendsSettings: s, players }) => {
+      const picker = players.find((p) => p.id === s.pickerId)?.name;
+      return [
+        [
+          'Songs come from',
+          s.source === 'judge'
+            ? 'Each judge’s playlist'
+            : s.source === 'random'
+              ? 'A random player’s playlist'
+              : picker
+                ? `${picker}’s playlist`
+                : 'Not chosen yet',
+        ],
+        ['Turns each as judge', String(s.turnsPerPlayer)],
+        ['Songs per round', String(RANK_SONGS)],
+        ['Clip length', `${s.clipSeconds} seconds`],
+        ...seed(s),
+      ];
+    },
+    tip: ({ friendsSettings: s }) =>
+      s.source === 'judge'
+        ? 'Have a public Spotify playlist, album or YouTube Music playlist ready for when the game starts.'
+        : null,
+    blocker: ({ friendsSettings: s, players }) =>
+      s.source === 'player' && !players.some((p) => p.id === s.pickerId)
+        ? 'Choose whose playlist to play first.'
+        : null,
   },
 };
 

@@ -28,6 +28,10 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
 
 <img src="docs/screenshots/desktop/bracket.png" alt="Battle of the Bangers: two songs going head to head" width="100%">
 
+**Know Your Friends**
+
+<img src="docs/screenshots/desktop/friends.png" alt="Know Your Friends: the judge's order next to what everyone predicted" width="100%">
+
 **TV mode**
 
 <img src="docs/screenshots/desktop/tv.png" alt="TV mode: everyone’s ratings on a line, next to the scoreboard with points gained and places moved" width="100%">
@@ -45,6 +49,8 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
   <img src="docs/screenshots/mobile/results.png" alt="Rate the Playlist results: final standings, awards, the songs by average rating, and the next game (phone)" width="32%">
   <img src="docs/screenshots/mobile/who-results.png" alt="Who Picked It? results: final standings and everyone's picks (phone)" width="32%">
   <img src="docs/screenshots/mobile/bracket.png" alt="Battle of the Bangers: two songs going head to head (phone)" width="32%">
+  <img src="docs/screenshots/mobile/friends-ranking.png" alt="Know Your Friends: five spots to put the songs in (phone)" width="32%">
+  <img src="docs/screenshots/mobile/friends.png" alt="Know Your Friends: the judge's order next to what everyone predicted (phone)" width="32%">
 </p>
 
 </details>
@@ -53,7 +59,7 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
 
 ## Game modes
 
-> **Playable now:** Rate the Playlist (both playlist modes, both scoring styles, bonus awards), Who Picked It? and Battle of the Bangers. Songs play as 30-second previews, with volume control. Got a TV or laptop in the room? **TV mode** shows the game and the scoreboard big and plays the music, and everyone’s phones become the controllers.
+> **Playable now:** Rate the Playlist (both playlist modes, both scoring styles, bonus awards), Who Picked It?, Battle of the Bangers and Know Your Friends. Songs play as 30-second previews, with volume control. Got a TV or laptop in the room? **TV mode** shows the game and the scoreboard big and plays the music, and everyone’s phones become the controllers.
 
 ### Rate the Playlist
 
@@ -72,6 +78,10 @@ Each player privately submits a set number of songs via Spotify search or link. 
 ### Battle of the Bangers
 
 Everyone's songs go into a single-elimination bracket. Each match plays two songs back to back, everyone votes for the one that advances (ties go to a coin flip), and the last song standing is crowned the lobby's champion. Songs come from each player's playlist (a few drawn at random) or are picked by hand. Who brought what stays secret until the end.
+
+### Know Your Friends
+
+Each round has a judge. Five songs play one by one, and the judge ranks them while everyone else predicts the judge's order. You can move songs around until the fifth one ends, then every order is revealed at once. A perfect prediction scores 10, minus one for every spot a song is off by. Everyone judges the same number of rounds, with songs from their own playlist or from one player's.
 
 ## Architecture
 

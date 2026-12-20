@@ -27,6 +27,19 @@ import {
   type BracketGameView,
   type BracketSettings,
 } from './games/bracket';
+import {
+  DEFAULT_FRIENDS_SETTINGS,
+  friendsDeadline,
+  mergeFriendsSettings,
+  projectFriends,
+  reduceFriends,
+  startFriendsGame,
+  tickFriends,
+  type FriendsAction,
+  type FriendsGame,
+  type FriendsGameView,
+  type FriendsSettings,
+} from './games/friends';
 import { isNameAllowed, NAME_NOT_ALLOWED } from './nameFilter';
 import {
   DEFAULT_WHO_SETTINGS,
@@ -110,8 +123,9 @@ export interface LobbyState {
   rateSettings: RateSettings;
   whoSettings: WhoSettings;
   bracketSettings: BracketSettings;
+  friendsSettings: FriendsSettings;
   /** The game in progress (or finished, showing results); null in the lobby. */
-  game: RateGame | WhoGame | BracketGame | null;
+  game: RateGame | WhoGame | BracketGame | FriendsGame | null;
 }
 
 export type LobbyAction =
@@ -140,6 +154,7 @@ export type LobbyAction =
       rate?: Partial<RateSettings>;
       who?: Partial<WhoSettings>;
       bracket?: Partial<BracketSettings>;
+      friends?: Partial<FriendsSettings>;
     }
   /** `generatedSeed` comes from the server's CSPRNG; used if the host didn't set a seed. */
   | { type: 'startGame'; by: string; generatedSeed: string }
@@ -148,6 +163,7 @@ export type LobbyAction =
   | RateAction
   | WhoAction
   | BracketAction
+  | FriendsAction
   /** Time passed: apply host hand-off, seat expiry and game deadlines. */
   | { type: 'tick' };
 
@@ -187,7 +203,8 @@ export interface LobbyView {
   rateSettings: RateSettings;
   whoSettings: WhoSettings;
   bracketSettings: BracketSettings;
-  game: RateGameView | WhoGameView | BracketGameView | null;
+  friendsSettings: FriendsSettings;
+  game: RateGameView | WhoGameView | BracketGameView | FriendsGameView | null;
   /** A TV is showing this lobby: it plays the music, so players' devices become controllers. */
   tvOn: boolean;
   /** Starts TV mode. Only the host gets it, and only in the lobby. */
@@ -213,6 +230,7 @@ export function createLobby(code: string, ctx: ReducerContext): LobbyState {
     rateSettings: DEFAULT_RATE_SETTINGS,
     whoSettings: DEFAULT_WHO_SETTINGS,
     bracketSettings: DEFAULT_BRACKET_SETTINGS,
+    friendsSettings: DEFAULT_FRIENDS_SETTINGS,
     game: null,
   };
 }
@@ -398,6 +416,9 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
         bracketSettings: action.bracket
           ? mergeBracketSettings(state.bracketSettings, action.bracket)
           : state.bracketSettings,
+        friendsSettings: action.friends
+          ? mergeFriendsSettings(state.friendsSettings, action.friends)
+          : state.friendsSettings,
       });
     }
 
@@ -415,11 +436,16 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
             })
           : state.gameType === 'who-picked'
             ? startWhoGame(state.whoSettings, { presentIds, generatedSeed: action.generatedSeed })
-            : startRateGame(state.rateSettings, {
-                hostId: action.by,
-                presentIds,
-                generatedSeed: action.generatedSeed,
-              });
+            : state.gameType === 'know-your-friends'
+              ? startFriendsGame(state.friendsSettings, {
+                  presentIds,
+                  generatedSeed: action.generatedSeed,
+                })
+              : startRateGame(state.rateSettings, {
+                  hostId: action.by,
+                  presentIds,
+                  generatedSeed: action.generatedSeed,
+                });
       if (!started.ok) return fail('game_error', started.message);
       return ok({ ...state, game: started.game });
     }
@@ -438,6 +464,14 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
       // Playlist actions also serve Battle of the Bangers' playlist mode.
       if (state.game?.type === 'bracket' && action.type !== 'rate' && action.type !== 'heart') {
         return applyBracket(state, action, ctx.now);
+      }
+      // ...and Know Your Friends.
+      if (
+        state.game?.type === 'know-your-friends' &&
+        action.type !== 'rate' &&
+        action.type !== 'heart'
+      ) {
+        return applyFriends(state, action, ctx.now);
       }
       if (state.game?.type !== 'rate-playlist') return fail('game_error', 'No game is running.');
       const result = reduceRate(state.game, action, rateContext(state, ctx.now));
@@ -462,8 +496,12 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
     case 'bracketVote':
       return applyBracket(state, action, ctx.now);
 
+    case 'placeSong':
+      return applyFriends(state, action, ctx.now);
+
     case 'skip': {
       if (!state.game) return fail('game_error', 'No game is running.');
+      if (state.game.type === 'know-your-friends') return applyFriends(state, action, ctx.now);
       if (state.game.type === 'bracket') return applyBracket(state, action, ctx.now);
       const gctx = rateContext(state, ctx.now);
       const result =
@@ -483,7 +521,9 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
           ? tickBracket(s.game, gctx)
           : s.game.type === 'who-picked'
             ? tickWho(s.game, gctx)
-            : tickRate(s.game, gctx);
+            : s.game.type === 'know-your-friends'
+              ? tickFriends(s.game, gctx)
+              : tickRate(s.game, gctx);
       return ok({ ...s, game });
     }
     default: {
@@ -524,6 +564,14 @@ function applyBracket(state: LobbyState, action: BracketAction, now: number): Lo
   return ok({ ...state, game: result.game });
 }
 
+/** Route an action to the running Know Your Friends game. */
+function applyFriends(state: LobbyState, action: FriendsAction, now: number): LobbyResult {
+  if (state.game?.type !== 'know-your-friends') return fail('game_error', 'No game is running.');
+  const result = reduceFriends(state.game, action, rateContext(state, now));
+  if (!result.ok) return fail('game_error', result.message);
+  return ok({ ...state, game: result.game });
+}
+
 function rateContext(state: LobbyState, now: number): RateContext {
   return {
     now,
@@ -542,7 +590,9 @@ export function nextDeadline(state: LobbyState): number | null {
         ? bracketDeadline(state.game)
         : state.game.type === 'who-picked'
           ? whoDeadline(state.game)
-          : rateDeadline(state.game);
+          : state.game.type === 'know-your-friends'
+            ? friendsDeadline(state.game)
+            : rateDeadline(state.game);
     if (t !== null) times.push(t);
   }
   for (const p of state.players) {
@@ -578,13 +628,19 @@ export function projectLobby(
       viewerId === state.hostId || !state.bracketSettings.seed
         ? state.bracketSettings
         : { ...state.bracketSettings, seed: HIDDEN_SEED },
+    friendsSettings:
+      viewerId === state.hostId || !state.friendsSettings.seed
+        ? state.friendsSettings
+        : { ...state.friendsSettings, seed: HIDDEN_SEED },
     game: !state.game
       ? null
       : state.game.type === 'bracket'
         ? projectBracket(state.game, viewerId)
         : state.game.type === 'who-picked'
           ? projectWho(state.game, viewerId)
-          : projectRate(state.game, viewerId),
+          : state.game.type === 'know-your-friends'
+            ? projectFriends(state.game, viewerId)
+            : projectRate(state.game, viewerId),
     tvOn: tv.on,
     tvKey: viewerId === state.hostId && !state.game ? tv.key : null,
     players: state.players.map((p) => ({

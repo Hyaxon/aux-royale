@@ -4,7 +4,7 @@
 
 - Anyone can host a lobby; **zero running cost** for the project owner (free tiers only).
 - No sign-in required: Spotify and YouTube / YouTube Music playlists are read anonymously.
-- Three game types: **Rate the Playlist**, **Who Picked It?** and **Battle of the Bangers**
+- Four game types: **Rate the Playlist**, **Who Picked It?**, **Battle of the Bangers** and **Know Your Friends**
 
 ## Overview
 
@@ -37,8 +37,8 @@ Because the engine is a pure reducer `(state, action) -> state`, the transport c
 ### Server authority & secrecy
 
 The Durable Object is the only holder of full state. Each client gets a **per-player view**
-(`project(state, playerId)`), so secrets such as who picked which song, other players' votes before
-reveal, and the random seed (until the game ends) never reach other browsers.
+(`project(state, playerId)`), so secrets such as who picked which song, other players' votes and
+rankings before reveal, and the random seed (until the game ends) never reach other browsers.
 
 ## Music sources
 

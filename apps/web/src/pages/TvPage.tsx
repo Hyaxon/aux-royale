@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import {
   LOBBY_CODE_LENGTH,
+  RANK_SONGS,
   roundName,
   SPECTATOR_ID,
   type BracketGameView,
+  type FriendsGameView,
   type LobbyView,
   type RateGameView,
   type Track,
@@ -11,6 +13,7 @@ import {
   type WhoGameView,
 } from '@aux-royale/shared';
 import { Podium, SongOwners } from '../game/BracketScreen';
+import { FriendsReveal, RoundByRound } from '../game/FriendsScreen';
 import { GameDetails } from '../game/GameDetails';
 import {
   AwardsSummary,
@@ -139,6 +142,8 @@ type NameOf = (id: string) => string;
 
 /** Best-rated songs listed at the end: what fits on a screen nobody can scroll. */
 const TOP_SONGS = 8;
+/** The same for Know Your Friends rounds. */
+const TOP_ROUNDS = 6;
 
 function TvBody({ lobby, serverNow }: { lobby: LobbyView; serverNow: () => number }) {
   const nameOf: NameOf = (id) => lobby.players.find((p) => p.id === id)?.name ?? 'Someone who left';
@@ -169,6 +174,8 @@ function TvBody({ lobby, serverNow }: { lobby: LobbyView; serverNow: () => numbe
     return <TvRate game={game} nameOf={nameOf} serverNow={serverNow} />;
   if (game.type === 'who-picked')
     return <TvWho game={game} nameOf={nameOf} serverNow={serverNow} />;
+  if (game.type === 'know-your-friends')
+    return <TvFriends game={game} nameOf={nameOf} serverNow={serverNow} />;
   return <TvBracket game={game} nameOf={nameOf} serverNow={serverNow} />;
 }
 
@@ -266,7 +273,7 @@ function TvScoreboard({
   votedIds,
   hidden = false,
 }: {
-  game: RateGameView | WhoGameView;
+  game: RateGameView | WhoGameView | FriendsGameView;
   nameOf: NameOf;
   votedIds: string[];
   /** Scores stay secret until the end. */
@@ -485,6 +492,98 @@ function TvWho({
         votedIds={round.votedIds}
         hidden={game.settings.revealAt === 'end'}
       />
+    </div>
+  );
+}
+
+function TvFriends({
+  game,
+  nameOf,
+  serverNow,
+}: {
+  game: FriendsGameView;
+  nameOf: NameOf;
+  serverNow: () => number;
+}) {
+  const p = game.phase;
+  if (p.kind === 'choosing') {
+    return (
+      <Collecting
+        title={
+          game.pickerId ? `${nameOf(game.pickerId)} is choosing a playlist` : 'Choosing playlists'
+        }
+        ids={game.pickerId ? [game.pickerId] : game.participants}
+        ready={(id) => game.entries[id]?.status === 'ready'}
+        nameOf={nameOf}
+      />
+    );
+  }
+  if (p.kind === 'results') {
+    // Long games: the rounds with the best predictions, without the songs.
+    const best = (r: FriendsGameView['rounds'][number]) =>
+      Math.max(0, ...Object.values(r.reveal?.points ?? {}));
+    const long = game.rounds.length > TOP_ROUNDS;
+    const rounds = long
+      ? [...game.rounds].sort((a, b) => best(b) - best(a)).slice(0, TOP_ROUNDS)
+      : game.rounds;
+    return (
+      <div className="tv-results">
+        <Standings ranking={game.ranking} scores={game.scores} nameOf={nameOf} />
+        <section className="tv-stage">
+          <h2>{long ? 'Best predictions' : 'Round by round'}</h2>
+          <RoundByRound
+            rounds={rounds}
+            nameOf={nameOf}
+            you={SPECTATOR_ID}
+            brief={game.rounds.length > 2}
+          />
+        </section>
+      </div>
+    );
+  }
+  const round = game.rounds.find((r) => r.index === p.round);
+  if (!round) return null;
+  const playing = p.kind === 'playing' ? { startsAt: p.startsAt, endsAt: p.endsAt } : null;
+  const song = p.kind === 'playing' ? p.song : RANK_SONGS - 1;
+  const judge = nameOf(round.judgeId);
+  const detail =
+    p.kind === 'reveal' && game.nextJudgeId
+      ? `${nameOf(game.nextJudgeId)} judges next`
+      : `Song ${song + 1} of ${RANK_SONGS}`;
+  return (
+    <div className="tv-with-scores">
+      <TvSong
+        key={`${round.index}-${song}`}
+        track={round.songs[song]!}
+        kicker={`Round ${round.number} of ${game.totalRounds} · ${detail}`}
+        playing={playing}
+        serverNow={serverNow}
+      >
+        {p.kind === 'playing' ? (
+          <>
+            <h2>How will {judge} rank them?</h2>
+            {/* All five places are there from the start, so the screen never jumps. */}
+            <ol className="tv-lineup" aria-label="Songs this round">
+              {Array.from({ length: RANK_SONGS }, (_, i) => {
+                const t = round.songs[i];
+                return (
+                  <li key={i} className={i === song ? 'playing' : ''}>
+                    {t?.artworkUrl ? (
+                      <img src={t.artworkUrl} alt="" />
+                    ) : (
+                      <span className="tv-lineup-art">{t ? '' : i + 1}</span>
+                    )}
+                    <span className="tv-lineup-title">{t?.title ?? '\u00a0'}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        ) : (
+          <FriendsReveal round={round} nameOf={nameOf} you={SPECTATOR_ID} onTv />
+        )}
+      </TvSong>
+      <TvScoreboard game={game} nameOf={nameOf} votedIds={round.placedIds} />
     </div>
   );
 }
