@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { gather, newPlayer, standings, type Player } from './helpers';
+import { gather, newPlayer, pickGame, standings, type Player } from './helpers';
 
 test('Who Picked It? can save every reveal for the end', async ({ browser }) => {
   const alice = await newPlayer(browser, 'Alice');
@@ -8,12 +8,12 @@ test('Who Picked It? can save every reveal for the end', async ({ browser }) => 
   const players = [alice, bob, carol];
   await gather(alice, [bob, carol]);
 
-  await alice.page.getByRole('radio', { name: 'Who Picked It?' }).click();
+  await pickGame(alice.page, 'Who Picked It?');
   await alice.page.getByLabel('Number of songs per player').fill('1');
   await alice.page.getByLabel('Number of songs per player').press('Enter');
   await alice.page.getByRole('radio', { name: 'At the end' }).click();
   await expect(alice.page.getByText(/stay secret until the very end/)).toBeVisible();
-  await expect(bob.page.getByText(/reveals saved for the end/)).toBeVisible();
+  await expect(bob.page.locator('.game-details')).toContainText('RevealsAt the end');
   await alice.page.getByRole('button', { name: 'Start game' }).click();
 
   const picks = new Map<string, Player>([

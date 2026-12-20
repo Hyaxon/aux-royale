@@ -13,7 +13,10 @@ import { useSecondsUntil } from '../hooks/useSecondsUntil';
 import { SongPlayer } from '../player/SongPlayer';
 import { Announce, PlaylistForm, ProgressBar } from './GameScreen';
 import { useRememberMyPlaylist } from './useRememberMyPlaylist';
+import { matchStatus } from './matchStatus';
+import { NextGame } from './NextGame';
 import { PlayerAvatar } from './PlayerAvatar';
+import { OnTheTv } from './OnTheTv';
 import { Scoreboard } from './Scoreboard';
 import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
 import { SeedControl } from './SeedControl';
@@ -42,7 +45,9 @@ export function BracketScreen({ lobby, game, send, serverNow }: Props) {
   const matchNumber = match ? played.indexOf(match) + 1 : 0;
 
   return (
-    <div className={phase.kind === 'results' ? 'game' : 'game with-side'}>
+    <div
+      className={`game ${phase.kind === 'results' ? '' : 'with-side'} ${lobby.tvOn ? 'tv-on' : ''}`}
+    >
       <Announce text={announce(game, match)} />
       <header className="game-header">
         <div>
@@ -74,6 +79,7 @@ export function BracketScreen({ lobby, game, send, serverNow }: Props) {
         )}
         {match && matchIndex !== null && (
           <Match
+            tvOn={lobby.tvOn}
             game={game}
             match={match}
             index={matchIndex}
@@ -86,9 +92,10 @@ export function BracketScreen({ lobby, game, send, serverNow }: Props) {
           <Champion lobby={lobby} game={game} nameOf={nameOf} send={send} />
         )}
 
-        {isHost && (
+        {isHost && phase.kind === 'results' && <NextGame lobby={lobby} send={send} />}
+        {isHost && phase.kind !== 'results' && (
           <div className="host-actions">
-            {phase.kind !== 'collecting' && phase.kind !== 'results' && (
+            {phase.kind !== 'collecting' && (
               <button className="btn" onClick={() => send({ t: 'skip' })}>
                 {phase.kind === 'playing'
                   ? phase.side === 'a'
@@ -99,20 +106,9 @@ export function BracketScreen({ lobby, game, send, serverNow }: Props) {
                     : 'Next match'}
               </button>
             )}
-            {phase.kind === 'results' ? (
-              <>
-                <button className="btn primary" onClick={() => send({ t: 'startGame' })}>
-                  Play again
-                </button>
-                <button className="btn" onClick={() => send({ t: 'endGame' })}>
-                  Back to lobby
-                </button>
-              </>
-            ) : (
-              <button className="btn ghost" onClick={() => send({ t: 'endGame' })}>
-                End game
-              </button>
-            )}
+            <button className="btn ghost" onClick={() => send({ t: 'endGame' })}>
+              End game
+            </button>
           </div>
         )}
       </div>
@@ -253,6 +249,7 @@ function SongCard({
 }
 
 function Match({
+  tvOn,
   game,
   match,
   index,
@@ -260,6 +257,7 @@ function Match({
   serverNow,
   canVote,
 }: {
+  tvOn: boolean;
   game: BracketGameView;
   match: BracketMatchView;
   index: number;
@@ -280,52 +278,43 @@ function Match({
   const stateOf = (side: Side) =>
     decided ? (match.winner === side ? 'won' : 'lost') : playingSide === side ? 'playing' : 'idle';
   const vote = (side: Side) => send({ t: 'bracketVote', match: index, side });
-  const status =
-    p.kind === 'playing' && startIn > 0
-      ? `Song ${p.side.toUpperCase()} starting in ${startIn}`
-      : p.kind === 'playing'
-        ? match.quick
-          ? 'You’ve heard both. The match ends as soon as everyone votes.'
-          : p.side === 'a'
-            ? 'Song A first. You can vote any time.'
-            : 'Now song B. Change your vote if you like.'
-        : p.kind === 'voting'
-          ? `Last call: ${Math.max(0, Math.ceil((p.until - now) / 1000))}s to vote`
-          : decided
-            ? match.coinFlip
-              ? `A tie, ${match.tally?.a ?? 0}–${match.tally?.b ?? 0}. A coin flip decided it.`
-              : `${match.winner === 'a' ? a.title : b.title} wins, ${Math.max(match.tally?.a ?? 0, match.tally?.b ?? 0)}–${Math.min(match.tally?.a ?? 0, match.tally?.b ?? 0)}.`
-            : '';
+  const status = matchStatus(game, match, startIn, now);
+
+  if (tvOn && (decided || !canVote)) {
+    return <OnTheTv>{decided ? 'The result’s up on the TV.' : 'This match is on the TV.'}</OnTheTv>;
+  }
 
   return (
     <>
-      <section className="card">
-        <div className="bracket-match">
-          <SongCard track={a} label="Song A" state={stateOf('a')} />
-          <span className="vs" aria-hidden>
-            vs
-          </span>
-          <SongCard track={b} label="Song B" state={stateOf('b')} />
-        </div>
-        {/* Both stay once the songs have played (bar full), so the card doesn't jump; song B
+      {!tvOn && (
+        <section className="card">
+          <div className="bracket-match">
+            <SongCard track={a} label="Song A" state={stateOf('a')} />
+            <span className="vs" aria-hidden>
+              vs
+            </span>
+            <SongCard track={b} label="Song B" state={stateOf('b')} />
+          </div>
+          {/* Both stay once the songs have played (bar full), so the card doesn't jump; song B
             keeps playing through the vote. */}
-        {p.kind === 'playing' ? (
-          <ProgressBar now={now} startsAt={p.startsAt} endsAt={p.endsAt} />
-        ) : (
-          <ProgressBar now={1} startsAt={0} endsAt={1} />
-        )}
-        <SongPlayer
-          key={`${index}-${side}`}
-          track={side === 'a' ? a : b}
-          startsAt={p.kind === 'playing' ? p.startsAt : 0}
-          endsAt={p.kind === 'playing' ? p.endsAt : 0}
-          serverNow={serverNow}
-          active={p.kind === 'playing'}
-        />
-        <p className="muted center bracket-status" role="status">
-          {status}
-        </p>
-      </section>
+          {p.kind === 'playing' ? (
+            <ProgressBar now={now} startsAt={p.startsAt} endsAt={p.endsAt} />
+          ) : (
+            <ProgressBar now={1} startsAt={0} endsAt={1} />
+          )}
+          <SongPlayer
+            key={`${index}-${side}`}
+            track={side === 'a' ? a : b}
+            startsAt={p.kind === 'playing' ? p.startsAt : 0}
+            endsAt={p.kind === 'playing' ? p.endsAt : 0}
+            serverNow={serverNow}
+            active={p.kind === 'playing'}
+          />
+          <p className="muted center bracket-status" role="status">
+            {status}
+          </p>
+        </section>
+      )}
 
       {canVote && (
         <section className="card">
@@ -377,14 +366,14 @@ function songWins(game: BracketGameView): number[] {
 const pts = (n: number) => `${n} point${n === 1 ? '' : 's'}`;
 
 /** Top three on the podium (second, first, third left to right), everyone else below. */
-function Podium({ game, nameOf }: { game: BracketGameView; nameOf: NameOf }) {
+export function Podium({ game, nameOf }: { game: BracketGameView; nameOf: NameOf }) {
   if (!game.ranking || !game.points) return null;
   const top = game.ranking.slice(0, 3);
   const rest = game.ranking.slice(3);
   const order = [top[1], top[0], top[2]];
   const place = (id: string | undefined) => (id ? top.indexOf(id) + 1 : 0);
   return (
-    <section className="card">
+    <section className="card final-standings">
       <h2>Leaderboard</h2>
       <p className="muted small">+1 point every time one of your songs wins a match.</p>
       <ol className="podium" aria-label="Podium">
@@ -419,6 +408,29 @@ function Podium({ game, nameOf }: { game: BracketGameView; nameOf: NameOf }) {
   );
 }
 
+/** Every song in the bracket: who brought it and how far it got. */
+export function SongOwners({ game, nameOf }: { game: BracketGameView; nameOf: NameOf }) {
+  const wins = songWins(game);
+  return (
+    <ul className="track-list">
+      {game.songs.map((t, i) => (
+        <li key={t.id} className="track-row">
+          <div className="track-text">
+            <p className="track-title">{t.title}</p>
+            <p className="muted small">{t.artists.join(', ')}</p>
+          </div>
+          <span className="song-owner">
+            <span>{game.owners ? nameOf(game.owners[i]!) : ''}</span>
+            <span className="muted small">
+              {wins[i] ? `${wins[i]} win${wins[i] === 1 ? '' : 's'}` : 'Out first round'}
+            </span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Champion({
   lobby,
   game,
@@ -433,7 +445,6 @@ function Champion({
   if (game.champion === null) return null;
   const champ = game.songs[game.champion]!;
   const owner = game.owners?.[game.champion];
-  const wins = songWins(game);
   return (
     <>
       <section className="card champion">
@@ -456,22 +467,7 @@ function Champion({
       <Podium game={game} nameOf={nameOf} />
       <section className="card">
         <h2>Who brought what</h2>
-        <ul className="track-list">
-          {game.songs.map((t, i) => (
-            <li key={t.id} className="track-row">
-              <div className="track-text">
-                <p className="track-title">{t.title}</p>
-                <p className="muted small">{t.artists.join(', ')}</p>
-              </div>
-              <span className="song-owner">
-                <span>{game.owners ? nameOf(game.owners[i]!) : ''}</span>
-                <span className="muted small">
-                  {wins[i] ? `${wins[i]} win${wins[i] === 1 ? '' : 's'}` : 'Out first round'}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <SongOwners game={game} nameOf={nameOf} />
         <SeedControl lobby={lobby} gameSeed={game.seed} send={send} />
       </section>
     </>

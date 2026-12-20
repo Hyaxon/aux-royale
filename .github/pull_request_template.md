@@ -19,4 +19,3 @@ Closes #
 - [ ] PR title follows Conventional Commits (`type(scope): summary`)
 - [ ] No secrets or hidden game info leaked to clients
 - [ ] Docs updated if behavior/architecture changed
-- [ ] Labeled `needs-owner-approval` if it changes game rules, scoring or player-facing UX

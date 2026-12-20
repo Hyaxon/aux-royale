@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regenerates the README screenshots in docs/screenshots/.
+// Regenerates the README screenshots in docs/screenshots/desktop and docs/screenshots/mobile.
 // Needs the dev stack running (`npm run dev`) with Spotify keys in apps/worker/.dev.vars, and a
 // local Chrome install.
 // Usage: npm run screenshots [-- --base http://localhost:5173]
@@ -10,8 +10,9 @@ const base = process.argv.includes('--base')
   ? process.argv[process.argv.indexOf('--base') + 1]
   : 'http://localhost:5173';
 const outDir = new URL('../docs/screenshots/', import.meta.url);
-mkdirSync(outDir, { recursive: true });
-const out = (name) => new URL(name, outDir).pathname;
+const SIZES = { desktop: 1280, mobile: 400 };
+for (const size of Object.keys(SIZES)) mkdirSync(new URL(`${size}/`, outDir), { recursive: true });
+const out = (size, name) => new URL(`${size}/${name}.png`, outDir).pathname;
 
 const CHROME_PATHS = {
   darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -41,14 +42,54 @@ function joinBot(code, name) {
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH ?? CHROME_PATHS[process.platform],
 });
-// Phone-sized viewport at 2x: the game is designed mobile-first.
 const context = await browser.newContext({
-  viewport: { width: 400, height: 820 },
+  viewport: { width: SIZES.mobile, height: 820 },
   deviceScaleFactor: 2,
   colorScheme: 'dark',
 });
 await context.addInitScript(() => localStorage.setItem('aux:name', 'Sam'));
 const page = await context.newPage();
+
+/** Capture what's on screen at both sizes, each tall enough to show the whole page. */
+async function shoot(name) {
+  await page.mouse.move(0, 0);
+  // Covers still loading would show up as gaps.
+  await page.waitForFunction(() => [...globalThis.document.images].every((i) => i.complete));
+  for (const [size, width] of Object.entries(SIZES)) {
+    await page.setViewportSize({ width, height: 600 });
+    const height = await page.evaluate(() => globalThis.document.documentElement.scrollHeight);
+    await page.setViewportSize({ width, height });
+    // Chrome repeats the old picture across the new size if it's captured before redrawing.
+    await page.evaluate(
+      () =>
+        new Promise((done) => {
+          const { requestAnimationFrame: frame } = globalThis;
+          frame(() => frame(() => frame(done)));
+        }),
+    );
+    await page.screenshot({ path: out(size, name) });
+    console.log(`wrote docs/screenshots/${size}/${name}.png`);
+  }
+}
+
+/** Wait until the song is actually playing. */
+const countInOver = () =>
+  page.waitForFunction(() => {
+    const bar = globalThis.document.querySelector('.progress div');
+    return bar && parseFloat(bar.style.width) > 8;
+  });
+
+/** The host goes back to the lobby and sets it to another game. */
+async function switchGame(name) {
+  await page.getByRole('button', { name: 'Back to lobby' }).click();
+  await page.getByRole('button', { name: /Change game/ }).click();
+  await page.getByRole('button', { name }).click();
+  // Games share some setting names, so wait for the new game's settings before touching them.
+  await page
+    .getByRole('button', { name: /Change game/ })
+    .filter({ hasText: name })
+    .waitFor();
+}
 
 const searchFirst = async (q) => {
   const res = await fetch(`${base}/api/spotify/search?q=${encodeURIComponent(q)}`);
@@ -56,10 +97,9 @@ const searchFirst = async (q) => {
 };
 
 await page.goto(base);
-await page.getByRole('button', { name: /start a lobby/i }).waitFor();
 
 // 1. Lobby with a few players, one of them away, and the host's game settings
-await page.getByRole('button', { name: /start a lobby/i }).click();
+await page.getByRole('button', { name: 'Rate the Playlist' }).click();
 await page.waitForURL(/\/[A-Z0-9]{5}$/);
 const code = new URL(page.url()).pathname.slice(1);
 await page.getByText('(you)').waitFor(); // host must be seated before bots join
@@ -70,12 +110,9 @@ await page.getByText('away').waitFor();
 await page.getByLabel('Number of songs').fill('3');
 await page.getByLabel('Number of songs').press('Enter');
 await page.getByRole('radio', { name: '15s' }).click();
-await page.mouse.move(0, 0);
-await page.locator('main').screenshot({ path: out('lobby.png') });
-console.log('wrote docs/screenshots/lobby.png');
+await shoot('lobby');
 
-// 2. Results of a short Rate the Playlist game. (The playing screen holds Spotify's cross-origin player, which
-// headless Chrome renders clipped at 2x, so results make the better picture.)
+// 2. A short Rate the Playlist game: a song playing, then the results.
 await page.getByLabel('Seed').fill('readme');
 await page.getByLabel('Seed').press('Enter');
 await page.getByRole('button', { name: 'Start game' }).click();
@@ -92,18 +129,19 @@ for (const [i, [mine, riley, jordan]] of ratings.entries()) {
   bots[0].send({ t: 'rate', index: i, score: riley });
   bots[1].send({ t: 'rate', index: i, score: jordan });
   if (i !== 2) bots[1].send({ t: 'heart', index: i, on: true });
+  if (i === 0) {
+    await countInOver();
+    await shoot('rating');
+  }
   await page.getByRole('button', { name: 'Skip to reveal' }).click();
   await page.getByRole('heading', { name: 'Ratings' }).waitFor();
   await page.getByRole('button', { name: 'Next song' }).click();
 }
 await page.getByRole('heading', { name: 'Final standings' }).waitFor();
-await page.mouse.move(0, 0);
-await page.locator('main').screenshot({ path: out('results.png') });
-console.log('wrote docs/screenshots/results.png');
+await shoot('results');
 
 // 3. Who Picked It? results: everyone picks two songs, a random number of each get played.
-await page.getByRole('button', { name: 'Back to lobby' }).click();
-await page.getByRole('radio', { name: 'Who Picked It?' }).click();
+await switchGame('Who Picked It?');
 await page.getByRole('button', { name: 'Fewer songs per player' }).click(); // 3 -> 2
 await page.getByLabel('Seed').fill('readme');
 await page.getByLabel('Seed').press('Enter');
@@ -112,10 +150,9 @@ const search = page.getByLabel('Search for a song');
 for (const q of ['bohemian rhapsody', 'dancing queen']) {
   await search.fill(q);
   const first = page.locator('.track-list.results li').first();
+  const title = await first.locator('.track-title').innerText(); // the row goes once it's added
   await first.getByRole('button', { name: 'Add' }).click();
-  await page
-    .getByRole('button', { name: `Remove ${await first.locator('.track-title').innerText()}` })
-    .waitFor();
+  await page.getByRole('button', { name: `Remove ${title}` }).waitFor();
 }
 const botPicks = [
   ['mr brightside', 'hey ya outkast'],
@@ -128,8 +165,7 @@ for (const [i, queries] of botPicks.entries()) {
 await page.getByText('2 / 2').nth(2).waitFor();
 for (const b of bots.slice(0, 2)) b.send({ t: 'lockIn', locked: true });
 await page.getByRole('button', { name: 'Lock in' }).click();
-// Alex is away and still seated, so the host starts without waiting for them.
-await page.getByRole('button', { name: 'Start with what we’ve got' }).click();
+// Alex has been away long enough to lose their seat, so that's everyone: the game starts.
 const final = page.getByRole('heading', { name: 'Final standings' });
 const grid = page.getByRole('radiogroup', { name: 'Who picked this song' });
 for (let i = 0; ; i++) {
@@ -143,9 +179,79 @@ for (let i = 0; ; i++) {
   await page.getByRole('button', { name: 'Next song' }).click();
 }
 await page.getByRole('heading', { name: 'Final standings' }).waitFor();
-await page.mouse.move(0, 0);
-await page.locator('main').screenshot({ path: out('who-results.png') });
-console.log('wrote docs/screenshots/who-results.png');
+await shoot('who-results');
 
-for (const b of bots) b.close();
+// 4. Battle of the Bangers: one song each, then the first match.
+await switchGame('Battle of the Bangers');
+await page.getByLabel('Number of songs per player').fill('1');
+await page.getByLabel('Number of songs per player').press('Enter');
+await page.getByRole('button', { name: 'Start game' }).click();
+await search.fill('dancing queen');
+await page.locator('.track-list.results li').first().getByRole('button', { name: 'Add' }).click();
+await page.getByRole('button', { name: /^Remove / }).waitFor();
+for (const [i, q] of ['mr brightside', 'africa toto'].entries()) {
+  bots[i].send({ t: 'addPick', url: `spotify:track:${(await searchFirst(q)).id}` });
+}
+await page.getByText('1 / 1').nth(2).waitFor();
+for (const b of bots.slice(0, 2)) b.send({ t: 'lockIn', locked: true });
+await page.getByRole('button', { name: 'Lock in' }).click();
+const ballot = page.getByRole('radiogroup', { name: 'Which song advances' });
+await ballot.waitFor({ timeout: 20_000 });
+await countInOver();
+await ballot.getByRole('radio').first().click();
+await shoot('bracket');
+
+// 5. Home, with the playlist from the first game remembered.
+await page.goto(base);
+await page.getByRole('heading', { name: 'Host a game' }).waitFor();
+await page.waitForLoadState('networkidle');
+await shoot('home');
+
+// 6. TV mode, in its own lobby since it turns players' screens into controllers.
+await page.getByRole('button', { name: 'Rate the Playlist' }).click();
+await page.waitForURL(/\/[A-Z0-9]{5}$/);
+const tvCode = new URL(page.url()).pathname.slice(1);
+await page.getByText('(you)').waitFor();
+const tvBots = [];
+for (const name of ['Riley', 'Jordan', 'Alex']) tvBots.push(await joinBot(tvCode, name));
+const tvContext = await browser.newContext({
+  viewport: { width: 1280, height: 720 },
+  deviceScaleFactor: 2,
+  colorScheme: 'dark',
+});
+const tv = await tvContext.newPage();
+await tv.goto(base + (await page.getByRole('link', { name: 'TV mode' }).getAttribute('href')));
+await tv.getByRole('button', { name: 'Start TV mode' }).click();
+await tv.getByText('Waiting for the host to start').waitFor();
+await page.getByRole('button', { name: 'Start game' }).click();
+await page.getByLabel('Playlist or album link').fill(PLAYLIST);
+await page.getByRole('button', { name: 'Use this playlist' }).click();
+const tvRatings = [
+  [5, 9, 7, 8],
+  [8, 2, 9, 7],
+];
+for (const [i, [mine, ...others]] of tvRatings.entries()) {
+  await tv.getByText(`Song ${i + 1} of`).waitFor({ timeout: 20_000 });
+  await page.getByRole('radio', { name: String(mine), exact: true }).click();
+  for (const [b, score] of others.entries()) tvBots[b].send({ t: 'rate', index: i, score });
+  await tv.locator('.tv-voted').nth(3).waitFor(); // all four are in
+  if (i === 0) {
+    await page.setViewportSize({ width: SIZES.mobile, height: 480 });
+    await page.screenshot({ path: out('mobile', 'controller') });
+    console.log('wrote docs/screenshots/mobile/controller.png');
+  }
+  await page.getByRole('button', { name: 'Skip to reveal' }).click();
+  await tv.locator('.number-line').waitFor();
+  if (i === 0) await page.getByRole('button', { name: 'Next song' }).click();
+}
+// Show the address players would really see, not this machine's.
+await tv.locator('.tv-join').evaluate((el) => {
+  el.firstChild.textContent = 'Join at aux.hyaxon.dev';
+  el.childNodes[1].textContent = '';
+});
+await tv.waitForFunction(() => [...globalThis.document.images].every((i) => i.complete));
+await tv.screenshot({ path: out('desktop', 'tv'), animations: 'disabled' });
+console.log('wrote docs/screenshots/desktop/tv.png');
+
+for (const b of [...bots, ...tvBots]) b.close();
 await browser.close();

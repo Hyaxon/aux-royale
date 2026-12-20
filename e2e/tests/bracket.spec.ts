@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { gather, newPlayer, type Player } from './helpers';
+import { gather, newPlayer, pickGame, type Player } from './helpers';
 
 test('three players crown a champion in Battle of the Bangers', async ({ browser }) => {
   const alice = await newPlayer(browser, 'Alice');
@@ -9,10 +9,10 @@ test('three players crown a champion in Battle of the Bangers', async ({ browser
   await gather(alice, [bob, carol]);
 
   // Host: Battle of the Bangers, everyone picks one song.
-  await alice.page.getByRole('radio', { name: 'Battle of the Bangers' }).click();
+  await pickGame(alice.page, 'Battle of the Bangers');
   await alice.page.getByLabel('Number of songs per player').fill('1');
   await alice.page.getByLabel('Number of songs per player').press('Enter');
-  await expect(bob.page.getByText(/Everyone picks 1 song for the bracket/)).toBeVisible();
+  await expect(bob.page.locator('.game-details')).toContainText('Songs each1');
   await alice.page.getByRole('button', { name: 'Start game' }).click();
 
   const picks = new Map<string, Player>([
@@ -72,11 +72,11 @@ test('Battle of the Bangers playlist mode draws from playlists and remembers the
   const bob = await newPlayer(browser, 'Bob');
   await gather(alice, [bob]);
 
-  await alice.page.getByRole('radio', { name: 'Battle of the Bangers' }).click();
+  await pickGame(alice.page, 'Battle of the Bangers');
   await alice.page.getByRole('radio', { name: 'A playlist' }).click();
   await alice.page.getByLabel('Number of songs per player').fill('2');
   await alice.page.getByLabel('Number of songs per player').press('Enter');
-  await expect(bob.page.getByText(/2 songs from each go into the bracket/)).toBeVisible();
+  await expect(bob.page.locator('.game-details')).toContainText('Songs each2');
   await alice.page.getByRole('button', { name: 'Start game' }).click();
 
   const lists: [Player, string][] = [

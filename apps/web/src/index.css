@@ -56,6 +56,11 @@ h2 {
   flex-direction: column;
   gap: 1rem;
 }
+.home-play {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
 .hero {
   padding: 1.5rem 0 0.5rem;
 }
@@ -198,27 +203,29 @@ input:focus {
   color: var(--warn);
   font-size: 0.9rem;
 }
-.modes {
-  display: grid;
-  gap: 0.5rem;
-}
-.modes article {
-  padding: var(--pad-surface);
-  border-radius: var(--r-surface);
-  background: var(--surface);
-}
-.modes article:hover {
-  background: var(--surface-2);
-}
-.modes p {
-  margin: 0;
-  font-size: 0.9rem;
-}
 .lobby-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
+}
+/* On phones these drop below the code and share the row. */
+.lobby-header-actions {
+  display: flex;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+@media (max-width: 479px) {
+  .lobby-header-actions {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+  }
+  .lobby-header-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-inline: 0.6rem;
+  }
 }
 .lobby-code {
   margin: 0;
@@ -226,35 +233,9 @@ input:focus {
   font-weight: 800;
   letter-spacing: 0.18em;
 }
-.players {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-.players li {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  padding: var(--pad-row) 0.5rem;
-  min-height: 2.75rem;
-  border-radius: var(--r-nested);
-}
-.players li:hover {
-  background: var(--surface-2);
-}
-.players li.away {
-  opacity: 0.55;
-}
 .player-name {
   font-weight: 600;
   flex: 1;
-}
-.player-actions {
-  display: flex;
-  gap: 0.35rem;
 }
 .dot {
   width: 0.5rem;
@@ -278,12 +259,9 @@ input:focus {
   color: var(--accent);
 }
 
-/* Nesting levels: controls inside a card sit one level in; controls inside a list row, two. */
+/* Nesting levels: controls inside a card sit one level in. */
 .card .btn {
   border-radius: var(--r-nested);
-}
-.players li .btn {
-  border-radius: var(--r-nested-2);
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -318,9 +296,6 @@ select {
   margin: 0;
   font-size: 0.8rem;
   color: var(--muted);
-}
-.settings-summary {
-  margin: 0;
 }
 /* A segmented control is a nested surface: its padding sets its buttons' radius. */
 .segmented {
@@ -398,11 +373,6 @@ select {
   border-radius: var(--r-control);
   background: var(--surface-2);
   color: var(--muted);
-}
-.sound-on {
-  position: sticky;
-  top: 0.5rem;
-  z-index: 2;
 }
 .now-playing {
   position: relative;
@@ -1372,30 +1342,15 @@ summary:focus-visible {
     padding: 2rem 2rem 3rem;
   }
 
-  /* Home: start or join on the left, your saved playlists on the right. */
+  /* Home: join or host on the left, your saved playlists on the right. */
   .home {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      'hero hero'
-      'start playlists'
-      'modes playlists';
-    grid-template-rows: auto auto 1fr;
     align-items: start;
     gap: 1.25rem 2rem;
   }
   .home > .hero {
-    grid-area: hero;
-  }
-  .home > .home-start {
-    grid-area: start;
-  }
-  .home > .home-playlists {
-    grid-area: playlists;
-  }
-  .home > .modes {
-    grid-area: modes;
-    grid-template-columns: 1fr 1fr;
+    grid-column: 1 / -1;
   }
 
   /* Lobby: players on the left, settings and start on the right. */
@@ -1456,7 +1411,7 @@ summary:focus-visible {
     grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
     align-items: start;
   }
-  .game:not(.with-side) > .game-main > .host-actions {
+  .game:not(.with-side) > .game-main > .next-game {
     grid-column: 1 / -1;
   }
 }
@@ -1568,10 +1523,6 @@ summary:focus-visible {
   display: grid;
   gap: 0.75rem;
 }
-.builder-title {
-  margin: 0;
-  font-weight: 600;
-}
 .builder-top {
   display: flex;
   gap: 1rem;
@@ -1676,6 +1627,8 @@ summary:focus-visible {
 }
 .bracket-status {
   margin: 0.75rem 0 0;
+  /* Room for the longest message, so the vote below never moves as the text changes. */
+  min-height: 3em;
 }
 .champion {
   flex-direction: row;
@@ -1797,4 +1750,638 @@ summary:focus-visible {
 .seed-note {
   flex-basis: 100%;
   margin: 0;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Games: rows like the playlist rows, on the home page, in the host's picker and after a game.
+ * ------------------------------------------------------------------------------------------- */
+.mode-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-nested-2);
+  background: var(--line);
+  color: var(--muted);
+}
+.mode-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.game-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.game-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: var(--pad-row);
+  border: 1px solid transparent;
+  border-radius: var(--r-nested);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.game-row:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.game-row:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.game-row-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+}
+.game-row-name {
+  display: block;
+  margin-bottom: 0.15rem;
+  line-height: 1.2;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.game-row-action {
+  flex-shrink: 0;
+  padding: 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.game-row:hover:not(:disabled) .game-row-action {
+  color: var(--text);
+}
+/* The game that's on: outlined, with its icon in the accent color. The others open below it. */
+.game-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.game-picker > .game-row {
+  border-color: #535353;
+}
+.game-picker > .game-row .mode-icon,
+.game-intro .mode-icon {
+  color: var(--accent);
+}
+
+/* Guests: what's coming up and how it plays. */
+.game-intro-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.game-intro h2,
+.game-intro p {
+  margin: 0;
+}
+.steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+.steps li::marker {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+/* Parts of the lobby that can be folded away. */
+.fold {
+  border-top: 1px solid var(--line);
+  padding-top: 0.9rem;
+}
+.fold summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.fold-summary {
+  margin-left: 0.6rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.fold[open] .fold-summary {
+  display: none;
+}
+.fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding-top: 0.9rem;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Lobby: who's here, and the start bar.
+ * ------------------------------------------------------------------------------------------- */
+.players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+  gap: 0.5rem;
+}
+.players li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.6rem 0.25rem;
+  border-radius: var(--r-nested);
+  text-align: center;
+}
+.players .avatar.has-art {
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0;
+}
+.players .player-name {
+  flex: none;
+  max-width: 100%;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+/* For the host, the whole tile opens that player's actions. */
+.manage {
+  position: absolute;
+  inset: 0;
+  border: none;
+  border-radius: inherit;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.manage::after {
+  content: '⋯';
+  position: absolute;
+  top: 0;
+  right: 0.35rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.manage:hover::after,
+.manage[aria-expanded='true']::after {
+  color: var(--text);
+}
+.players li:has(.manage:hover),
+.players li:has(.manage[aria-expanded='true']) {
+  background: var(--surface-2);
+}
+.manage-panel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+}
+.start-note {
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.start-note strong {
+  color: var(--text);
+}
+.start-note.problem {
+  color: var(--warn);
+}
+.lobby-actions {
+  gap: 0.6rem;
+}
+.lobby-actions > * {
+  margin: 0;
+}
+/* Start stays in reach however long the lobby gets. */
+.lobby-actions.hosting {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+@media (max-width: 959px) {
+  .lobby-actions.hosting {
+    margin: 0 -1rem;
+    padding-inline: 1rem;
+    border-top: 1px solid var(--line);
+  }
+}
+
+a.btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* TV mode: the game big, for a shared screen. Everything scales with the screen, including the
+   pieces shared with players' screens. */
+html:has(.tv) {
+  font-size: clamp(16px, 1.15vw, 44px);
+}
+.tv {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: clamp(1rem, 3vw, 3rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1rem, 2.5vh, 2rem);
+  font-size: 1.15rem;
+}
+.tv-center {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.tv-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  color: var(--muted);
+}
+.tv-brand {
+  font-weight: 800;
+  color: var(--text);
+  font-size: 1.2em;
+}
+.tv-join strong {
+  color: var(--accent);
+  letter-spacing: 0.08em;
+}
+.tv-stage {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.75rem, 2vh, 1.5rem);
+  background: var(--surface);
+  border-radius: var(--r-surface);
+  padding: clamp(1rem, 2.5vw, 2.5rem);
+}
+.tv-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.8em;
+}
+.tv-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 4.2vw, 4.5rem);
+  line-height: 1.05;
+}
+.tv-artist {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.3em;
+}
+.tv-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.15em;
+}
+.tv-time {
+  margin: 0;
+  font-weight: 800;
+  color: var(--muted);
+  font-size: 1.4em;
+  font-variant-numeric: tabular-nums;
+}
+.tv-time.counting {
+  color: var(--accent);
+}
+.tv-song {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 3vw, 3rem);
+}
+.tv-song-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  min-width: 0;
+}
+.tv-art {
+  width: clamp(140px, 30vh, 420px);
+  height: clamp(140px, 30vh, 420px);
+  flex: none;
+  object-fit: cover;
+  border-radius: var(--r-nested);
+}
+.tv-art.placeholder {
+  background: var(--surface-2);
+}
+.tv-players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(0.75rem, 2vw, 2rem);
+}
+.tv-players li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35em;
+  font-weight: 700;
+}
+.tv-players .avatar,
+.tv-standings .avatar {
+  width: 2.6em;
+  height: 2.6em;
+}
+.tv-players li.waiting {
+  opacity: 0.35;
+}
+.tv-players li.done span {
+  color: var(--accent);
+}
+/* The reveal takes over from the song, which shrinks to make room. */
+.tv-stage {
+  position: relative; /* hearts float up it */
+}
+.tv-stage h2 {
+  margin: 0;
+}
+.tv-revealed .tv-art {
+  width: clamp(80px, 14vh, 200px);
+  height: clamp(80px, 14vh, 200px);
+}
+.tv-revealed .tv-title {
+  font-size: clamp(1.5rem, 2.4vw, 2.5rem);
+}
+.tv-stage > .card {
+  padding: 0;
+}
+.tv .nl-chip .avatar {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.tv .nl-name,
+.tv .nl-axis,
+.tv .nl-mean span {
+  font-size: 1rem;
+}
+.tv .reveal-card .reveal-list,
+.tv-results .track-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.25rem 1.5rem;
+}
+.tv-start {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+}
+.tv-start input {
+  text-align: center;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.tv-hint {
+  margin: 0;
+}
+.tv-hint strong {
+  color: var(--text);
+  letter-spacing: 0.08em;
+}
+.tv-game {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+.tv-game .mode-icon {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+.tv-game .mode-icon svg {
+  width: 55%;
+  height: 55%;
+}
+.tv-results {
+  display: grid;
+  gap: clamp(1rem, 2vw, 2rem);
+  align-items: start;
+}
+.tv-results .card {
+  padding: clamp(1rem, 2.5vw, 2.5rem);
+}
+.tv-column {
+  display: grid;
+  gap: inherit;
+}
+@media (min-width: 900px) {
+  .tv-results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.tv-with-scores {
+  display: grid;
+  gap: clamp(1rem, 2vw, 2rem);
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .tv-with-scores {
+    grid-template-columns: minmax(0, 1fr) minmax(19rem, 32%);
+  }
+}
+.tv-scoreboard ol {
+  --row-gap: 0.35em;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-gap);
+}
+.tv-scoreboard li {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  /* Short enough for a full lobby of 12 to fit on the screen. */
+  height: clamp(2rem, 5vh, 3.5rem);
+}
+.tv-scoreboard .avatar {
+  width: clamp(1.8rem, 4.4vh, 3rem);
+  height: clamp(1.8rem, 4.4vh, 3rem);
+  flex: none;
+}
+.tv-scoreboard .tv-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-scoreboard .tv-score {
+  min-width: 2em;
+  text-align: right;
+  color: var(--text);
+  font-size: 1.2em;
+}
+.tv-voted,
+.tv-gain.up,
+.tv-places.up {
+  color: var(--accent);
+}
+.tv-gain,
+.tv-places {
+  flex: none;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.tv-places {
+  font-size: 0.8em;
+}
+.tv-gain.down,
+.tv-places.down {
+  color: var(--muted);
+}
+.tv-scoreboard li.moved {
+  animation: tv-move 0.7s 0.4s ease-in-out backwards;
+}
+@keyframes tv-move {
+  from {
+    transform: translateY(calc(var(--places) * (100% + var(--row-gap))));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-scoreboard li.moved {
+    animation: none;
+  }
+}
+.tv-standings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+}
+.tv-standings li {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.5em 0.8em;
+  border-radius: var(--r-nested);
+  background: var(--surface-2);
+  font-size: 1.3em;
+}
+.tv-standings li:first-child {
+  outline: 2px solid var(--accent);
+}
+.tv-rank {
+  width: 1.5em;
+  color: var(--muted);
+  font-weight: 800;
+}
+.tv-name {
+  flex: 1;
+  font-weight: 700;
+}
+.tv-score {
+  font-weight: 800;
+  color: var(--accent);
+}
+.tv-match {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: stretch;
+  gap: clamp(0.75rem, 2vw, 2rem);
+}
+.tv-vs {
+  align-self: center;
+  font-weight: 800;
+  color: var(--muted);
+  font-size: 1.6em;
+  text-transform: uppercase;
+}
+.tv-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.4em;
+  padding: clamp(0.75rem, 1.5vw, 1.5rem);
+  border: 2px solid var(--line);
+  border-radius: var(--r-nested);
+  min-width: 0;
+}
+.tv-card.playing,
+.tv-card.won {
+  border-color: var(--accent);
+}
+.tv-card.lost {
+  opacity: 0.4;
+}
+.tv-card .tv-art {
+  width: clamp(120px, 24vh, 320px);
+  height: clamp(120px, 24vh, 320px);
+}
+.tv-card-title {
+  margin: 0;
+  font-weight: 800;
+  font-size: 1.5em;
+  overflow-wrap: anywhere;
+}
+.tv-result {
+  text-align: center;
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Players' devices while a TV runs the show: just the controls. Wide screens keep the scores. */
+.rating-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.on-the-tv {
+  margin: 0;
+  font-weight: 700;
+}
+@media (max-width: 959px) {
+  .tv-on .scoreboard,
+  .tv-on .final-standings {
+    display: none;
+  }
+}
+
+/* The chosen game's settings, for everyone to see. */
+.game-details {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem 1.25rem;
+}
+.game-details dt {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.game-details dd {
+  margin: 0;
+  font-weight: 700;
+}
+.tv .game-details {
+  font-size: 1.3em;
 }

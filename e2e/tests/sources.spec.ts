@@ -11,7 +11,7 @@ test('albums and YouTube playlists load, and a playlist that is too short is tur
   // Ten songs: more than the YouTube playlist can supply (8 match Spotify).
   await sam.page.getByLabel('Number of songs').fill('10');
   await sam.page.getByLabel('Number of songs').press('Enter');
-  await expect(riley.page.getByText(/10 songs/)).toBeVisible();
+  await expect(riley.page.locator('.game-details')).toContainText('Songs10');
   await sam.page.getByRole('button', { name: 'Start game' }).click();
   const link = sam.page.getByLabel('Playlist or album link');
   await link.fill(FIXTURE_YOUTUBE);

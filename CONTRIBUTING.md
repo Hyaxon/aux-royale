@@ -2,6 +2,8 @@
 
 Aux Royale is built with a lightweight **Scrum-style agile process** run entirely on GitHub.
 
+Using a coding agent? The rules it should follow are in [`AGENTS.md`](AGENTS.md), which most tools read on their own. Claude Code gets the same file through `CLAUDE.md`.
+
 ## Planning
 
 | Concept             | Where it lives                                                                         |
@@ -55,13 +57,7 @@ develop ────●──●──●──●──●───●───
 
 ## Review & merge policy
 
-| PR kind                                                                                                                    | Who merges                                  |
-| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Foundation / tooling / infra / core plumbing (`type:chore`, early `type:feature` with no player-facing behavior decisions) | Claude, after CI is green and a self-review |
-| Anything labeled **`needs-owner-approval`**: game rules, scoring, UX flows, player-visible behavior changes                | Repository owner approves and merges        |
-| Release PRs `develop → main`                                                                                               | Repository owner                            |
-
-As the project matures, the balance shifts toward owner approval.
+The maintainer reviews and merges every PR, releases included, once CI is green.
 
 ## Branch protection
 

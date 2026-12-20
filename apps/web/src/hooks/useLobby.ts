@@ -12,8 +12,12 @@ export interface LobbyHook {
   serverNow: () => number;
 }
 
-/** Connects to a lobby for as long as the component is mounted. */
-export function useLobby(code: string, name: string | null): LobbyHook {
+/** Connects to a lobby for as long as the component is mounted. With `tvKey`, as a TV. */
+export function useLobby(
+  code: string,
+  name: string | null,
+  tvKey: string | null = null,
+): LobbyHook {
   const [status, setStatus] = useState<ConnectionStatus>({ kind: 'connecting', attempt: 0 });
   const [lobby, setLobby] = useState<LobbyView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,9 +28,12 @@ export function useLobby(code: string, name: string | null): LobbyHook {
     const c = new LobbyConnection({
       code,
       name,
+      tvKey,
+      // A TV's pass ends with its tab.
+      ...(tvKey !== null && { storage: sessionStorage }),
       onStatus: setStatus,
       onMessage: (msg) => {
-        if (msg.t === 'welcome' || msg.t === 'lobby') {
+        if (msg.t === 'welcome' || msg.t === 'watching' || msg.t === 'lobby') {
           setLobby(msg.lobby);
           setError(null);
         } else if (msg.t === 'error') {
@@ -41,7 +48,7 @@ export function useLobby(code: string, name: string | null): LobbyHook {
       c.close();
       conn.current = null;
     };
-  }, [code, name]);
+  }, [code, name, tvKey]);
 
   // Stable identities: the song player schedules playback off `serverNow`, and a new function on
   // every lobby update (every vote) would make it restart and re-seek, which stutters the audio.

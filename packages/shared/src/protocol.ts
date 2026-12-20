@@ -50,6 +50,16 @@ export const ClientMessage = z.discriminatedUnion('t', [
   z.object({ t: z.literal('transferHost'), playerId: id }),
   z.object({ t: z.literal('leave') }),
   z.object({ t: z.literal('ping'), clientTime: z.number() }),
+  /**
+   * TV mode: watch the lobby without a seat (instead of hello). Needs the key the host sees in the
+   * lobby, or `resume` from an earlier `watching` to come back after a drop.
+   */
+  z.object({
+    t: z.literal('watch'),
+    protocol: z.number().int(),
+    key: z.string().max(16).optional(),
+    resume: id.optional(),
+  }),
   z.object({
     t: z.literal('updateSettings'),
     gameType: z.enum(GAME_TYPES).optional(),
@@ -141,6 +151,8 @@ const LobbyViewSchema = z.object({
   game: z
     .custom<RateGameView | WhoGameView | BracketGameView>((v) => typeof v === 'object')
     .nullable(),
+  tvOn: z.boolean(),
+  tvKey: z.string().nullable(),
   players: z.array(
     z.object({
       id: z.string(),
@@ -161,6 +173,13 @@ export const ServerMessage = z.discriminatedUnion('t', [
     sessionToken: id,
     lobby: LobbyViewSchema,
   }),
+  /** Reply to watch: the lobby as everyone can see it. */
+  z.object({
+    t: z.literal('watching'),
+    protocol: z.literal(PROTOCOL_VERSION),
+    resume: id,
+    lobby: LobbyViewSchema,
+  }),
   z.object({ t: z.literal('lobby'), lobby: LobbyViewSchema }),
   z.object({ t: z.literal('error'), code: z.string(), message: z.string() }),
   z.object({ t: z.literal('pong'), clientTime: z.number(), serverTime: z.number() }),
@@ -174,7 +193,8 @@ export type ProtocolErrorCode =
   | 'protocol_mismatch'
   | 'not_joined'
   | 'no_such_lobby'
-  | 'rate_limited';
+  | 'rate_limited'
+  | 'tv_denied';
 
 export type ParseResult<T> = { ok: true; message: T } | { ok: false; error: string };
 

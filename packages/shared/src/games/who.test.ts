@@ -279,6 +279,7 @@ describe('projectWho', () => {
     const revealed = projectWho(g, 'carol').rounds[0]!;
     expect(revealed.pickerId).toBe(picker);
     expect(revealed.guesses).toEqual({ bob: 'carol' });
+    expect(projectWho(g, 'carol').previous?.scores).toEqual({ alice: 0, bob: 0, carol: 0 });
   });
 
   it('reveals everything at the end', () => {

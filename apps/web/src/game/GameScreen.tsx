@@ -17,8 +17,10 @@ import {
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { useNow } from '../hooks/useNow';
 import { useSecondsUntil } from '../hooks/useSecondsUntil';
+import { NextGame } from './NextGame';
 import { NumberLine } from './NumberLine';
 import { PlayerAvatar } from './PlayerAvatar';
+import { OnTheTv } from './OnTheTv';
 import { Scoreboard } from './Scoreboard';
 import { presenceStatus, type PlayerStatus, type ScoreRow } from './scoreStatus';
 import { SavedArt } from '../pages/MyPlaylists';
@@ -48,7 +50,9 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
   useRememberMyPlaylist(game.entries[lobby.you]);
 
   return (
-    <div className={phase.kind === 'results' ? 'game' : 'game with-side'}>
+    <div
+      className={`game ${phase.kind === 'results' ? '' : 'with-side'} ${lobby.tvOn ? 'tv-on' : ''}`}
+    >
       <Announce text={announceRate(game, current, nameOf)} />
       <GameHeader game={game} current={current} nameOf={nameOf} you={lobby.you} />
       {phase.kind !== 'results' && (
@@ -80,27 +84,17 @@ export function GameScreen({ lobby, game, send, serverNow }: Props) {
           <Results lobby={lobby} game={game} nameOf={nameOf} send={send} />
         )}
 
-        {isHost && (
+        {isHost && phase.kind === 'results' && <NextGame lobby={lobby} send={send} />}
+        {isHost && phase.kind !== 'results' && (
           <div className="host-actions">
             {(phase.kind === 'playing' || phase.kind === 'reveal') && (
               <button className="btn" onClick={() => send({ t: 'skip' })}>
                 {phase.kind === 'playing' ? 'Skip to reveal' : 'Next song'}
               </button>
             )}
-            {phase.kind === 'results' ? (
-              <>
-                <button className="btn primary" onClick={() => send({ t: 'startGame' })}>
-                  Play again
-                </button>
-                <button className="btn" onClick={() => send({ t: 'endGame' })}>
-                  Back to lobby
-                </button>
-              </>
-            ) : (
-              <button className="btn ghost" onClick={() => send({ t: 'endGame' })}>
-                End game
-              </button>
-            )}
+            <button className="btn ghost" onClick={() => send({ t: 'endGame' })}>
+              End game
+            </button>
           </div>
         )}
       </div>
@@ -458,59 +452,69 @@ function Round({
       : `${Math.max(0, Math.ceil((phase.endsAt - now) / 1000))}s left`
     : `Next in ${Math.max(0, Math.ceil((phase.until - now) / 1000))}s`;
 
+  const heart = (
+    <HeartButton
+      on={myHeart}
+      count={round.heartIds.length}
+      onToggle={() => send({ t: 'heart', index: round.index, on: !myHeart })}
+    />
+  );
+  if (lobby.tvOn && !playing) return <OnTheTv>The ratings are up on the TV.</OnTheTv>;
+
   return (
     <>
-      <section className="card now-playing">
-        {turns && (
-          <p className="owner-line">
-            {round.ownerId === lobby.you ? (
-              <>Your pick</>
-            ) : (
-              <>
-                <strong>{nameOf(round.ownerId)}</strong>’s pick
-              </>
-            )}
-          </p>
-        )}
-        <div className="track">
-          {track.artworkUrl ? (
-            <img className="artwork" src={track.artworkUrl} alt="" width={96} height={96} />
-          ) : (
-            <div className="artwork placeholder" />
+      {!lobby.tvOn && (
+        <section className="card now-playing">
+          {turns && (
+            <p className="owner-line">
+              {round.ownerId === lobby.you ? (
+                <>Your pick</>
+              ) : (
+                <>
+                  <strong>{nameOf(round.ownerId)}</strong>’s pick
+                </>
+              )}
+            </p>
           )}
-          <div className="track-text">
-            <p className="track-title">{track.title}</p>
-            <p className="muted">{track.artists.join(', ')}</p>
-            <p className="muted small">{remaining}</p>
+          <div className="track">
+            {track.artworkUrl ? (
+              <img className="artwork" src={track.artworkUrl} alt="" width={96} height={96} />
+            ) : (
+              <div className="artwork placeholder" />
+            )}
+            <div className="track-text">
+              <p className="track-title">{track.title}</p>
+              <p className="muted">{track.artists.join(', ')}</p>
+              <p className="muted small">{remaining}</p>
+            </div>
+            {heart}
           </div>
-          <HeartButton
-            on={myHeart}
-            count={round.heartIds.length}
-            onToggle={() => send({ t: 'heart', index: round.index, on: !myHeart })}
+          {/* Stays after the song (full), so the card doesn't jump when the round ends. */}
+          {playing ? (
+            <ProgressBar now={now} startsAt={phase.startsAt} endsAt={phase.endsAt} />
+          ) : (
+            <ProgressBar now={1} startsAt={0} endsAt={1} />
+          )}
+          <SongPlayer
+            key={round.index}
+            track={track}
+            startsAt={playing ? phase.startsAt : 0}
+            endsAt={playing ? phase.endsAt : 0}
+            serverNow={serverNow}
+            active={playing}
           />
-        </div>
-        {/* Stays after the song (full), so the card doesn't jump when the round ends. */}
-        {playing ? (
-          <ProgressBar now={now} startsAt={phase.startsAt} endsAt={phase.endsAt} />
-        ) : (
-          <ProgressBar now={1} startsAt={0} endsAt={1} />
-        )}
-        <SongPlayer
-          key={round.index}
-          track={track}
-          startsAt={playing ? phase.startsAt : 0}
-          endsAt={playing ? phase.endsAt : 0}
-          serverNow={serverNow}
-          active={playing}
-        />
-        <HeartBurst count={round.heartIds.length} />
-      </section>
+          <HeartBurst count={round.heartIds.length} />
+        </section>
+      )}
 
       {playing ? (
         <section className="card">
           {round.canRate ? (
             <>
-              <h2>Your rating</h2>
+              <div className="rating-head">
+                <h2>Your rating</h2>
+                {lobby.tvOn && heart}
+              </div>
               {round.unscoredId === lobby.you && (
                 <p className="hint">
                   {turns ? 'Your pick' : 'Your playlist'}. Rate it anyway if you like: it won’t
@@ -545,7 +549,7 @@ function Round({
           )}
         </section>
       ) : (
-        <Reveal game={game} round={round} nameOf={nameOf} you={lobby.you} />
+        <RateReveal game={game} round={round} nameOf={nameOf} you={lobby.you} />
       )}
     </>
   );
@@ -570,12 +574,15 @@ export function ProgressBar({
 
 const fmt = (n: number) => n.toFixed(1).replace(/\.0$/, '');
 
-function Reveal({
+/** What everyone gave the song. On the TV the scoreboard beside it already lists the points. */
+export function RateReveal({
   game,
   round,
   nameOf,
   you,
+  onTv = false,
 }: {
+  onTv?: boolean;
   game: RateGameView;
   round: RateRoundView;
   nameOf: NameOf;
@@ -616,7 +623,7 @@ function Reveal({
           nameOf={nameOf}
         />
       )}
-      {entries.length > 0 && (
+      {!onTv && entries.length > 0 && (
         <ul className="reveal-list">
           {entries.map(([id, score]) => (
             <li key={id} className={id === you ? 'me' : ''}>
@@ -663,6 +670,43 @@ function Standings({ game, nameOf, you }: { game: RateGameView; nameOf: NameOf; 
   );
 }
 
+/** The songs played, best first. */
+export function SongRatings({
+  game,
+  nameOf,
+  you,
+  limit,
+}: {
+  game: RateGameView;
+  nameOf: NameOf;
+  you: string;
+  limit?: number;
+}) {
+  const turns = game.settings.playlistMode === 'turns';
+  const songs = [...game.rounds].sort((a, b) => (b.mean ?? -1) - (a.mean ?? -1)).slice(0, limit);
+  return (
+    <ol className="song-results">
+      {songs.map((r) => (
+        <li key={r.index}>
+          <div className="track-text">
+            <p className="track-title">{r.track.title}</p>
+            <p className="muted small">
+              {r.track.artists.join(', ')}
+              {turns && <> · {r.ownerId === you ? 'Your' : `${nameOf(r.ownerId)}’s`} pick</>}
+            </p>
+          </div>
+          {r.heartIds.length > 0 && (
+            <span className="hearts" title={r.heartIds.map(nameOf).join(', ')}>
+              <HeartIcon filled /> {r.heartIds.length}
+            </span>
+          )}
+          <span className="score">{r.mean == null ? '–' : r.mean.toFixed(1)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Results({
   lobby,
   game,
@@ -674,38 +718,16 @@ function Results({
   nameOf: NameOf;
   send: (msg: ClientMessage) => void;
 }) {
-  const turns = game.settings.playlistMode === 'turns';
-  const songs = [...game.rounds].sort((a, b) => (b.mean ?? -1) - (a.mean ?? -1));
   return (
     <>
-      <section className="card">
+      <section className="card final-standings">
         <h2>Final standings</h2>
         <Standings game={game} nameOf={nameOf} you={lobby.you} />
       </section>
       {game.streaks && <AwardsSummary game={game} nameOf={nameOf} />}
       <section className="card">
         <h2>The songs</h2>
-        <ol className="song-results">
-          {songs.map((r) => (
-            <li key={r.index}>
-              <div className="track-text">
-                <p className="track-title">{r.track.title}</p>
-                <p className="muted small">
-                  {r.track.artists.join(', ')}
-                  {turns && (
-                    <> · {r.ownerId === lobby.you ? 'Your' : `${nameOf(r.ownerId)}’s`} pick</>
-                  )}
-                </p>
-              </div>
-              {r.heartIds.length > 0 && (
-                <span className="hearts" title={r.heartIds.map(nameOf).join(', ')}>
-                  <HeartIcon filled /> {r.heartIds.length}
-                </span>
-              )}
-              <span className="score">{r.mean == null ? '–' : r.mean.toFixed(1)}</span>
-            </li>
-          ))}
-        </ol>
+        <SongRatings game={game} nameOf={nameOf} you={lobby.you} />
         <SeedControl lobby={lobby} gameSeed={game.seed} send={send} />
       </section>
     </>
@@ -756,7 +778,7 @@ function HeartButton({
 }
 
 /** Floats a heart up the card each time someone hearts the current song. */
-function HeartBurst({ count }: { count: number }) {
+export function HeartBurst({ count }: { count: number }) {
   const prev = useRef(count);
   const [bursts, setBursts] = useState<{ id: number; x: number }[]>([]);
   useEffect(() => {
@@ -834,7 +856,7 @@ function Streaks({
 }
 
 /** Results: every award handed out, with how many times each player won it. */
-function AwardsSummary({ game, nameOf }: { game: RateGameView; nameOf: NameOf }) {
+export function AwardsSummary({ game, nameOf }: { game: RateGameView; nameOf: NameOf }) {
   const tally = new Map<AwardId, Map<string, number>>();
   for (const round of game.rounds) {
     for (const a of round.awards ?? []) {

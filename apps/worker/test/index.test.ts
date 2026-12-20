@@ -354,3 +354,110 @@ describe('message limits', () => {
     expect(seen).toContain('rate_limited');
   });
 });
+
+/** The key the host sees, read from the lobby itself. */
+const tvKey = (code: string) =>
+  runInDurableObject(
+    env.LOBBY.get(env.LOBBY.idFromName(code)),
+    (l: Lobby) => (l as unknown as { tv: { key: string } }).tv.key,
+  );
+
+describe('TV mode (watching without a seat)', () => {
+  it('only starts with the host’s key, from the lobby, and can come back mid-game', async () => {
+    const { code, hostClaim } = await createLobbyWithClaim();
+    const alice = await join(code, 'Alice', undefined, hostClaim);
+    const bob = await join(code, 'Bob');
+    const key = await tvKey(code);
+    // Only the host is told the key.
+    const view = async (c: typeof alice) => {
+      let m = await c.next();
+      while (m.t !== 'lobby') m = await c.next();
+      return m.lobby;
+    };
+    alice.send({ t: 'updateSettings', rate: { songCount: 5 } });
+    expect((await view(bob)).tvKey).toBeNull();
+    let seen = await view(alice);
+    while (seen.rateSettings.songCount !== 5) seen = await view(alice);
+    expect(seen.tvKey).toBe(key);
+
+    const watch = async (extra: object) => {
+      const tv = await connect(code);
+      tv.send({ t: 'watch', protocol: 1, ...extra });
+      return { tv, reply: await tv.next() };
+    };
+    const denied = { t: 'error', code: 'tv_denied' };
+    expect((await watch({})).reply).toMatchObject(denied);
+    expect((await watch({ key: 'WRONG' })).reply).toMatchObject(denied);
+    const { tv, reply } = await watch({ key });
+    if (reply.t !== 'watching') throw new Error('not let in');
+
+    alice.send({ t: 'startGame' });
+    while (!(await view(alice)).game);
+    // Mid-game: not even with the key, unless this TV was already in.
+    expect((await watch({ key })).reply).toMatchObject(denied);
+    tv.close();
+    expect((await watch({ resume: reply.resume })).reply).toMatchObject({ t: 'watching' });
+    expect((await watch({ resume: 'made-up' })).reply).toMatchObject(denied);
+  });
+
+  it('sees the public lobby, follows updates, and can’t act', async () => {
+    const code = await createLobby();
+    const alice = await join(code, 'Alice');
+    const tv = await connect(code);
+    tv.send({ t: 'watch', protocol: 1, key: await tvKey(code) });
+    const first = await tv.next();
+    expect(first.t).toBe('watching');
+    if (first.t !== 'watching') return;
+    expect(first.lobby.you).toBe('spectator');
+    expect(first.lobby.players.map((p) => p.name)).toEqual(['Alice']);
+    // Not a player: the lobby still has one seat taken.
+    await join(code, 'Bob');
+    let update = await tv.next();
+    while (update.t !== 'lobby' || update.lobby.players.length < 2) update = await tv.next();
+    expect(update.lobby.players.map((p) => p.name)).toEqual(['Alice', 'Bob']);
+    // View-only: anything else is refused.
+    tv.send({ t: 'rename', name: 'Mallory' });
+    let err = await tv.next();
+    while (err.t !== 'error') err = await tv.next();
+    expect(err.message).toMatch(/TV mode only watches/);
+    alice.send({ t: 'ping', clientTime: 1 });
+  });
+
+  it('tells players when a TV starts and stops watching', async () => {
+    const code = await createLobby();
+    const alice = await join(code, 'Alice');
+    const tvOn = async (on: boolean) => {
+      let m = await alice.next();
+      while (m.t !== 'lobby' || m.lobby.tvOn !== on) m = await alice.next();
+      return m.lobby.tvOn;
+    };
+    const watch = async () => {
+      const tv = await connect(code);
+      tv.send({ t: 'watch', protocol: 1, key: await tvKey(code) });
+      expect(await tv.next()).toMatchObject({ t: 'watching', lobby: { tvOn: true } });
+      return tv;
+    };
+    const tv = await watch();
+    expect(await tvOn(true)).toBe(true);
+    const second = await watch();
+    // One of two leaving changes nothing; the last one does.
+    tv.close();
+    expect(await tvOn(true)).toBe(true);
+    second.close();
+    expect(await tvOn(false)).toBe(false);
+  });
+
+  it('allows only a few screens per lobby', async () => {
+    const code = await createLobby();
+    await join(code, 'Alice');
+    for (let i = 0; i < 4; i++) {
+      const tv = await connect(code);
+      tv.send({ t: 'watch', protocol: 1, key: await tvKey(code) });
+      expect((await tv.next()).t).toBe('watching');
+    }
+    const extra = await connect(code);
+    extra.send({ t: 'watch', protocol: 1, key: await tvKey(code) });
+    const res = await extra.next();
+    expect(res).toMatchObject({ t: 'error', code: 'lobby_full' });
+  });
+});

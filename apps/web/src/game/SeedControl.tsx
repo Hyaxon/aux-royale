@@ -64,7 +64,7 @@ export function SeedControl({
       </button>
       <p className="muted small seed-note">
         {gameSeed ? `This round used “${gameSeed}”. ` : ''}
-        Play again uses the seed above{setting ? '' : ' (empty: a random one)'}.
+        The next game uses the seed above{setting ? '' : ' (empty: a random one)'}.
       </p>
     </div>
   );

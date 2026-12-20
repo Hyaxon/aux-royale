@@ -4,7 +4,7 @@
 
 - Anyone can host a lobby; **zero running cost** for the project owner (free tiers only).
 - No sign-in required: Spotify and YouTube / YouTube Music playlists are read anonymously.
-- Two game types: **Rate the Playlist** and **Who Picked It?**
+- Three game types: **Rate the Playlist**, **Who Picked It?** and **Battle of the Bangers**
 
 ## Overview
 
@@ -59,6 +59,18 @@ Known constraints:
 - Spotify restricts some endpoints for new apps (e.g. Spotify-owned editorial/algorithmic playlists may be unreadable). User-created public playlists work.
 - YouTube Music playlist URLs (`music.youtube.com/playlist?list=...`) map onto YouTube playlist IDs. Videos are matched to Spotify tracks by title and artist (`music/match.ts`); songs with no confident match are skipped. Never played in a YouTube player (no ads).
 - Matching needs one Spotify search per video, and the free Workers plan allows about 50 outgoing requests per invocation. So the Lobby matches in steps (`music/youtubeMatch.ts`): the first when the link is submitted, the rest on its alarm, about 40 searches each, until it has the songs the game draws. Players see "Matching songs… n/N". Videos are tried in a seeded random order, and matches are cached per playlist for a week, so replaying a saved playlist is quick.
+
+## TV mode
+
+A TV watches the lobby over its own socket, without a seat, and gets the view any player could see. Only the host can start it, and only from the lobby: the server gives the host's view a `tvKey` while no game is running, and turns away a `watch` without it. The key changes when the host does. A TV that was let in gets a pass (kept in its tab) to come back after a dropped connection, even mid-game.
+
+## Adding a game
+
+1. Write the rules as pure functions in `packages/shared/src/games/`, and wire them into `lobby.ts` and `protocol.ts`.
+2. Add its id to `GAME_TYPES`. TypeScript then asks for the rest in `apps/web/src/game/`: its name, steps and settings summary (`modes.ts`), its icon (`ModeIcon.tsx`) and its settings (`SettingsPanel.tsx`). The home page, lobby picker and results screen pick it up from there.
+3. Add its screen to `LobbyPage.tsx`, and its TV version to `TvPage.tsx`. The TV is the main screen, so it shows everything. While `lobby.tvOn`, players' screens show only their controls and never play music.
+
+Keep settings short: only the choices that shape the game stay visible, and the rest go under "More options", which a host can fold away.
 
 ## Randomness
 
