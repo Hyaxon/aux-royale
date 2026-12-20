@@ -25,4 +25,27 @@
     { "name": "CREATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
     { "name": "MUSIC_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
   ],
+  // The development site: the latest develop, in its own Worker with its own lobbies and secrets.
+  // Bindings aren't inherited, so they're repeated here.
+  "env": {
+    "dev": {
+      "name": "aux-royale-dev",
+      "routes": [{ "pattern": "aux-dev.hyaxon.dev", "custom_domain": true }],
+      "durable_objects": {
+        "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }],
+      },
+      "ratelimits": [
+        {
+          "name": "CREATE_LIMITER",
+          "namespace_id": "2001",
+          "simple": { "limit": 10, "period": 60 },
+        },
+        {
+          "name": "MUSIC_LIMITER",
+          "namespace_id": "2002",
+          "simple": { "limit": 120, "period": 60 },
+        },
+      ],
+    },
+  },
 }

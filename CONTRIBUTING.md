@@ -38,6 +38,8 @@ develop ────●──●──●──●──●───●───
 | `hotfix/<issue>-<slug>`         | Urgent production fix                              | `main`        | `main`, then back-merge to `develop` | squash       |
 | `release/sprint-<n>` (optional) | Stabilise a sprint before release                  | `develop`     | `main`                               | merge commit |
 
+Every push to `develop` deploys to the development site, <https://aux-dev.hyaxon.dev>, so changes can be tried on real devices before a release. It has its own lobbies and can't affect production.
+
 `develop` is the default branch so that `Closes #N` in a PR auto-closes the issue when it merges.
 
 ### Release flow (end of each sprint)
