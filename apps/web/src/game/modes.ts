@@ -130,8 +130,8 @@ export const MODES: Record<GameType, GameMode> = {
     ],
     tip: () => 'Bring your bangers. Only one song gets the crown.',
   },
-  'know-your-friends': {
-    name: 'Know Your Friends',
+  'same-frequency': {
+    name: 'Same Frequency',
     tagline: 'One player ranks five songs. Predict their order.',
     steps: [
       'Each round has a judge, and five songs play one by one.',
@@ -139,12 +139,12 @@ export const MODES: Record<GameType, GameMode> = {
       'All the orders are revealed at once. The closer you were, the more you score.',
     ],
     minPlayers: 2,
-    summary: ({ friendsSettings: s }) => [
+    summary: ({ frequencySettings: s }) => [
       `${plural(s.turnsPerPlayer, 'turn')} each as judge`,
       `${s.clipSeconds}s clips`,
       s.source === 'judge' ? 'The judge’s songs' : 'One playlist',
     ],
-    details: ({ friendsSettings: s, players }) => {
+    details: ({ frequencySettings: s, players }) => {
       const picker = players.find((p) => p.id === s.pickerId)?.name;
       return [
         [
@@ -163,11 +163,11 @@ export const MODES: Record<GameType, GameMode> = {
         ...seed(s),
       ];
     },
-    tip: ({ friendsSettings: s }) =>
+    tip: ({ frequencySettings: s }) =>
       s.source === 'judge'
         ? 'Have a public Spotify playlist, album or YouTube Music playlist ready for when the game starts.'
         : null,
-    blocker: ({ friendsSettings: s, players }) =>
+    blocker: ({ frequencySettings: s, players }) =>
       s.source === 'player' && !players.some((p) => p.id === s.pickerId)
         ? 'Choose whose playlist to play first.'
         : null,

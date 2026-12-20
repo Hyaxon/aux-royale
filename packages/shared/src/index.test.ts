@@ -11,6 +11,6 @@ describe('clampInt', () => {
 
 describe('GAME_TYPES', () => {
   it('lists every game mode', () => {
-    expect(GAME_TYPES).toEqual(['rate-playlist', 'who-picked', 'bracket', 'know-your-friends']);
+    expect(GAME_TYPES).toEqual(['rate-playlist', 'who-picked', 'bracket', 'same-frequency']);
   });
 });

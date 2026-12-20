@@ -22,7 +22,7 @@ const view = (s: LobbyState, patch: Partial<LobbyState> = {}) =>
 
 describe('startProblem', () => {
   it('asks for a second player in games that need one', () => {
-    for (const gameType of ['who-picked', 'bracket', 'know-your-friends'] as const) {
+    for (const gameType of ['who-picked', 'bracket', 'same-frequency'] as const) {
       expect(startProblem(view(lobbyOf('Alice'), { gameType }))).toMatch(/at least 2 players/);
       expect(startProblem(view(lobbyOf('Alice', 'Bob'), { gameType }))).toBeNull();
     }

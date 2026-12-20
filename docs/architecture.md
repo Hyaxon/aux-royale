@@ -4,7 +4,7 @@
 
 - Anyone can host a lobby; **zero running cost** for the project owner (free tiers only).
 - No sign-in required: Spotify and YouTube / YouTube Music playlists are read anonymously.
-- Four game types: **Rate the Playlist**, **Who Picked It?**, **Battle of the Bangers** and **Know Your Friends**
+- Four game types: **Rate the Playlist**, **Who Picked It?**, **Battle of the Bangers** and **Same Frequency**
 
 ## Overview
 

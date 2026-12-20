@@ -1,6 +1,6 @@
 import { DEFAULT_WHO_SETTINGS } from './games/who';
 import { DEFAULT_BRACKET_SETTINGS } from './games/bracket';
-import { DEFAULT_FRIENDS_SETTINGS } from './games/friends';
+import { DEFAULT_FREQUENCY_SETTINGS } from './games/frequency';
 import { DEFAULT_RATE_SETTINGS } from './games/rate';
 import { describe, expect, it } from 'vitest';
 import { MAX_MESSAGE_BYTES, parseClientMessage, parseServerMessage } from './protocol';
@@ -31,7 +31,7 @@ describe('parseServerMessage', () => {
         rateSettings: DEFAULT_RATE_SETTINGS,
         whoSettings: DEFAULT_WHO_SETTINGS,
         bracketSettings: DEFAULT_BRACKET_SETTINGS,
-        friendsSettings: DEFAULT_FRIENDS_SETTINGS,
+        frequencySettings: DEFAULT_FREQUENCY_SETTINGS,
         game: null,
         tvOn: false,
         tvKey: null,
@@ -61,7 +61,7 @@ describe('parseServerMessage', () => {
         rateSettings: DEFAULT_RATE_SETTINGS,
         whoSettings: DEFAULT_WHO_SETTINGS,
         bracketSettings: DEFAULT_BRACKET_SETTINGS,
-        friendsSettings: DEFAULT_FRIENDS_SETTINGS,
+        frequencySettings: DEFAULT_FREQUENCY_SETTINGS,
         // Stand-in for a long game's worth of rounds.
         game: { rounds: Array.from({ length: 50 }, (_, i) => ({ title: 'x'.repeat(200), i })) },
         tvOn: false,

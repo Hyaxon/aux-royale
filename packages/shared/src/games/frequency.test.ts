@@ -2,26 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { createLobby, projectLobby, reduceLobby, SPECTATOR_ID, type LobbyState } from '../lobby';
 import type { Playlist } from '../music/types';
 import {
-  DEFAULT_FRIENDS_SETTINGS,
+  DEFAULT_FREQUENCY_SETTINGS,
   emptySpots,
   finalOrder,
-  FRIENDS_REVEAL_MS,
-  friendsDeadline,
-  friendsPoints,
-  friendsSongsToDraw,
-  friendsStandings,
-  mergeFriendsSettings,
+  FREQUENCY_REVEAL_MS,
+  frequencyDeadline,
+  frequencyPoints,
+  frequencySongsToDraw,
+  frequencyStandings,
+  mergeFrequencySettings,
   orderDistance,
   placeSong,
-  projectFriends,
+  projectFrequency,
   RANK_SONGS,
-  reduceFriends,
-  startFriendsGame,
-  tickFriends,
-  type FriendsAction,
-  type FriendsGame,
-  type FriendsSettings,
-} from './friends';
+  reduceFrequency,
+  startFrequencyGame,
+  tickFrequency,
+  type FrequencyAction,
+  type FrequencyGame,
+  type FrequencySettings,
+} from './frequency';
 import { START_LEAD_MS, type RateContext } from './rate';
 
 const players = ['alice', 'bob', 'carol'];
@@ -50,41 +50,41 @@ const ctx = (now = 0, over: Partial<RateContext> = {}): RateContext => ({
   ...over,
 });
 
-function start(settings: Partial<FriendsSettings> = {}, presentIds = players): FriendsGame {
-  const r = startFriendsGame(
-    { ...DEFAULT_FRIENDS_SETTINGS, seed: 'fixed', ...settings },
+function start(settings: Partial<FrequencySettings> = {}, presentIds = players): FrequencyGame {
+  const r = startFrequencyGame(
+    { ...DEFAULT_FREQUENCY_SETTINGS, seed: 'fixed', ...settings },
     { presentIds, generatedSeed: 'generated' },
   );
   if (!r.ok) throw new Error(r.message);
   return r.game;
 }
-function act(g: FriendsGame, action: FriendsAction, now = 0, over: Partial<RateContext> = {}) {
-  const r = reduceFriends(g, action, ctx(now, over));
+function act(g: FrequencyGame, action: FrequencyAction, now = 0, over: Partial<RateContext> = {}) {
+  const r = reduceFrequency(g, action, ctx(now, over));
   if (!r.ok) throw new Error(r.message);
   return r.game;
 }
-function actErr(g: FriendsGame, action: FriendsAction, now = 0) {
-  const r = reduceFriends(g, action, ctx(now));
+function actErr(g: FrequencyGame, action: FrequencyAction, now = 0) {
+  const r = reduceFrequency(g, action, ctx(now));
   if (r.ok) throw new Error('expected failure');
   return r.message;
 }
-function load(g: FriendsGame, by: string, pl: Playlist) {
+function load(g: FrequencyGame, by: string, pl: Playlist) {
   const url = `${PL_URL}?for=${by}`;
   const next = act(g, { type: 'submitPlaylist', by, url });
   return act(next, { type: 'playlistLoaded', playerId: by, url, playlist: pl });
 }
 /** Everyone's playlist is in; the first song of round one is up. */
-const playing = (settings: Partial<FriendsSettings> = {}) =>
+const playing = (settings: Partial<FrequencySettings> = {}) =>
   players.reduce((g, id) => load(g, id, playlist(40, id[0]!)), start(settings));
 
-const skip = (g: FriendsGame) => act(g, { type: 'skip', by: 'alice' });
-const toLastSong = (g: FriendsGame) => {
+const skip = (g: FrequencyGame) => act(g, { type: 'skip', by: 'alice' });
+const toLastSong = (g: FrequencyGame) => {
   let next = g;
   while (next.phase.kind === 'playing' && next.phase.song < RANK_SONGS - 1) next = skip(next);
   return next;
 };
 /** Place all five songs so the order reads `order`, favorite first. */
-const rank = (g: FriendsGame, by: string, order: number[]) =>
+const rank = (g: FrequencyGame, by: string, order: number[]) =>
   order.reduce((acc, song, spot) => {
     const round = acc.phase.kind === 'playing' ? acc.phase.round : -1;
     return act(acc, { type: 'placeSong', by, round, song, spot });
@@ -144,19 +144,19 @@ describe('finalOrder and orderDistance', () => {
 
 describe('settings', () => {
   it('clamps turns and ignores values that aren’t offered', () => {
-    const s = DEFAULT_FRIENDS_SETTINGS;
-    expect(mergeFriendsSettings(s, { turnsPerPlayer: 99 }).turnsPerPlayer).toBe(5);
-    expect(mergeFriendsSettings(s, { turnsPerPlayer: 0 }).turnsPerPlayer).toBe(1);
-    expect(mergeFriendsSettings(s, { turnsPerPlayer: NaN }).turnsPerPlayer).toBe(1);
-    expect(mergeFriendsSettings(s, { clipSeconds: 60 }).clipSeconds).toBe(30);
-    expect(mergeFriendsSettings(s, { source: 'x' as 'judge' }).source).toBe('judge');
+    const s = DEFAULT_FREQUENCY_SETTINGS;
+    expect(mergeFrequencySettings(s, { turnsPerPlayer: 99 }).turnsPerPlayer).toBe(5);
+    expect(mergeFrequencySettings(s, { turnsPerPlayer: 0 }).turnsPerPlayer).toBe(1);
+    expect(mergeFrequencySettings(s, { turnsPerPlayer: NaN }).turnsPerPlayer).toBe(1);
+    expect(mergeFrequencySettings(s, { clipSeconds: 60 }).clipSeconds).toBe(30);
+    expect(mergeFrequencySettings(s, { source: 'x' as 'judge' }).source).toBe('judge');
   });
 
   it('needs two players, and a present player for a chosen playlist', () => {
     const opts = { presentIds: ['alice'], generatedSeed: 'x' };
-    expect(startFriendsGame(DEFAULT_FRIENDS_SETTINGS, opts).ok).toBe(false);
-    const chosen = { ...DEFAULT_FRIENDS_SETTINGS, source: 'player' as const, pickerId: 'dave' };
-    expect(startFriendsGame(chosen, { ...opts, presentIds: players }).ok).toBe(false);
+    expect(startFrequencyGame(DEFAULT_FREQUENCY_SETTINGS, opts).ok).toBe(false);
+    const chosen = { ...DEFAULT_FREQUENCY_SETTINGS, source: 'player' as const, pickerId: 'dave' };
+    expect(startFrequencyGame(chosen, { ...opts, presentIds: players }).ok).toBe(false);
   });
 });
 
@@ -192,7 +192,7 @@ describe('setting up rounds', () => {
 
   it('uses one playlist for every round when the host chose a player', () => {
     const g = start({ source: 'player', pickerId: 'bob' });
-    expect(friendsSongsToDraw(g)).toBe(15);
+    expect(frequencySongsToDraw(g)).toBe(15);
     expect(actErr(g, { type: 'submitPlaylist', by: 'alice', url: PL_URL })).toMatch(/someone else/);
     const short = load(g, 'bob', playlist(14, 'b'));
     expect(short.entries.bob).toMatchObject({
@@ -209,12 +209,12 @@ describe('setting up rounds', () => {
     expect(g.phase.kind).toBe('choosing');
     const begun = skip(g);
     expect(begun.rounds.map((r) => r.judgeId).sort()).toEqual(['alice', 'bob']);
-    expect(projectFriends(begun, 'carol').rounds[0]!.canPlace).toBe(true);
+    expect(projectFrequency(begun, 'carol').rounds[0]!.canPlace).toBe(true);
   });
 
   it('asks the host for a playlist if the player bringing it leaves', () => {
     const g = start({ source: 'player', pickerId: 'bob' });
-    const left = tickFriends(g, ctx(0, { presentIds: ['alice', 'carol'] }));
+    const left = tickFrequency(g, ctx(0, { presentIds: ['alice', 'carol'] }));
     expect(left.pickerId).toBe('alice');
   });
 });
@@ -225,13 +225,13 @@ describe('playing', () => {
     let now = 0;
     for (let song = 0; song < RANK_SONGS; song++) {
       expect(g.phase).toMatchObject({ kind: 'playing', round: 0, song });
-      now = friendsDeadline(g)!;
-      expect(tickFriends(g, ctx(now - 1))).toEqual(g);
-      g = tickFriends(g, ctx(now));
+      now = frequencyDeadline(g)!;
+      expect(tickFrequency(g, ctx(now - 1))).toEqual(g);
+      g = tickFrequency(g, ctx(now));
     }
     expect(now).toBe(5 * (START_LEAD_MS + 30_000));
-    expect(g.phase).toEqual({ kind: 'reveal', round: 0, until: now + FRIENDS_REVEAL_MS });
-    g = tickFriends(g, ctx(friendsDeadline(g)!));
+    expect(g.phase).toEqual({ kind: 'reveal', round: 0, until: now + FREQUENCY_REVEAL_MS });
+    g = tickFrequency(g, ctx(frequencyDeadline(g)!));
     expect(g.phase).toMatchObject({ kind: 'playing', round: 1, song: 0 });
   });
 
@@ -256,14 +256,14 @@ describe('playing', () => {
     const g = playing({ turnsPerPlayer: 2 });
     const judge = g.rounds[0]!.judgeId;
     const presentIds = players.filter((id) => id !== judge);
-    const next = tickFriends(g, ctx(100, { presentIds }));
+    const next = tickFrequency(g, ctx(100, { presentIds }));
     expect(next.phase).toMatchObject({ kind: 'playing', round: 1, song: 0 });
     expect(next.rounds[0]!.skipped).toBe(true);
     let end = next;
     while (end.phase.kind !== 'results') {
       end = act(end, { type: 'skip', by: 'alice' }, 100, { presentIds, hostId: 'alice' });
     }
-    const view = projectFriends(end, presentIds[0]!);
+    const view = projectFrequency(end, presentIds[0]!);
     expect(view.rounds).toHaveLength(4);
     expect(view.rounds.map((r) => r.number)).toEqual([1, 2, 3, 4]);
     expect(view.totalRounds).toBe(4);
@@ -283,11 +283,11 @@ describe('scoring', () => {
 
   it('gives 10 for a perfect prediction and takes off one per spot', () => {
     const { g, judge, others } = scored([4, 2, 0, 1, 3], [4, 2, 0, 1, 3], [2, 4, 0, 3, 1]);
-    expect(friendsPoints(g.rounds[0]!)).toEqual({ [others[0]!]: 10, [others[1]!]: 6 });
-    const { scores, ranking } = friendsStandings(g, 1);
+    expect(frequencyPoints(g.rounds[0]!)).toEqual({ [others[0]!]: 10, [others[1]!]: 6 });
+    const { scores, ranking } = frequencyStandings(g, 1);
     expect(scores[judge]).toBe(0);
     expect(ranking[0]).toBe(others[0]);
-    expect(projectFriends(g, judge).rounds[0]!.reveal).toMatchObject({
+    expect(projectFrequency(g, judge).rounds[0]!.reveal).toMatchObject({
       order: [4, 2, 0, 1, 3],
       closest: [others[0]],
     });
@@ -295,14 +295,14 @@ describe('scoring', () => {
 
   it('never goes below zero', () => {
     const { g, others } = scored([0, 1, 2, 3, 4], [4, 3, 2, 1, 0]);
-    expect(friendsPoints(g.rounds[0]!)).toEqual({ [others[0]!]: 0 });
-    expect(projectFriends(g, 'alice').rounds[0]!.reveal!.closest).toEqual([]);
+    expect(frequencyPoints(g.rounds[0]!)).toEqual({ [others[0]!]: 0 });
+    expect(projectFrequency(g, 'alice').rounds[0]!.reveal!.closest).toEqual([]);
   });
 
   it('scores nobody when the judge placed nothing, or a player who placed nothing', () => {
-    expect(friendsPoints(scored(null, [0, 1, 2, 3, 4]).g.rounds[0]!)).toEqual({});
+    expect(frequencyPoints(scored(null, [0, 1, 2, 3, 4]).g.rounds[0]!)).toEqual({});
     const { g, others } = scored([0, 1, 2, 3, 4], [0, 1, 2, 3, 4]);
-    expect(friendsPoints(g.rounds[0]!)).not.toHaveProperty(others[1]!);
+    expect(frequencyPoints(g.rounds[0]!)).not.toHaveProperty(others[1]!);
   });
 });
 
@@ -313,7 +313,7 @@ describe('what players can see', () => {
     const [guesser, other] = players.filter((id) => id !== judge) as [string, string];
     g = act(g, { type: 'placeSong', by: judge, round: 0, song: 0, spot: 3 });
     for (const viewer of [guesser, SPECTATOR_ID]) {
-      const view = projectFriends(g, viewer);
+      const view = projectFrequency(g, viewer);
       const round = view.rounds[0]!;
       expect(view.rounds).toHaveLength(1);
       expect(round.songs).toHaveLength(1);
@@ -325,16 +325,16 @@ describe('what players can see', () => {
       expect(json).not.toContain('fixed');
       for (const t of g.rounds.flatMap((r) => r.songs).slice(1)) expect(json).not.toContain(t.id);
     }
-    expect(projectFriends(g, judge).rounds[0]!.mine).toEqual([null, null, null, 0, null]);
-    expect(projectFriends(g, other).rounds[0]!.canPlace).toBe(true);
-    expect(projectFriends(g, SPECTATOR_ID).rounds[0]!.canPlace).toBe(false);
+    expect(projectFrequency(g, judge).rounds[0]!.mine).toEqual([null, null, null, 0, null]);
+    expect(projectFrequency(g, other).rounds[0]!.canPlace).toBe(true);
+    expect(projectFrequency(g, SPECTATOR_ID).rounds[0]!.canPlace).toBe(false);
   });
 
   it('keeps the judge’s order hidden until the fifth song is over', () => {
     let g = toLastSong(playing());
     g = rank(g, g.rounds[0]!.judgeId, [4, 3, 2, 1, 0]);
-    expect(projectFriends(g, SPECTATOR_ID).rounds[0]!.reveal).toBeNull();
-    const view = projectFriends(skip(g), SPECTATOR_ID);
+    expect(projectFrequency(g, SPECTATOR_ID).rounds[0]!.reveal).toBeNull();
+    const view = projectFrequency(skip(g), SPECTATOR_ID);
     expect(view.rounds[0]!.reveal!.order).toEqual([4, 3, 2, 1, 0]);
     expect(view.nextJudgeId).toBe(g.rounds[1]!.judgeId);
     expect(view.previous).not.toBeNull();
@@ -355,10 +355,10 @@ describe('in a lobby', () => {
     s = run(s, {
       type: 'updateSettings',
       by: 'alice',
-      gameType: 'know-your-friends',
-      friends: { source: 'player', pickerId: 'bob', seed: 'secret' },
+      gameType: 'same-frequency',
+      frequency: { source: 'player', pickerId: 'bob', seed: 'secret' },
     });
-    expect(projectLobby(s, 'bob').friendsSettings.seed).not.toBe('secret');
+    expect(projectLobby(s, 'bob').frequencySettings.seed).not.toBe('secret');
     s = run(s, { type: 'startGame', by: 'alice', generatedSeed: 'x' });
     s = run(s, { type: 'submitPlaylist', by: 'bob', url: PL_URL });
     s = run(s, {
@@ -369,7 +369,7 @@ describe('in a lobby', () => {
     });
     s = run(s, { type: 'placeSong', by: 'alice', round: 0, song: 0, spot: 1 });
     for (let i = 0; i < 2 * (RANK_SONGS + 1); i++) {
-      s = run(s, { type: 'tick' }, friendsDeadline(s.game as FriendsGame)!);
+      s = run(s, { type: 'tick' }, frequencyDeadline(s.game as FrequencyGame)!);
     }
     expect(s.game?.phase.kind).toBe('results');
     expect(projectLobby(s, 'bob').game?.seed).toBe('secret');

@@ -5,7 +5,7 @@ import {
   roundName,
   SPECTATOR_ID,
   type BracketGameView,
-  type FriendsGameView,
+  type FrequencyGameView,
   type LobbyView,
   type RateGameView,
   type Track,
@@ -13,7 +13,7 @@ import {
   type WhoGameView,
 } from '@aux-royale/shared';
 import { Podium, SongOwners } from '../game/BracketScreen';
-import { FriendsReveal, RoundByRound } from '../game/FriendsScreen';
+import { FrequencyReveal, RoundByRound } from '../game/FrequencyScreen';
 import { GameDetails } from '../game/GameDetails';
 import {
   AwardsSummary,
@@ -142,7 +142,7 @@ type NameOf = (id: string) => string;
 
 /** Best-rated songs listed at the end: what fits on a screen nobody can scroll. */
 const TOP_SONGS = 8;
-/** The same for Know Your Friends rounds. */
+/** The same for Same Frequency rounds. */
 const TOP_ROUNDS = 6;
 
 function TvBody({ lobby, serverNow }: { lobby: LobbyView; serverNow: () => number }) {
@@ -174,8 +174,8 @@ function TvBody({ lobby, serverNow }: { lobby: LobbyView; serverNow: () => numbe
     return <TvRate game={game} nameOf={nameOf} serverNow={serverNow} />;
   if (game.type === 'who-picked')
     return <TvWho game={game} nameOf={nameOf} serverNow={serverNow} />;
-  if (game.type === 'know-your-friends')
-    return <TvFriends game={game} nameOf={nameOf} serverNow={serverNow} />;
+  if (game.type === 'same-frequency')
+    return <TvFrequency game={game} nameOf={nameOf} serverNow={serverNow} />;
   return <TvBracket game={game} nameOf={nameOf} serverNow={serverNow} />;
 }
 
@@ -273,7 +273,7 @@ function TvScoreboard({
   votedIds,
   hidden = false,
 }: {
-  game: RateGameView | WhoGameView | FriendsGameView;
+  game: RateGameView | WhoGameView | FrequencyGameView;
   nameOf: NameOf;
   votedIds: string[];
   /** Scores stay secret until the end. */
@@ -496,12 +496,12 @@ function TvWho({
   );
 }
 
-function TvFriends({
+function TvFrequency({
   game,
   nameOf,
   serverNow,
 }: {
-  game: FriendsGameView;
+  game: FrequencyGameView;
   nameOf: NameOf;
   serverNow: () => number;
 }) {
@@ -520,7 +520,7 @@ function TvFriends({
   }
   if (p.kind === 'results') {
     // Long games: the rounds with the best predictions, without the songs.
-    const best = (r: FriendsGameView['rounds'][number]) =>
+    const best = (r: FrequencyGameView['rounds'][number]) =>
       Math.max(0, ...Object.values(r.reveal?.points ?? {}));
     const long = game.rounds.length > TOP_ROUNDS;
     const rounds = long
@@ -580,7 +580,7 @@ function TvFriends({
             </ol>
           </>
         ) : (
-          <FriendsReveal round={round} nameOf={nameOf} you={SPECTATOR_ID} onTv />
+          <FrequencyReveal round={round} nameOf={nameOf} you={SPECTATOR_ID} onTv />
         )}
       </TvSong>
       <TvScoreboard game={game} nameOf={nameOf} votedIds={round.placedIds} />

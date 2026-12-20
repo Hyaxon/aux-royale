@@ -2,8 +2,8 @@ import { useState } from 'react';
 import {
   RANK_SONGS,
   type ClientMessage,
-  type FriendsGameView,
-  type FriendsRoundView,
+  type FrequencyGameView,
+  type FrequencyRoundView,
   type LobbyView,
 } from '@aux-royale/shared';
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
@@ -24,7 +24,7 @@ type NameOf = (id: string) => string;
 
 interface Props {
   lobby: LobbyView;
-  game: FriendsGameView;
+  game: FrequencyGameView;
   send: (msg: ClientMessage) => void;
   serverNow: () => number;
 }
@@ -33,8 +33,8 @@ interface Props {
 const whose = (id: string, you: string, nameOf: NameOf) =>
   id === you ? 'Your' : `${nameOf(id)}’s`;
 
-/** Know Your Friends: rank five songs, or predict how the judge will. */
-export function FriendsScreen({ lobby, game, send, serverNow }: Props) {
+/** Same Frequency: rank five songs, or predict how the judge will. */
+export function FrequencyScreen({ lobby, game, send, serverNow }: Props) {
   const { you } = lobby;
   const isHost = lobby.hostId === you;
   const nameOf: NameOf = (id) =>
@@ -50,7 +50,7 @@ export function FriendsScreen({ lobby, game, send, serverNow }: Props) {
       <Announce text={announce(game, round, you, nameOf)} />
       <header className="game-header">
         <div>
-          <p className="muted small">Know Your Friends</p>
+          <p className="muted small">Same Frequency</p>
           <h1 className="game-title">
             {round
               ? round.judgeId === you
@@ -133,7 +133,11 @@ export function FriendsScreen({ lobby, game, send, serverNow }: Props) {
   );
 }
 
-function scoreRows(lobby: LobbyView, game: FriendsGameView, round?: FriendsRoundView): ScoreRow[] {
+function scoreRows(
+  lobby: LobbyView,
+  game: FrequencyGameView,
+  round?: FrequencyRoundView,
+): ScoreRow[] {
   const status = (id: string): PlayerStatus | undefined => {
     const away = presenceStatus(lobby, id);
     if (away) return away;
@@ -237,7 +241,7 @@ function Round({
   send,
   serverNow,
   nameOf,
-}: Props & { round: FriendsRoundView; nameOf: NameOf }) {
+}: Props & { round: FrequencyRoundView; nameOf: NameOf }) {
   const { phase, nextJudgeId: next } = game;
   const { you } = lobby;
   const now = useNow(serverNow);
@@ -293,7 +297,7 @@ function Round({
         </section>
       )}
       {!playing ? (
-        <FriendsReveal round={round} nameOf={nameOf} you={you} />
+        <FrequencyReveal round={round} nameOf={nameOf} you={you} />
       ) : round.canPlace ? (
         <RankPad
           key={round.index}
@@ -325,7 +329,7 @@ function RankPad({
   title,
   send,
 }: {
-  round: FriendsRoundView;
+  round: FrequencyRoundView;
   current: number;
   title: string;
   send: (msg: ClientMessage) => void;
@@ -420,14 +424,14 @@ function SongRow({
  * The judge's order, with the spot each player predicted for every song. On the TV the scoreboard
  * beside it already lists the points.
  */
-export function FriendsReveal({
+export function FrequencyReveal({
   round,
   nameOf,
   you,
   onTv = false,
 }: {
   onTv?: boolean;
-  round: FriendsRoundView;
+  round: FrequencyRoundView;
   nameOf: NameOf;
   you: string;
 }) {
@@ -525,7 +529,7 @@ export function RoundByRound({
   you,
   brief = false,
 }: {
-  rounds: FriendsRoundView[];
+  rounds: FrequencyRoundView[];
   brief?: boolean;
   nameOf: NameOf;
   you: string;
@@ -562,8 +566,8 @@ export function RoundByRound({
 }
 
 function announce(
-  game: FriendsGameView,
-  round: FriendsRoundView | undefined,
+  game: FrequencyGameView,
+  round: FrequencyRoundView | undefined,
   you: string,
   nameOf: NameOf,
 ): string {

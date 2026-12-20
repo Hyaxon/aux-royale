@@ -3,7 +3,7 @@ import {
   createLobby,
   defaultAvatar,
   freeColor,
-  friendsSongsToDraw,
+  frequencySongsToDraw,
   isAvatar,
   isPlayerColor,
   isLobbyIdle,
@@ -247,8 +247,8 @@ export class Lobby extends DurableObject<Env> {
         need:
           game.type === 'bracket'
             ? game.settings.songsPerPlayer
-            : game.type === 'know-your-friends'
-              ? friendsSongsToDraw(game)
+            : game.type === 'same-frequency'
+              ? frequencySongsToDraw(game)
               : songsToDraw(game),
         seed: game.seed,
       });
@@ -595,7 +595,7 @@ function toAction(
         ...(msg.rate && { rate: msg.rate }),
         ...(msg.who && { who: msg.who }),
         ...(msg.bracket && { bracket: msg.bracket }),
-        ...(msg.friends && { friends: msg.friends }),
+        ...(msg.frequency && { frequency: msg.frequency }),
       };
     case 'removePick':
       return { type: 'removePick', by, trackId: msg.trackId };
@@ -675,7 +675,7 @@ export function migrate(stored: LobbyState): LobbyState {
       clipSeconds: normalizeClipSeconds(stored.whoSettings?.clipSeconds),
     },
     bracketSettings: { ...base.bracketSettings, ...stored.bracketSettings },
-    friendsSettings: { ...base.friendsSettings, ...stored.friendsSettings },
+    frequencySettings: { ...base.frequencySettings, ...stored.frequencySettings },
     game,
   };
 }

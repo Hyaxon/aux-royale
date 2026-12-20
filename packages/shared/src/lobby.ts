@@ -28,18 +28,18 @@ import {
   type BracketSettings,
 } from './games/bracket';
 import {
-  DEFAULT_FRIENDS_SETTINGS,
-  friendsDeadline,
-  mergeFriendsSettings,
-  projectFriends,
-  reduceFriends,
-  startFriendsGame,
-  tickFriends,
-  type FriendsAction,
-  type FriendsGame,
-  type FriendsGameView,
-  type FriendsSettings,
-} from './games/friends';
+  DEFAULT_FREQUENCY_SETTINGS,
+  frequencyDeadline,
+  mergeFrequencySettings,
+  projectFrequency,
+  reduceFrequency,
+  startFrequencyGame,
+  tickFrequency,
+  type FrequencyAction,
+  type FrequencyGame,
+  type FrequencyGameView,
+  type FrequencySettings,
+} from './games/frequency';
 import { isNameAllowed, NAME_NOT_ALLOWED } from './nameFilter';
 import {
   DEFAULT_WHO_SETTINGS,
@@ -123,9 +123,9 @@ export interface LobbyState {
   rateSettings: RateSettings;
   whoSettings: WhoSettings;
   bracketSettings: BracketSettings;
-  friendsSettings: FriendsSettings;
+  frequencySettings: FrequencySettings;
   /** The game in progress (or finished, showing results); null in the lobby. */
-  game: RateGame | WhoGame | BracketGame | FriendsGame | null;
+  game: RateGame | WhoGame | BracketGame | FrequencyGame | null;
 }
 
 export type LobbyAction =
@@ -154,7 +154,7 @@ export type LobbyAction =
       rate?: Partial<RateSettings>;
       who?: Partial<WhoSettings>;
       bracket?: Partial<BracketSettings>;
-      friends?: Partial<FriendsSettings>;
+      frequency?: Partial<FrequencySettings>;
     }
   /** `generatedSeed` comes from the server's CSPRNG; used if the host didn't set a seed. */
   | { type: 'startGame'; by: string; generatedSeed: string }
@@ -163,7 +163,7 @@ export type LobbyAction =
   | RateAction
   | WhoAction
   | BracketAction
-  | FriendsAction
+  | FrequencyAction
   /** Time passed: apply host hand-off, seat expiry and game deadlines. */
   | { type: 'tick' };
 
@@ -203,8 +203,8 @@ export interface LobbyView {
   rateSettings: RateSettings;
   whoSettings: WhoSettings;
   bracketSettings: BracketSettings;
-  friendsSettings: FriendsSettings;
-  game: RateGameView | WhoGameView | BracketGameView | FriendsGameView | null;
+  frequencySettings: FrequencySettings;
+  game: RateGameView | WhoGameView | BracketGameView | FrequencyGameView | null;
   /** A TV is showing this lobby: it plays the music, so players' devices become controllers. */
   tvOn: boolean;
   /** Starts TV mode. Only the host gets it, and only in the lobby. */
@@ -230,7 +230,7 @@ export function createLobby(code: string, ctx: ReducerContext): LobbyState {
     rateSettings: DEFAULT_RATE_SETTINGS,
     whoSettings: DEFAULT_WHO_SETTINGS,
     bracketSettings: DEFAULT_BRACKET_SETTINGS,
-    friendsSettings: DEFAULT_FRIENDS_SETTINGS,
+    frequencySettings: DEFAULT_FREQUENCY_SETTINGS,
     game: null,
   };
 }
@@ -416,9 +416,9 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
         bracketSettings: action.bracket
           ? mergeBracketSettings(state.bracketSettings, action.bracket)
           : state.bracketSettings,
-        friendsSettings: action.friends
-          ? mergeFriendsSettings(state.friendsSettings, action.friends)
-          : state.friendsSettings,
+        frequencySettings: action.frequency
+          ? mergeFrequencySettings(state.frequencySettings, action.frequency)
+          : state.frequencySettings,
       });
     }
 
@@ -436,8 +436,8 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
             })
           : state.gameType === 'who-picked'
             ? startWhoGame(state.whoSettings, { presentIds, generatedSeed: action.generatedSeed })
-            : state.gameType === 'know-your-friends'
-              ? startFriendsGame(state.friendsSettings, {
+            : state.gameType === 'same-frequency'
+              ? startFrequencyGame(state.frequencySettings, {
                   presentIds,
                   generatedSeed: action.generatedSeed,
                 })
@@ -465,13 +465,13 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
       if (state.game?.type === 'bracket' && action.type !== 'rate' && action.type !== 'heart') {
         return applyBracket(state, action, ctx.now);
       }
-      // ...and Know Your Friends.
+      // ...and Same Frequency.
       if (
-        state.game?.type === 'know-your-friends' &&
+        state.game?.type === 'same-frequency' &&
         action.type !== 'rate' &&
         action.type !== 'heart'
       ) {
-        return applyFriends(state, action, ctx.now);
+        return applyFrequency(state, action, ctx.now);
       }
       if (state.game?.type !== 'rate-playlist') return fail('game_error', 'No game is running.');
       const result = reduceRate(state.game, action, rateContext(state, ctx.now));
@@ -497,11 +497,11 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
       return applyBracket(state, action, ctx.now);
 
     case 'placeSong':
-      return applyFriends(state, action, ctx.now);
+      return applyFrequency(state, action, ctx.now);
 
     case 'skip': {
       if (!state.game) return fail('game_error', 'No game is running.');
-      if (state.game.type === 'know-your-friends') return applyFriends(state, action, ctx.now);
+      if (state.game.type === 'same-frequency') return applyFrequency(state, action, ctx.now);
       if (state.game.type === 'bracket') return applyBracket(state, action, ctx.now);
       const gctx = rateContext(state, ctx.now);
       const result =
@@ -521,8 +521,8 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
           ? tickBracket(s.game, gctx)
           : s.game.type === 'who-picked'
             ? tickWho(s.game, gctx)
-            : s.game.type === 'know-your-friends'
-              ? tickFriends(s.game, gctx)
+            : s.game.type === 'same-frequency'
+              ? tickFrequency(s.game, gctx)
               : tickRate(s.game, gctx);
       return ok({ ...s, game });
     }
@@ -564,10 +564,10 @@ function applyBracket(state: LobbyState, action: BracketAction, now: number): Lo
   return ok({ ...state, game: result.game });
 }
 
-/** Route an action to the running Know Your Friends game. */
-function applyFriends(state: LobbyState, action: FriendsAction, now: number): LobbyResult {
-  if (state.game?.type !== 'know-your-friends') return fail('game_error', 'No game is running.');
-  const result = reduceFriends(state.game, action, rateContext(state, now));
+/** Route an action to the running Same Frequency game. */
+function applyFrequency(state: LobbyState, action: FrequencyAction, now: number): LobbyResult {
+  if (state.game?.type !== 'same-frequency') return fail('game_error', 'No game is running.');
+  const result = reduceFrequency(state.game, action, rateContext(state, now));
   if (!result.ok) return fail('game_error', result.message);
   return ok({ ...state, game: result.game });
 }
@@ -590,8 +590,8 @@ export function nextDeadline(state: LobbyState): number | null {
         ? bracketDeadline(state.game)
         : state.game.type === 'who-picked'
           ? whoDeadline(state.game)
-          : state.game.type === 'know-your-friends'
-            ? friendsDeadline(state.game)
+          : state.game.type === 'same-frequency'
+            ? frequencyDeadline(state.game)
             : rateDeadline(state.game);
     if (t !== null) times.push(t);
   }
@@ -628,18 +628,18 @@ export function projectLobby(
       viewerId === state.hostId || !state.bracketSettings.seed
         ? state.bracketSettings
         : { ...state.bracketSettings, seed: HIDDEN_SEED },
-    friendsSettings:
-      viewerId === state.hostId || !state.friendsSettings.seed
-        ? state.friendsSettings
-        : { ...state.friendsSettings, seed: HIDDEN_SEED },
+    frequencySettings:
+      viewerId === state.hostId || !state.frequencySettings.seed
+        ? state.frequencySettings
+        : { ...state.frequencySettings, seed: HIDDEN_SEED },
     game: !state.game
       ? null
       : state.game.type === 'bracket'
         ? projectBracket(state.game, viewerId)
         : state.game.type === 'who-picked'
           ? projectWho(state.game, viewerId)
-          : state.game.type === 'know-your-friends'
-            ? projectFriends(state.game, viewerId)
+          : state.game.type === 'same-frequency'
+            ? projectFrequency(state.game, viewerId)
             : projectRate(state.game, viewerId),
     tvOn: tv.on,
     tvKey: viewerId === state.hostId && !state.game ? tv.key : null,

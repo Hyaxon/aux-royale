@@ -3,7 +3,7 @@ import { GAME_TYPES, PROTOCOL_VERSION } from './constants';
 import type { RateGameView } from './games/rate';
 import type { WhoGameView } from './games/who';
 import type { BracketGameView } from './games/bracket';
-import type { FriendsGameView } from './games/friends';
+import type { FrequencyGameView } from './games/frequency';
 import { PLAYER_COLORS, type LobbyErrorCode, type LobbyView } from './lobby';
 import { AVATAR_PARTS } from './avatar';
 
@@ -98,7 +98,7 @@ export const ClientMessage = z.discriminatedUnion('t', [
       })
       .partial()
       .optional(),
-    friends: z
+    frequency: z
       .object({
         source: z.enum(['judge', 'player', 'random']),
         pickerId: id.nullable(),
@@ -164,7 +164,7 @@ const LobbyViewSchema = z.object({
     clipSeconds: z.number(),
     seed: z.string(),
   }),
-  friendsSettings: z.object({
+  frequencySettings: z.object({
     source: z.enum(['judge', 'player', 'random']),
     pickerId: z.string().nullable(),
     turnsPerPlayer: z.number(),
@@ -173,7 +173,7 @@ const LobbyViewSchema = z.object({
   }),
   // The game view is large and produced only by our own server: check the shape loosely.
   game: z
-    .custom<RateGameView | WhoGameView | BracketGameView | FriendsGameView>(
+    .custom<RateGameView | WhoGameView | BracketGameView | FrequencyGameView>(
       (v) => typeof v === 'object',
     )
     .nullable(),
