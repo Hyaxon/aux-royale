@@ -33,7 +33,7 @@ interface Props {
 const whose = (id: string, you: string, nameOf: NameOf) =>
   id === you ? 'Your' : `${nameOf(id)}’s`;
 
-/** Know Your Friends: rank five songs, or predict how the judge will. */
+/** Same Frequency: rank five songs, or predict how the judge will. */
 export function FriendsScreen({ lobby, game, send, serverNow }: Props) {
   const { you } = lobby;
   const isHost = lobby.hostId === you;
@@ -50,7 +50,7 @@ export function FriendsScreen({ lobby, game, send, serverNow }: Props) {
       <Announce text={announce(game, round, you, nameOf)} />
       <header className="game-header">
         <div>
-          <p className="muted small">Know Your Friends</p>
+          <p className="muted small">Same Frequency</p>
           <h1 className="game-title">
             {round
               ? round.judgeId === you

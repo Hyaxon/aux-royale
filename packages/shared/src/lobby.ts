@@ -465,7 +465,7 @@ function reduce(state: LobbyState, action: LobbyAction, ctx: ReducerContext): Lo
       if (state.game?.type === 'bracket' && action.type !== 'rate' && action.type !== 'heart') {
         return applyBracket(state, action, ctx.now);
       }
-      // ...and Know Your Friends.
+      // ...and Same Frequency.
       if (
         state.game?.type === 'know-your-friends' &&
         action.type !== 'rate' &&
@@ -564,7 +564,7 @@ function applyBracket(state: LobbyState, action: BracketAction, now: number): Lo
   return ok({ ...state, game: result.game });
 }
 
-/** Route an action to the running Know Your Friends game. */
+/** Route an action to the running Same Frequency game. */
 function applyFriends(state: LobbyState, action: FriendsAction, now: number): LobbyResult {
   if (state.game?.type !== 'know-your-friends') return fail('game_error', 'No game is running.');
   const result = reduceFriends(state.game, action, rateContext(state, now));

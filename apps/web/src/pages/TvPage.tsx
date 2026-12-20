@@ -142,7 +142,7 @@ type NameOf = (id: string) => string;
 
 /** Best-rated songs listed at the end: what fits on a screen nobody can scroll. */
 const TOP_SONGS = 8;
-/** The same for Know Your Friends rounds. */
+/** The same for Same Frequency rounds. */
 const TOP_ROUNDS = 6;
 
 function TvBody({ lobby, serverNow }: { lobby: LobbyView; serverNow: () => number }) {

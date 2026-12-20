@@ -131,7 +131,7 @@ export const MODES: Record<GameType, GameMode> = {
     tip: () => 'Bring your bangers. Only one song gets the crown.',
   },
   'know-your-friends': {
-    name: 'Know Your Friends',
+    name: 'Same Frequency',
     tagline: 'One player ranks five songs. Predict their order.',
     steps: [
       'Each round has a judge, and five songs play one by one.',

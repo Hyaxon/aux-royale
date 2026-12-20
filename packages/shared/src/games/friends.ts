@@ -16,7 +16,7 @@ import {
 } from './rate';
 
 /**
- * Know Your Friends: each round has a judge. Five songs play one by one, and everyone puts them in
+ * Same Frequency: each round has a judge. Five songs play one by one, and everyone puts them in
  * order as they go: the judge by how much they like them, everyone else by how they think the judge
  * will. Orders lock when the fifth clip ends, then they're all revealed at once. The closer a
  * prediction is to the judge's order, the more it scores.
@@ -179,7 +179,7 @@ export function startFriendsGame(
   settings: FriendsSettings,
   ctx: { presentIds: string[]; generatedSeed: string },
 ): FriendsResult {
-  if (ctx.presentIds.length < 2) return fail('Know Your Friends needs at least two players.');
+  if (ctx.presentIds.length < 2) return fail('Same Frequency needs at least two players.');
   const seed = settings.seed || ctx.generatedSeed;
   let pickerId: string | null = null;
   if (settings.source === 'player') {

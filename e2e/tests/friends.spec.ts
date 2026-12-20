@@ -17,13 +17,13 @@ async function audit(page: Page) {
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join()}`)).toEqual([]);
 }
 
-test('three players complete a game of Know Your Friends, with a TV', async ({ browser }) => {
+test('three players complete a game of Same Frequency, with a TV', async ({ browser }) => {
   const alice = await newPlayer(browser, 'Alice');
   const bob = await newPlayer(browser, 'Bob');
   const carol = await newPlayer(browser, 'Carol');
   const players = [alice, bob, carol];
   await gather(alice, [bob, carol]);
-  await pickGame(alice.page, 'Know Your Friends');
+  await pickGame(alice.page, 'Same Frequency');
   await expect(bob.page.locator('.game-details')).toContainText('Each judge’s playlist');
   await audit(alice.page);
 

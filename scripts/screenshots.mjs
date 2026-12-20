@@ -215,11 +215,11 @@ await countInOver();
 await ballot.getByRole('radio').first().click();
 await shoot('bracket');
 
-// 5. Know Your Friends: ranking the third song, then the reveal. One playlist, so only the host
+// 5. Same Frequency: ranking the third song, then the reveal. One playlist, so only the host
 // has to bring one, and whoever judges first, everyone has an order.
 await page.getByRole('button', { name: 'End game' }).click();
 await page.getByRole('button', { name: /Change game/ }).click();
-await page.getByRole('button', { name: 'Know Your Friends' }).click();
+await page.getByRole('button', { name: 'Same Frequency' }).click();
 await page.getByRole('radio', { name: 'Pick a player' }).click();
 await page.getByLabel('Player whose playlist to use').selectOption({ label: 'Sam' });
 await page.getByLabel('Seed').fill('readme');
