@@ -205,9 +205,24 @@ input:focus {
 }
 .lobby-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
+}
+/* On phones these drop below the code and share the row. */
+.lobby-header-actions {
+  display: flex;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+@media (max-width: 479px) {
+  .lobby-header-actions {
+    flex: 1 0 100%;
+  }
+  .lobby-header-actions .btn {
+    flex: 1;
+  }
 }
 .lobby-code {
   margin: 0;

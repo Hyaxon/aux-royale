@@ -155,9 +155,20 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
           <p className="muted small">Lobby code</p>
           <p className="lobby-code">{code}</p>
         </div>
-        <button className="btn" onClick={copyInvite}>
-          {copied ? 'Copied' : 'Copy invite link'}
-        </button>
+        <div className="lobby-header-actions">
+          <button
+            className="btn"
+            onClick={() => {
+              leave();
+              navigate('/');
+            }}
+          >
+            Leave lobby
+          </button>
+          <button className="btn" onClick={copyInvite}>
+            {copied ? 'Copied' : 'Copy invite link'}
+          </button>
+        </div>
       </header>
 
       <ConnectionBanner status={status} />
@@ -233,15 +244,6 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
           {lobby && <SettingsPanel lobby={lobby} isHost={amHost} send={send} />}
         </div>
       </div>
-      <button
-        className="btn ghost leave"
-        onClick={() => {
-          leave();
-          navigate('/');
-        }}
-      >
-        Leave lobby
-      </button>
     </main>
   );
 }

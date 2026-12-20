@@ -101,6 +101,11 @@ test('nobody gets in without a name, and it can be changed in the lobby', async 
   await guest.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.players')).toContainText('Bob');
 
+  // Leaving gives up the seat and goes home.
+  await guest.getByRole('button', { name: 'Leave lobby' }).click();
+  await expect(guest.getByRole('heading', { name: 'Host a game' })).toBeVisible();
+  await expect(page.locator('.players')).not.toContainText('Bob');
+
   await guest.context().close();
   await context.close();
 });
