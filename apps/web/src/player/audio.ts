@@ -67,6 +67,21 @@ export function unlockAudio() {
   silent.start(0);
 }
 
+/**
+ * Unlock audio on the first tap, click or key press anywhere in the app, so most players never
+ * need to do anything special. Stops listening once audio is running. Anyone still locked out
+ * when a song plays sees the volume control as muted, and tapping it unlocks audio.
+ */
+export function unlockOnFirstGesture() {
+  const events = ['pointerdown', 'touchend', 'click', 'keydown'] as const;
+  const onGesture = () => {
+    unlockAudio();
+    if (ctx?.state === 'running') stop();
+  };
+  const stop = () => events.forEach((e) => window.removeEventListener(e, onGesture, true));
+  events.forEach((e) => window.addEventListener(e, onGesture, true));
+}
+
 export function setVolume(next: Partial<VolumeSetting>) {
   volume = { ...volume, ...next, level: Math.min(1, Math.max(0, next.level ?? volume.level)) };
   localStorage.setItem(VOLUME_KEY, JSON.stringify(volume));
