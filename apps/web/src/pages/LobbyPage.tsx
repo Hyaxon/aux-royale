@@ -10,6 +10,7 @@ import {
 import { radioGroupKeys, rovingTabIndex } from '../a11y';
 import { Fold } from '../game/Fold';
 import { takeFirstGame } from '../game/firstGame';
+import { FriendsScreen } from '../game/FriendsScreen';
 import { GameScreen } from '../game/GameScreen';
 import { MODES, startProblem } from '../game/modes';
 import { PlayerAvatar, PlayersProvider, Swatch } from '../game/PlayerAvatar';
@@ -125,6 +126,8 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
             <GameScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
           ) : lobby.game.type === 'bracket' ? (
             <BracketScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
+          ) : lobby.game.type === 'know-your-friends' ? (
+            <FriendsScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
           ) : (
             <WhoScreen lobby={lobby} game={lobby.game} send={send} serverNow={serverNow} />
           )}

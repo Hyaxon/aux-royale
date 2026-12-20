@@ -1,6 +1,7 @@
 import {
   DEFAULT_RATE_SETTINGS,
   DEFAULT_BRACKET_SETTINGS,
+  DEFAULT_FRIENDS_SETTINGS,
   DEFAULT_WHO_SETTINGS,
 } from '@aux-royale/shared';
 import { describe, expect, it } from 'vitest';
@@ -47,6 +48,7 @@ const lobby = {
   rateSettings: DEFAULT_RATE_SETTINGS,
   whoSettings: DEFAULT_WHO_SETTINGS,
   bracketSettings: DEFAULT_BRACKET_SETTINGS,
+  friendsSettings: DEFAULT_FRIENDS_SETTINGS,
   game: null,
   tvOn: false,
   tvKey: null,

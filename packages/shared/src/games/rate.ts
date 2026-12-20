@@ -272,12 +272,11 @@ export function songsToDraw(game: RateGame): number {
   return game.pickerId ? game.settings.songCount : game.settings.turnsPerPlayer + SPARE_CANDIDATES;
 }
 
-function tooShort(game: RateGame, p: Playlist): string {
+/** Why a playlist doesn't have enough songs. `ask`: what the host could change to make it fit. */
+export function shortPlaylistMessage(p: Playlist, need: number, ask: string): string {
   const what = p.kind === 'album' ? 'album' : 'playlist';
   const have = p.tracks.length;
-  const need = songsNeeded(game);
   const songs = (n: number) => `${n} song${n === 1 ? '' : 's'}`;
-  const ask = game.pickerId ? 'fewer songs' : 'fewer turns';
   if (p.source === 'youtube') {
     return have === 0
       ? 'None of the songs in that YouTube playlist could be found on Spotify.'
@@ -286,6 +285,9 @@ function tooShort(game: RateGame, p: Playlist): string {
   if (have === 0) return `That ${what} has no playable songs.`;
   return `This ${what} has ${songs(have)}, but the game needs ${need}. Pick a longer one, or ask the host for ${ask} next time.`;
 }
+
+const tooShort = (game: RateGame, p: Playlist) =>
+  shortPlaylistMessage(p, songsNeeded(game), game.pickerId ? 'fewer songs' : 'fewer turns');
 
 export function summarize(p: Playlist): PlaylistSummary {
   const { source, kind, id, name, owner, artworkUrl } = p;
