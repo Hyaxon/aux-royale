@@ -16,7 +16,7 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
 
 ## Game modes
 
-> **Playable now:** Rate the Playlist (both playlist modes, both scoring styles, bonus awards), Who Picked It? and Battle of the Bangers. Songs play as 30-second previews, with volume control.
+> **Playable now:** Rate the Playlist (both playlist modes, both scoring styles, bonus awards), Who Picked It? and Battle of the Bangers. Songs play as 30-second previews, with volume control. Got a TV or laptop in the room? **TV mode** shows the game big and plays the music while everyone plays on their phones.
 
 ### Rate the Playlist
 

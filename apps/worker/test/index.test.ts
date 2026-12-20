@@ -354,3 +354,42 @@ describe('message limits', () => {
     expect(seen).toContain('rate_limited');
   });
 });
+
+describe('TV mode (watching without a seat)', () => {
+  it('sees the public lobby, follows updates, and can’t act', async () => {
+    const code = await createLobby();
+    const alice = await join(code, 'Alice');
+    const tv = await connect(code);
+    tv.send({ t: 'watch', protocol: 1 });
+    const first = await tv.next();
+    expect(first.t).toBe('watching');
+    if (first.t !== 'watching') return;
+    expect(first.lobby.you).toBe('spectator');
+    expect(first.lobby.players.map((p) => p.name)).toEqual(['Alice']);
+    // Not a player: the lobby still has one seat taken.
+    await join(code, 'Bob');
+    let update = await tv.next();
+    while (update.t !== 'lobby' || update.lobby.players.length < 2) update = await tv.next();
+    expect(update.lobby.players.map((p) => p.name)).toEqual(['Alice', 'Bob']);
+    // View-only: anything else is refused.
+    tv.send({ t: 'rename', name: 'Mallory' });
+    let err = await tv.next();
+    while (err.t !== 'error') err = await tv.next();
+    expect(err.message).toMatch(/TV mode only watches/);
+    alice.send({ t: 'ping', clientTime: 1 });
+  });
+
+  it('allows only a few screens per lobby', async () => {
+    const code = await createLobby();
+    await join(code, 'Alice');
+    for (let i = 0; i < 4; i++) {
+      const tv = await connect(code);
+      tv.send({ t: 'watch', protocol: 1 });
+      expect((await tv.next()).t).toBe('watching');
+    }
+    const extra = await connect(code);
+    extra.send({ t: 'watch', protocol: 1 });
+    const res = await extra.next();
+    expect(res).toMatchObject({ t: 'error', code: 'lobby_full' });
+  });
+});
