@@ -400,11 +400,6 @@ select {
   background: var(--surface-2);
   color: var(--muted);
 }
-.sound-on {
-  position: sticky;
-  top: 0.5rem;
-  z-index: 2;
-}
 .now-playing {
   position: relative;
   overflow: hidden;

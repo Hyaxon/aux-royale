@@ -9,7 +9,6 @@ import { useLobby } from '../hooks/useLobby';
 import type { ConnectionStatus } from '../net/lobbyConnection';
 import { loadAvatar, loadName, saveAvatar, saveColor, saveName } from '../profile';
 import { AvatarBuilder } from '../avatar/AvatarBuilder';
-import { unlockAudio } from '../player/audio';
 import { BracketScreen } from '../game/BracketScreen';
 import { navigate } from '../router';
 
@@ -69,7 +68,6 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
   const [avatar, setAvatar] = useState(loadAvatar);
   const { status, lobby, error, send, leave, serverNow } = useLobby(code, name);
   const [copied, setCopied] = useState(false);
-  const [soundOn, setSoundOn] = useState(false);
 
   if (status.kind === 'closed') {
     return (
@@ -101,18 +99,6 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
           <p className="error" role="alert">
             {error}
           </p>
-        )}
-        {!soundOn && lobby.game.phase.kind !== 'results' && (
-          // Browsers only allow audio after a tap; this also starts the first song in sync.
-          <button
-            className="btn primary big sound-on"
-            onClick={() => {
-              unlockAudio();
-              setSoundOn(true);
-            }}
-          >
-            Tap to turn on sound
-          </button>
         )}
         <PlayersProvider players={lobby.players}>
           {lobby.game.type === 'rate-playlist' ? (
@@ -229,12 +215,7 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
               <button
                 className="btn primary big"
                 disabled={!canStart}
-                onClick={() => {
-                  // This tap also lets the host's browser play sound.
-                  unlockAudio();
-                  setSoundOn(true);
-                  send({ t: 'startGame' });
-                }}
+                onClick={() => send({ t: 'startGame' })}
               >
                 Start game
               </button>
