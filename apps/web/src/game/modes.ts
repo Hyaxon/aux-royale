@@ -2,7 +2,7 @@ import type { GameType, LobbyView } from '@aux-royale/shared';
 
 /**
  * Everything the home page, lobby and results screen say about a game. Adding a game type to
- * `GAME_TYPES` makes TypeScript ask for an entry here (and for its art, in ModeArt.tsx).
+ * `GAME_TYPES` makes TypeScript ask for an entry here (and for its icon, in ModeIcon.tsx).
  */
 export interface GameMode {
   name: string;

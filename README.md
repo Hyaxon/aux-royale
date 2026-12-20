@@ -5,7 +5,7 @@ Pass the aux and let the group decide. Aux Royale is a multiplayer music game in
 **Play it at [aux.hyaxon.dev](https://aux.hyaxon.dev).**
 
 <p>
-  <img src="docs/screenshots/lobby.png" alt="Lobby: invite code, everyone's avatars, the game picker and a few settings" width="280">
+  <img src="docs/screenshots/lobby.png" alt="Lobby: invite code, the players, the chosen game and its settings" width="280">
   &nbsp;
   <img src="docs/screenshots/results.png" alt="Rate the Playlist results: final standings, the songs ranked by average rating, hearts and the seed" width="280">
   &nbsp;

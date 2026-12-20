@@ -56,10 +56,9 @@ const searchFirst = async (q) => {
 };
 
 await page.goto(base);
-await page.getByRole('button', { name: /start a lobby/i }).waitFor();
 
 // 1. Lobby with a few players, one of them away, and the host's game settings
-await page.getByRole('button', { name: /start a lobby/i }).click();
+await page.getByRole('button', { name: 'Rate the Playlist' }).click();
 await page.waitForURL(/\/[A-Z0-9]{5}$/);
 const code = new URL(page.url()).pathname.slice(1);
 await page.getByText('(you)').waitFor(); // host must be seated before bots join
@@ -109,7 +108,8 @@ console.log('wrote docs/screenshots/results.png');
 
 // 3. Who Picked It? results: everyone picks two songs, a random number of each get played.
 await page.getByRole('button', { name: 'Back to lobby' }).click();
-await page.getByRole('radio', { name: 'Who Picked It?' }).click();
+await page.getByRole('button', { name: /Change game/ }).click();
+await page.getByRole('button', { name: 'Who Picked It?' }).click();
 await page.getByRole('button', { name: 'Fewer songs per player' }).click(); // 3 -> 2
 await page.getByText('More options').click();
 await page.getByLabel('Seed').fill('readme');

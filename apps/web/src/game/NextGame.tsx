@@ -16,7 +16,7 @@ export function NextGame({
   return (
     <section className="card next-game" aria-labelledby="next-game">
       <h2 id="next-game">Next game</h2>
-      <GamePicker lobby={lobby} send={send} label="Next game" />
+      <GamePicker lobby={lobby} send={send} />
       <p className={problem ? 'start-note problem' : 'start-note'} role="status">
         {problem ?? mode.summary(lobby).join(' · ')}
       </p>

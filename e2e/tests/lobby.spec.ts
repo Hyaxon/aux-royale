@@ -1,15 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { FIXTURE_PLAYLIST, newPlayer } from './helpers';
+import { FIXTURE_PLAYLIST, newPlayer, pickGame } from './helpers';
 
 test('the host picks games from home, the lobby and the results', async ({ browser }) => {
   const alice = await newPlayer(browser, 'Alice');
   const bob = await newPlayer(browser, 'Bob');
   const host = alice.page;
 
-  // Hosting from a game's card opens a lobby already set to that game.
+  // Hosting a game from home opens a lobby already set to that game.
   await host.goto('/');
-  await host.getByRole('button', { name: 'Host Battle of the Bangers' }).click();
-  await expect(host.getByRole('radio', { name: 'Battle of the Bangers' })).toBeChecked();
+  await host.getByRole('button', { name: 'Battle of the Bangers' }).click();
+  await expect(host.getByRole('button', { name: /Change game/ })).toContainText(
+    'Battle of the Bangers',
+  );
   const start = host.getByRole('button', { name: 'Start game' });
   await expect(start).toBeDisabled();
   await expect(host.getByText('Battle of the Bangers needs at least 2 players.')).toBeVisible();
@@ -18,7 +20,7 @@ test('the host picks games from home, the lobby and the results', async ({ brows
   await bob.page.goto(new URL(host.url()).pathname);
   await expect(bob.page.getByRole('heading', { name: 'Battle of the Bangers' })).toBeVisible();
   await expect(start).toBeEnabled();
-  await host.getByRole('radio', { name: 'Rate the Playlist' }).click();
+  await pickGame(host, 'Rate the Playlist');
   await expect(bob.page.getByRole('heading', { name: 'Rate the Playlist' })).toBeVisible();
 
   // A one-song game, then straight on to a different one from the results.
@@ -38,7 +40,7 @@ test('the host picks games from home, the lobby and the results', async ({ brows
     await expect(host.getByRole('button', { name: label, exact: true })).toHaveCount(0);
   }
   await expect(host.getByRole('button', { name: 'Play again' })).toBeEnabled();
-  await host.getByRole('radio', { name: 'Who Picked It?' }).click();
+  await pickGame(host, 'Who Picked It?');
   await host.getByRole('button', { name: 'Play Who Picked It?' }).click();
   for (const p of [alice, bob]) {
     await expect(p.page.getByLabel('Search for a song')).toBeVisible();
@@ -55,4 +57,24 @@ test('the host picks games from home, the lobby and the results', async ({ brows
 
   await alice.close();
   await bob.close();
+});
+
+test('a first-time host is asked for a name, and can change it in the lobby', async ({
+  browser,
+}) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Who Picked It?' }).click();
+  await page.getByLabel('Your name').fill('Alice');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('button', { name: /Change game/ })).toContainText('Who Picked It?');
+
+  await page.getByText('Your name and look').click();
+  await page.getByLabel('Your name').fill('Carol');
+  await page.getByLabel('Your name').press('Enter');
+  await expect(page.locator('.players')).toContainText('Carol');
+  await page.reload();
+  await expect(page.locator('.players')).toContainText('Carol');
+  await context.close();
 });

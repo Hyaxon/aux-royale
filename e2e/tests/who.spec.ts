@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { gather, newPlayer, standings, type Player } from './helpers';
+import { gather, newPlayer, pickGame, standings, type Player } from './helpers';
 
 test('three players complete a game of Who Picked It?', async ({ browser }) => {
   const alice = await newPlayer(browser, 'Alice');
@@ -9,7 +9,7 @@ test('three players complete a game of Who Picked It?', async ({ browser }) => {
   await gather(alice, [bob, carol]);
 
   // Host: Who Picked It?, one song each (so every song gets played).
-  await alice.page.getByRole('radio', { name: 'Who Picked It?' }).click();
+  await pickGame(alice.page, 'Who Picked It?');
   await alice.page.getByLabel('Number of songs per player').fill('1');
   await alice.page.getByLabel('Number of songs per player').press('Enter');
   await expect(bob.page.getByText(/picks 1 song;/)).toBeVisible();

@@ -13,7 +13,7 @@ import {
 } from '../profile';
 
 /** Home page card: saved playlists (kept on this device) and moving them to another device. */
-export function MyPlaylists({ onImported }: { onImported?: () => void }) {
+export function MyPlaylists() {
   const saved = useSavedPlaylists();
   return (
     <section className="card" aria-labelledby="my-playlists">
@@ -32,7 +32,7 @@ export function MyPlaylists({ onImported }: { onImported?: () => void }) {
         </ul>
       )}
       <AddPlaylist />
-      <MoveProfile hasAnything={saved.length > 0} onImported={onImported} />
+      <MoveProfile hasAnything={saved.length > 0} />
     </section>
   );
 }
@@ -151,13 +151,7 @@ function AddPlaylist() {
   );
 }
 
-function MoveProfile({
-  hasAnything,
-  onImported,
-}: {
-  hasAnything: boolean;
-  onImported?: () => void;
-}) {
+function MoveProfile({ hasAnything }: { hasAnything: boolean }) {
   const [code, setCode] = useState('');
   const [note, setNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
@@ -176,7 +170,6 @@ function MoveProfile({
     const result = importProfile(code);
     if (!result.ok) return setNote({ kind: 'error', text: result.error });
     setCode('');
-    onImported?.();
     setNote({
       kind: 'ok',
       text:

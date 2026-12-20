@@ -36,7 +36,7 @@ export function LobbyPage({ code }: { code: string }) {
   return <LobbyRoom code={code} name={name} />;
 }
 
-/** Someone opened an invite link before choosing a name. */
+/** First time here, hosting or joining: pick a name before going in. */
 function NamePrompt({ code, onDone }: { code: string; onDone: (name: string) => void }) {
   const [draft, setDraft] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -50,7 +50,8 @@ function NamePrompt({ code, onDone }: { code: string; onDone: (name: string) => 
   return (
     <main className="shell">
       <form className="card" onSubmit={submit}>
-        <h1>Joining {code}</h1>
+        <h1>What should we call you?</h1>
+        <p className="muted small">Lobby {code}</p>
         <label className="field">
           <span>Your name</span>
           <input
@@ -66,7 +67,7 @@ function NamePrompt({ code, onDone }: { code: string; onDone: (name: string) => 
           </p>
         )}
         <button className="btn primary big" type="submit">
-          Join lobby
+          Continue
         </button>
       </form>
     </main>
@@ -174,7 +175,8 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
             {lobby && <Crew lobby={lobby} isHost={amHost} send={send} />}
             {me && (
               <details className="your-look">
-                <summary>Change your look</summary>
+                <summary>Your name and look</summary>
+                <NameField name={me.name} onRename={(next) => send({ t: 'rename', name: next })} />
                 <AvatarBuilder
                   avatar={avatar}
                   color={me.color}
@@ -241,6 +243,39 @@ function LobbyRoom({ code, name }: { code: string; name: string }) {
         Leave lobby
       </button>
     </main>
+  );
+}
+
+/** Your name in this lobby, remembered on this device for next time. */
+function NameField({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const issue = nameProblem(draft);
+    setProblem(issue);
+    if (issue) return;
+    const next = saveName(draft);
+    if (next && next !== name) onRename(next);
+    setDraft(null);
+  };
+  return (
+    <label className="field">
+      <span>Your name</span>
+      <input
+        value={draft ?? name}
+        maxLength={NAME_MAX_LENGTH}
+        autoComplete="nickname"
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+      />
+      {problem && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
+    </label>
   );
 }
 

@@ -56,6 +56,11 @@ h2 {
   flex-direction: column;
   gap: 1rem;
 }
+.home-play {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
 .hero {
   padding: 1.5rem 0 0.5rem;
 }
@@ -1327,22 +1332,15 @@ summary:focus-visible {
     padding: 2rem 2rem 3rem;
   }
 
-  /* Home: hello on the left, start or join on the right, then the games in a row. */
+  /* Home: join or host on the left, your saved playlists on the right. */
   .home {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    align-items: center;
-    gap: 2rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.25rem 2rem;
   }
-  .home > .modes,
-  .home > .home-playlists {
+  .home > .hero {
     grid-column: 1 / -1;
-  }
-  .hero h1 {
-    font-size: 4rem;
-  }
-  .crew > span {
-    max-width: 7rem;
   }
 
   /* Lobby: players on the left, settings and start on the right. */
@@ -1743,198 +1741,101 @@ summary:focus-visible {
 }
 
 /* ---------------------------------------------------------------------------------------------
- * Games: their art, the cards on the home page and the host's picker.
+ * Games: rows like the playlist rows, on the home page, in the host's picker and after a game.
  * ------------------------------------------------------------------------------------------- */
-.mode-art {
-  position: relative;
-  display: block;
-  aspect-ratio: 8 / 5;
-  overflow: hidden;
-  border-radius: var(--r-nested);
-  background: var(--surface-2);
-  color: #535353;
-}
-/* Scenes are drawn at 8:5 and stay centered when the frame is wider. */
-.scene {
-  position: relative;
-  display: block;
-  height: 100%;
-  aspect-ratio: 8 / 5;
-  margin: 0 auto;
-}
-.scene > svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.mode-art .accent {
-  fill: var(--accent);
-}
-.figure {
-  position: absolute;
-  aspect-ratio: 1;
-}
-/* Nobody knows who this is: a dark outline of the character. */
-.figure.mystery {
-  filter: brightness(0);
-}
-/* One small hop, then still: on arrival, or when a game is pointed at or chosen. */
-@keyframes hop {
-  40% {
-    transform: translateY(-8%);
-  }
-}
-
-.home-playlists .row input {
-  flex: 1;
-  max-width: 28rem;
-}
-.crew {
-  display: flex;
-  margin-top: 1rem;
-}
-.crew > span {
-  flex: 1;
-  max-width: 5rem;
-  animation: hop 0.45s ease-out backwards;
-}
-.crew > span:nth-child(2) {
-  animation-delay: 0.06s;
-}
-.crew > span:nth-child(3) {
-  animation-delay: 0.12s;
-}
-.crew > span:nth-child(4) {
-  animation-delay: 0.18s;
-}
-.crew > span:nth-child(5) {
-  animation-delay: 0.24s;
-}
-.hero h1,
-.hero p {
-  margin: 0;
-}
-
-.mode-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-  gap: 0.75rem;
-}
-.mode-cards article {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: var(--pad-row);
-  padding-bottom: 0.75rem;
-  border-radius: var(--r-surface);
-  background: var(--surface);
-}
-.mode-cards article:hover .btn {
-  border-color: var(--text);
-}
-.mode-cards .mode-art {
-  border-radius: calc(var(--r-surface) - var(--pad-row));
-}
-.mode-cards h3,
-.mode-cards p {
-  margin: 0 0.5rem;
-}
-.mode-cards h3 {
-  font-size: 1rem;
-}
-.mode-cards p {
-  flex: 1;
-  font-size: 0.85rem;
-}
-.mode-cards .btn {
-  border-radius: var(--r-nested);
-  margin: 0.25rem 0.5rem 0;
-  padding: 0.5rem;
-}
-/* The whole card hosts its game. */
-.mode-cards .btn::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-@media (max-width: 959px) {
-  /* Two across: a leftover card takes the full row. */
-  .mode-cards {
-    grid-template-columns: 1fr 1fr;
-  }
-  .mode-cards article:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-  .mode-cards article:last-child:nth-child(odd) .mode-art {
-    aspect-ratio: 5 / 2;
-  }
-}
-
-.game-picker {
-  --pad-tile: 4px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
-  gap: 0.5rem;
-}
-.game-picker button {
-  display: flex;
-  flex-direction: column;
-  padding: var(--pad-tile);
-  border: 2px solid transparent;
-  border-radius: var(--r-nested);
-  background: var(--surface-2);
-  color: var(--muted);
-  font: inherit;
-  cursor: pointer;
-}
-.game-picker .mode-art {
-  width: 100%;
-  border-radius: var(--r-min);
-  background: var(--surface);
-}
-.game-picker button:hover {
-  color: var(--text);
-  border-color: var(--muted);
-}
-.game-picker button[aria-checked='true'] {
-  color: var(--text);
-  border-color: var(--accent);
-}
-.tile-name {
-  flex: 1;
+.mode-icon {
   display: grid;
   place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-nested-2);
+  background: var(--line);
+  color: var(--muted);
+}
+.mode-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.game-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.game-row {
   width: 100%;
-  padding: 0.4rem 0.1rem 0.3rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: var(--pad-row);
+  border: 1px solid transparent;
+  border-radius: var(--r-nested);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.game-row:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.game-row:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.game-row-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+}
+.game-row-name {
+  display: block;
+  margin-bottom: 0.15rem;
+  line-height: 1.2;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.game-row-action {
+  flex-shrink: 0;
+  padding: 0 0.5rem;
+  color: var(--muted);
   font-size: 0.8rem;
   font-weight: 700;
-  line-height: 1.2;
 }
-.game-picker button[aria-checked='true'] .figure,
-.game-intro .figure,
-.mode-cards article:hover .figure {
-  animation: hop 0.45s ease-out;
+.game-row:hover:not(:disabled) .game-row-action {
+  color: var(--text);
 }
-.mode-art .figure:nth-of-type(even) {
-  animation-delay: 0.08s;
+/* The game that's on: outlined, with its icon in the accent color. The others open below it. */
+.game-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
-.game-tagline {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.9rem;
+.game-picker > .game-row {
+  border-color: #535353;
+}
+.game-picker > .game-row .mode-icon,
+.game-intro .mode-icon {
+  color: var(--accent);
 }
 
 /* Guests: what's coming up and how it plays. */
-.game-intro h2 {
-  font-size: 1.3rem;
+.game-intro-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
 }
+.game-intro h2,
 .game-intro p {
   margin: 0;
-}
-.game-intro > .mode-art {
-  aspect-ratio: 5 / 2;
 }
 .steps {
   margin: 0;
@@ -1975,6 +1876,7 @@ summary:focus-visible {
   gap: 0.9rem;
   padding-top: 0.9rem;
 }
+.your-look > .field,
 .your-look .avatar-builder {
   padding-top: 0.9rem;
 }
@@ -1999,7 +1901,6 @@ summary:focus-visible {
   padding: 0.6rem 0.25rem;
   border-radius: var(--r-nested);
   text-align: center;
-  animation: arrive 0.25s ease-out;
 }
 .players .avatar.has-art {
   width: 3.5rem;
@@ -2011,12 +1912,6 @@ summary:focus-visible {
   max-width: 100%;
   font-size: 0.85rem;
   overflow-wrap: anywhere;
-}
-@keyframes arrive {
-  from {
-    opacity: 0;
-    transform: scale(0.8);
-  }
 }
 /* For the host, the whole tile opens that player's actions. */
 .manage {
@@ -2080,14 +1975,5 @@ summary:focus-visible {
     padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
     background: var(--bg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .crew > span,
-  .players li,
-  .game-picker button[aria-checked='true'] .figure,
-  .game-intro .figure,
-  .mode-cards article:hover .figure {
-    animation: none;
   }
 }

@@ -19,7 +19,7 @@ import {
   type WhoSettings,
 } from '@aux-royale/shared';
 import { GamePicker } from './GamePicker';
-import { ModeArt } from './ModeArt';
+import { ModeIcon } from './ModeIcon';
 import { MODES } from './modes';
 
 const clipLabel = (s: number) => `${s}s`;
@@ -47,10 +47,12 @@ export function SettingsPanel(props: Props) {
   if (!isHost) {
     return (
       <section className="card game-intro">
-        <ModeArt type={lobby.gameType} />
-        <div>
-          <h2>{mode.name}</h2>
-          <p className="muted">{mode.tagline}</p>
+        <div className="game-intro-head">
+          <ModeIcon type={lobby.gameType} />
+          <div>
+            <h2>{mode.name}</h2>
+            <p className="muted">{mode.tagline}</p>
+          </div>
         </div>
         <ol className="steps">
           {mode.steps.map((step) => (
@@ -63,9 +65,8 @@ export function SettingsPanel(props: Props) {
   }
   return (
     <section className="card settings">
-      <h2>Pick a game</h2>
+      <h2>Game</h2>
       <GamePicker lobby={lobby} send={send} />
-      <p className="game-tagline">{mode.tagline}</p>
       <Panel {...props} />
     </section>
   );
