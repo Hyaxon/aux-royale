@@ -11,7 +11,6 @@ Project: Aux Royale, a browser-based multiplayer music game. Read `docs/architec
 - PR titles use Conventional Commits with scope (`engine|worker|web|music|ci|deps|docs`).
 - Move board items: In Progress when starting, In Review when PR opens, Done on merge.
 - Agents never merge PRs. Open the PR and leave merging to the maintainer.
-- Label PRs that change game rules, scoring, UX or anything players see `needs-owner-approval`.
 - Issues labeled `needs-input` have open questions for the owner: ask, don't guess.
 
 ## Code rules
