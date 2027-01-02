@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "wrangler deploy --env=\"\"",
+    "deploy:dev": "node scripts/noindex.mjs && wrangler deploy --env dev",
     "cf-typegen": "wrangler types --env-file .dev.vars.example",
     "pretest": "node -e \"require('fs').mkdirSync('../web/dist',{recursive:true})\"",
     "test": "vitest run",

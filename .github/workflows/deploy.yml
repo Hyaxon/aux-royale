@@ -1,14 +1,15 @@
 name: Deploy
 
-# Production deploys from main to the workers.dev subdomain. Until the Cloudflare secrets are
-# added (see README, "Deploying"), the job skips itself with a note instead of failing.
+# main deploys to production (aux.hyaxon.dev), develop to the development site
+# (aux-dev.hyaxon.dev). Until the Cloudflare secrets are added (see README, "Running your own
+# copy"), the job skips itself with a note instead of failing.
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
 
 concurrency:
-  group: deploy-production
+  group: deploy-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -17,6 +18,8 @@ permissions:
 jobs:
   deploy:
     name: Deploy to Cloudflare
+    # A manual run from any other branch must not reach either site.
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -47,4 +50,4 @@ jobs:
       - if: steps.secrets.outputs.ready == 'true'
         run: npm run build
       - if: steps.secrets.outputs.ready == 'true'
-        run: npm run deploy -w @aux-royale/worker
+        run: npm run ${{ github.ref == 'refs/heads/main' && 'deploy' || 'deploy:dev' }} -w @aux-royale/worker

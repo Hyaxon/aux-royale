@@ -127,6 +127,11 @@ export class Lobby extends DurableObject<Env> {
     return claim.token;
   }
 
+  /** RPC: whether this lobby exists. Only looks, so link previews can ask without side effects. */
+  isOpen(): boolean {
+    return this.state !== undefined;
+  }
+
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected WebSocket upgrade', { status: 426 });
