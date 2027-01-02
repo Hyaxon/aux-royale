@@ -1,5 +1,6 @@
 import { normalizeLobbyCode, PROTOCOL_VERSION } from '@aux-royale/shared';
 import { generateLobbyCode } from './codes';
+import { handlePage } from './linkPreview';
 import { handlePlaylist } from './music/playlistRoute';
 import { handlePreview } from './music/previewRoute';
 import { handleSearch, handleTrack } from './music/trackRoutes';
@@ -69,6 +70,6 @@ export default {
       return json({ error: 'not_found' }, { status: 404 });
     }
 
-    return env.ASSETS.fetch(request);
+    return handlePage(request, env);
   },
 } satisfies ExportedHandler<Env>;

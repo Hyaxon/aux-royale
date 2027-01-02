@@ -64,6 +64,10 @@ Known constraints:
 
 A TV watches the lobby over its own socket, without a seat, and gets the view any player could see. Only the host can start it, and only from the lobby: the server gives the host's view a `tvKey` while no game is running, and turns away a `watch` without it. The key changes when the host does. A TV that was let in gets a pass (kept in its tab) to come back after a dropped connection, even mid-game.
 
+## Link previews
+
+Apps like Discord read a page's tags without running JavaScript, so the Worker serves every page and fills them in (`linkPreview.ts`). The general card's text is in `apps/web/index.html`; the Worker makes its addresses match the site being shared. A link to an open lobby gets an invite card with its own picture and its code, and nothing else about the lobby: apps cache cards, so the host or game could be out of date. `node scripts/link-preview.mjs` redraws both pictures.
+
 ## Adding a game
 
 1. Write the rules as pure functions in `packages/shared/src/games/`, and wire them into `lobby.ts` and `protocol.ts`.
