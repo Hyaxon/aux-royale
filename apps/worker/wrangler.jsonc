@@ -7,12 +7,19 @@
   "routes": [{ "pattern": "aux.hyaxon.dev", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
-  // The React build is served as static assets; /api/* always hits the Worker first.
+  // The React build is served as static assets. Pages go through the Worker, which fills in their
+  // link previews; the files they load don't.
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": [
+      "/*",
+      "!/assets/*",
+      "!/favicon.svg",
+      "!/link-preview.png",
+      "!/link-preview-invite.png",
+    ],
   },
   "durable_objects": {
     "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }],

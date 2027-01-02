@@ -16,6 +16,12 @@ test('the host picks games from home, the lobby and the results', async ({ brows
   await expect(start).toBeDisabled();
   await expect(host.getByText('Battle of the Bangers needs at least 2 players.')).toBeVisible();
 
+  // The link they share previews as an invite, for apps that read the HTML without running it.
+  const code = new URL(host.url()).pathname.slice(1);
+  const invite = await (await host.request.get(`/${code}`)).text();
+  expect(invite).toContain(`content="Join my Aux Royale lobby: ${code}"`);
+  expect(invite).toContain('/link-preview-invite.png"');
+
   // Guests see the chosen game, and follow along when it changes.
   await bob.page.goto(new URL(host.url()).pathname);
   await expect(bob.page.getByRole('heading', { name: 'Battle of the Bangers' })).toBeVisible();
